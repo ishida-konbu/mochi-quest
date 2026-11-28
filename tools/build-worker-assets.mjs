@@ -11,7 +11,7 @@ const stage = await mkdtemp(join(root, '.worker-build-'));
 const files = [
   'index.html', 'library.css', 'kagami-preview.html',
   'one/index.html', 'style.css', 'main.js', 'actors.js', 'atlas.js', 'game.js', 'landscape.js', 'sound.js', 'ui.js',
-  'two/index.html', 'two/game.css', 'two/vendor/THREE-LICENSE.txt', 'audio/CREDITS.txt', 'audio/music/available.json',
+  'two/index.html', 'two/game.css', 'two/loading-v3.css', 'two/vendor/THREE-LICENSE.txt', 'audio/CREDITS.txt', 'audio/music/available.json',
 ];
 
 // Only game assets and browser modules belong on the public origin.

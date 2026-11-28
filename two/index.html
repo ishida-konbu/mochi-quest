@@ -22,6 +22,7 @@
     </script>
     <link rel="icon" href="../assets/ui/seal.svg" />
     <link rel="stylesheet" href="./game.css?v=life-actions-1" />
+    <link rel="stylesheet" href="./loading-v3.css?v=loading-v3" />
     <script type="importmap">
       {
         "imports": {
@@ -510,58 +511,45 @@
           ><button id="leave-photo">旅に戻る</button>
         </div>
       </div>
-      <div id="loading">
-        <div class="loading-folio">
-          <div class="loading-scroll">
-            <header class="loading-caption">
-              <p lang="en">Mochi Quest <b>II</b></p>
-              <h2>十七景もち寄り帖</h2>
-            </header>
-            <img
-              src="./assets/world/sakuragawa-ferry-840.webp"
-              srcset="./assets/world/sakuragawa-ferry-840.webp 840w, ./assets/world/sakuragawa-ferry-1500.webp 1500w"
-              sizes="(max-width: 600px) 90vw, (max-width: 1040px) 77vw, 800px"
-              width="1500" height="500" decoding="async"
-              alt="桜川の渡し。卯助が籠を載せた舟に竿をさし、岸のおはなが手を振る。"
-            />
+      <div id="loading" class="mq-loader-v3" aria-label="餅百景 ゲームの読み込み画面">
+        <div class="mq-edge" aria-hidden="true"><span class="mq-seal">旅<br>支度</span><span>絵巻序</span><i></i></div>
+        <div class="mq-folio" aria-hidden="true">MOCHI QUEST 2 <b>/</b> PROLOGUE</div>
+        <div class="mq-title">
+          <img class="mq-logo" src="./assets/loading/logo-v3.webp" width="1100" height="605" alt="餅百景 Mochi Quest 2" fetchpriority="high" draggable="false">
+        </div>
+        <div class="mq-scene" aria-hidden="true">
+          <div class="mq-scenery"></div>
+          <div class="mq-mist mq-mist-a"></div><div class="mq-mist mq-mist-b"></div>
+          <div class="mq-petal-field"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="mq-troupe">
+            <span class="mq-shadow mq-shadow-rabbit"></span><span class="mq-shadow mq-shadow-mochi"></span><span class="mq-shadow mq-shadow-frog"></span>
+            <div class="mq-rabbit mq-animal">
+              <img class="mq-leg mq-leg-rear" src="./assets/loading/rabbit-rear.webp" alt="" draggable="false" width="94" height="82">
+              <img class="mq-leg mq-leg-front" src="./assets/loading/rabbit-front.webp" alt="" draggable="false" width="107" height="93">
+              <img class="mq-body" src="./assets/loading/rabbit-body.webp" alt="" draggable="false" width="395" height="353">
+            </div>
+            <div class="mq-mochi-wrap"><img class="mq-mochi" src="./assets/loading/mochi.webp" alt="" draggable="false" width="121" height="100"></div>
+            <div class="mq-frog mq-animal">
+              <img class="mq-leg mq-leg-rear" src="./assets/loading/frog-rear.webp" alt="" draggable="false" width="94" height="78">
+              <img class="mq-leg mq-leg-front" src="./assets/loading/frog-front.webp" alt="" draggable="false" width="94" height="75">
+              <img class="mq-body" src="./assets/loading/frog-body.webp" alt="" draggable="false" width="285" height="368">
+            </div>
+            <svg class="mq-dust" viewBox="0 0 949 368" fill="none" stroke="#7b654d" stroke-width="1.3" stroke-linecap="round"><path d="M86 353q-15-7-25-1m12 7-14 2m372-4q-9-9-19-3m115 4 13-4m167 9q-13-7-21-1"/></svg>
           </div>
-          <section id="loading-tip" aria-labelledby="loading-tip-title">
-            <h3 id="loading-tip-title">旅の餅知識</h3>
-            <p id="loading-tip-copy"></p>
+        </div>
+        <div class="mq-footer">
+          <section id="loading-tip" aria-labelledby="loading-tip-title" class="mq-tip">
+            <div class="mq-tip-heading"><span class="mq-flower" aria-hidden="true">✿</span><h3 id="loading-tip-title">旅の餅知識</h3><span class="mq-tip-en" aria-hidden="true">A NOTE FOR THE JOURNEY</span></div>
+            <p id="loading-tip-copy" class="mq-tip-copy" aria-live="off">桃源郷では、花桃の下で兎と蛙が相撲を取っている。旅の途中に一番、見物はいかが。</p>
           </section>
-          <span id="loading-copy" role="status">絵巻をひらいています…</span>
-          <script>
-            {
-              const tips = [
-                '電動自転車なら遠出もすいすい。返却はどのポートでも。乗り捨て厳禁！',
-                '木や岩に引っかかったら、草餅モード。すり抜けて道に戻ろう。',
-                '団子は転がり続けるほど速くなる。長い一本道は、絶好の転がりどころ。',
-                '羽二重餅でジャンプを長押しすると空へ。山の上から飛び立てば、もっと高くまで届くよ。',
-                '桜川の大きなカメには乗れる。のんびりした顔でも、進むほど速くなる。',
-                'MPが心細くなったら白餅に戻ろう。少しずつ力が戻ってくるよ。',
-                'きなこ餅の三条通知は一度に八方向。背脂ラーメンで満腹なら、なんと二十四方向！',
-                '漫画を読むと、しばらく足が速くなる。お餅の速足の秘訣は読書にあり。',
-                '地図の「茶」は団子茶屋。縁台で団子とお茶をいただけば、HPもMPも満タンに。',
-                '地図の朱色の「♨」はその土地の主湯。青墨の「湯」は道中にひっそり湧く脇湯。',
-                '桜川を行き来する高瀬舟には、舟べりから乗れる。今日は橋を下から眺めてみよう。',
-                '届け先を探すなら配達帳。動物を選ぶと、まだ通知を届けていない一匹の方角がわかるよ。',
-                '次に誰を訪ねるか迷ったら、帳面の「いまの頼まれごと」から道しるべを付けよう。',
-                '職人の手元をもう一度見たくなったら、帳面の「場面の回想」を開いてみよう。',
-                '清水寺の鐘は、三条通知でも鳴らせる。鐘楼の柱の間から、鐘をめがけて一投！',
-                '夕暮れの京で、松明を持った衛士を見かけたら後を追ってみよう。街角の篝火が順にともる。',
-                '桃源郷では、花桃の下で兎と蛙が相撲を取っている。旅の途中に一番、見物はいかが。',
-                '東大寺の参道には、鹿にお辞儀を返す兎がいる。二匹が顔を合わせたら足を止めてみよう。',
-                '桜川の餅屋の暖簾には、桜葉にのせた花筏餅をひとつ、そっと差し出す蛙がいるよ。',
-                'カメラを開くと、お餅の表情を選べる。湯上がりの一枚、今日はどんな顔にしよう？',
-              ];
-              document.getElementById('loading-tip-copy').textContent = tips[Math.floor(Math.random() * tips.length)];
-            }
-          </script>
+          <div class="mq-loading-status">
+            <span id="loading-copy" role="status">絵巻をひらいています…</span>
+            <div id="mq-progress" class="mq-progress mq-indeterminate" role="progressbar" aria-label="読み込み進捗" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <div class="mq-progress-meta"><span id="mq-loading-label">LOADING</span><span id="mq-percent">—</span></div>
+          </div>
         </div>
-        <div id="load-actions" hidden>
-          <button type="button" id="load-retry" class="choice">読み込み直す</button>
-          <a href="../" id="load-back">作品選択へ</a>
-        </div>
+        <div id="load-actions" hidden><button type="button" id="load-retry" class="choice">読み込み直す</button><a href="../" id="load-back">作品選択へ</a></div>
+        
       </div>
     </main>
     <section id="audio-settings" role="dialog" aria-labelledby="audio-settings-title" hidden>
@@ -622,6 +610,7 @@
         <div id="dialog-content"></div>
       </div>
     </dialog>
+    <script src="./loading-v3.js?v=loading-v3"></script>
     <script type="module">
       const loading = document.getElementById('loading');
       for (const child of loading.parentElement.children) child.inert = child !== loading;

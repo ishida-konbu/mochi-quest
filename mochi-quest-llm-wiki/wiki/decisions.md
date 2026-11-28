@@ -2,8 +2,9 @@
 id: decisions
 type: governance
 status: active
-updated: 2026-11-27
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-startup-loading-v3.md
   - ../raw/2026-11-27-corner-kitchen.md
   - ../raw/2026-11-27-steamer-grip-and-footsteps.md
   - ../raw/2026-11-27-continuous-work-profile.md
@@ -76,6 +77,8 @@ sources:
 | D-35 | REQ | 蒸し器は蓋の中央に取手を付け、片手でそこを握る。工房内を移るときは進行方向へ向き直り、到着してから次の作業に向く | [依頼と実演](../raw/2026-11-27-steamer-grip-and-footsteps.md)・[工房](mochi-crafting.md) |
 | D-36 | REQ | 木蓋の中央に板目に沿って元の細木を戻し、立てたときに縦長に見せる。臼とかまどの並びに対して短い作業台を直角に置き、工房内の往復を短くする | [配置の比較と検証](../raw/2026-11-27-corner-kitchen.md)・[工房](mochi-crafting.md) |
 | D-37 | REQ | 工房では一枚の正方形の筵にかまど・臼・短い卓の四脚を載せ、入場後はかまど・臼・卓・市場の焼き台を、一つの足場から向き直って使う。D-35・36の工程間の歩行を改訂する | [依頼と検証](../raw/2026-11-27-pivot-kitchen.md)・[工房](mochi-crafting.md) |
+
+| D-38 | REQ | 起動時は承認済みロゴ、鳥獣戯画風の軽量HTMLアニメーション、既存の餅知識を使用。公開配備を承認 | [起動時の絵巻](user-experience.md) |
 
 ## 未確定・要検証（OPEN）
 
