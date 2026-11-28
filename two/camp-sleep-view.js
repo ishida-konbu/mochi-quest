@@ -147,8 +147,8 @@ export function createCampSleepView({scene,camera,player,dialog,enter,draw,leave
     const path=sleepApproach(bed,player,canStand);
     if(!path){done({ok:false,reason:'寝床の手前に回り、もう一度休んでください。'});return false;}
     const root=new T.Group();root.name='野営地の夜支度';root.position.set(bed.x,bed.y,bed.z);root.rotation.y=bed.yaw;scene.add(root);
-    const mattress=campMattress(bed),cloth=campCover(bed.beddingGrade??0,true,mattress);
-    root.add(cloth);
+    const mattress=campMattress(bed),cloth=campCover(bed.beddingGrade??0,true,mattress,bed.coverDye,bed.coverMotif);
+    cloth.visible=bed.hasCover!==false;root.add(cloth);
     run={bed,root,cloth,roof:getRoof?.(bed),large:player.buffs?.full>0,actor:createSleeper(root,player,mattress),motion:sleepMotion(path,player.heading,bed.yaw),elapsed:0,last:null,startMinute,targetMinute,commit,done};
     enter(bed);
     delete dialog.dataset.living;dialog.dataset.sleeping='';dialog.dataset.performance='';

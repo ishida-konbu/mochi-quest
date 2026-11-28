@@ -1,3 +1,5 @@
+import { marketSignMaterial } from './civic-art.js';
+import { regionalTradeSiteFor } from './p5-sites.js';
 import { MARKET_STOCK_TOP, MARKET_STOCK_Z, marketCookCanopy } from './living-layout.js';
 import { dressLivingSites, shareBeans } from './living-site-art.js';
 import { createSteam, steamSource } from './steam.js';
@@ -327,7 +329,8 @@ function createArt(p) {
     { alphaTest: 0.3 }
   );
   const signs = {};
-  function sign(label) {
+  function sign(label,wide=false) {
+    if(wide)return signs['wide-'+label]??=marketSignMaterial(label);
     if (signs[label]) return signs[label];
     return (signs[label] = tex(112, 172, (c, w, h) => {
       c.fillStyle = '#efe0bf';
@@ -525,6 +528,11 @@ function market(p, a) {
     canopy.line([postX-.03, 2.57, 0.96], [postX-.07, 2.09, 1.28], 0.014, rope);
     canopy.part('box', postX-.065, 1.89, 1.28, 0.36, 0.48, 0.045, '#be9b66');
     canopy.part('plane', postX-.065, 1.89, 1.307, 0.32, 0.45, 1, '#fff', 0, 0, 0, a.sign(name), false);
+    if(id===0){
+      for(const u of [-.52,.52])canopy.line([u,2.46,1.05],[u,2.05,1.20],.016,rope);
+      canopy.part('box',0,1.93,1.20,1.41,.32,.048,timber,0,0,0,p.wood);
+      canopy.part('plane',0,1.93,1.228,1.35,.29,1,'#fff',0,0,0,a.sign(regionalTradeSiteFor('market').name,true));
+    }
     marketGoods(f, a, id, rng);
     if (id % 2 === 1) {
       woven(f, a, -1.7, 0.06, -0.45, 0.67);

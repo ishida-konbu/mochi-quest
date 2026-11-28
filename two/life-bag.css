@@ -1,0 +1,50 @@
+/* Pigment, paper and a thin register line connect the inventory to the illustrated journal. */
+.life-bag { --bag-ink:#3e392c; --bag-rule:#aa9876; --bag-red:#874b39; color:var(--bag-ink); container-type:inline-size; }
+.bag-filters,.bag-links { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.bag-filter,.bag-link,.bag-dismiss,.bag-card { color:inherit; font:inherit; cursor:pointer; }
+.bag-filter { border:1px solid #b7a78a; border-radius:3px 7px 4px 2px; background:#f6efdd; padding:5px 10px; line-height:1.3; }
+.bag-filter span { margin-left:6px; font-size:.8em; font-variant-numeric:tabular-nums; }
+.bag-filter[aria-pressed="true"] { color:#fff8df; border-color:#556048; background:#485943; box-shadow:inset 0 0 0 2px #d7cfa63d; }
+.bag-section { margin:18px 0 20px; }
+.bag-section>h3 { display:flex; align-items:baseline; gap:8px; }
+.bag-section>h3::after { content:""; flex:1; align-self:center; border-top:1px solid var(--bag-rule); opacity:.55; }
+.bag-type-count,.bag-caption { font:500 12px/1.5 var(--min,serif); color:#635b47; }
+.bag-grid { position:relative; display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(min(100%,114px),1fr)); }
+.bag-card { position:relative; display:grid; grid-template-rows:auto 1fr auto; min-width:0; text-align:left; padding:4px 7px 7px; align-content:start; gap:2px; background:linear-gradient(155deg,#f9f4e6,#efe6cd); border:1px solid #bcac89; border-radius:2px 7px 3px 4px; }
+.bag-art,.bag-portrait { display:grid; align-items:center; justify-items:center; overflow:hidden; }
+.bag-art { width:100%; aspect-ratio:1.95; }
+.bag-art>*, .bag-portrait>* { display:block; width:100%; height:100%; max-width:100%; object-fit:contain; }
+.bag-art :is(canvas,img),.bag-portrait :is(canvas,img) { min-height:0; }
+.bag-art .blueprint-frame,.bag-portrait .blueprint-frame { width:min(100%,150px); height:auto; aspect-ratio:5/3; background-repeat:no-repeat; }
+.bag-art img,.bag-portrait img { mix-blend-mode:multiply; }
+.bag-name { color:#38382b; font:700 14px/1.35 var(--min,serif); overflow-wrap:anywhere; }
+.bag-amount { color:var(--bag-red); font:700 13px/1.3 var(--min,serif); font-variant-numeric:tabular-nums; }
+.bag-card::after { content:"+"; position:absolute; bottom:5px; right:6px; color:#81694f; font-size:12px; line-height:1; }
+.bag-card[aria-expanded="true"]::after { content:"\2212"; }
+.bag-card[aria-expanded="true"] { border-color:#6b7659; background:#e8e6d0; box-shadow:inset 0 0 0 1px #6b7659; }
+.bag-card:hover,.bag-link:hover,.bag-filter:hover { border-color:#766343; }
+.life-bag button:focus-visible { outline:2px solid #4a614d; outline-offset:2px; }
+.bag-note { grid-column:1/-1; display:grid; grid-template-columns:clamp(78px,18%,147px) minmax(0,1fr) auto; gap:12px; align-items:center; border-block:1px solid #b4a37e; padding:11px 4px; background:#f5ecd7; }
+.bag-portrait { aspect-ratio:1.65; }
+.bag-words { overflow-wrap:anywhere; }
+.bag-words p,.bag-words h4 { margin:.2em 0; }
+.bag-words h4 { font:700 18px/1.4 var(--min,serif); }
+.bag-words p { font-size:14px; line-height:1.65; }
+.bag-dismiss,.bag-link { color:#5d523e; padding:5px 8px; border:1px solid #ad9b75; border-radius:3px; background:transparent; }
+.bag-action { font:600 13px/1.5 var(--min,serif); padding:5px 1px; border:0; background:none; color:#41573e; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.bag-action+.bag-action { margin-inline-start:12px; }
+.bag-dismiss { align-self:start; font-size:12px; }
+.bag-links { padding:10px 0 1px; border-top:1px solid #b7a88a; }
+.bag-link { font-weight:600; }
+.bag-link::after { content:" \203a"; }
+.bag-empty { padding:12px 0; }
+@container (max-width:430px) {
+  .bag-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,93px),1fr)); gap:5px; }
+  .bag-name { font-size:13px; }
+  .bag-filter { padding:5px 8px; }
+  .bag-note { grid-template-columns:62px 1fr; gap:4px 8px; padding:8px; }
+  .bag-dismiss { grid-column:2; justify-self:start; }
+}
+@media (prefers-contrast:more) {
+  .bag-card,.bag-filter,.bag-note { border-color:currentColor; }
+}

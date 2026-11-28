@@ -56,7 +56,7 @@ test('commit charges the final quote; moves reuse timber and reject a shortfall 
   w.wood=stock-2;
   ok(moveStructure(w,stand.id,hillside));
   assert.equal(w.wood,stock-1);
-  const restored=readLivingWorld(14,JSON.parse(JSON.stringify(w)));
+  const restored=readLivingWorld(15,JSON.parse(JSON.stringify(w)));
   assert.ok(validBuildLand(restored));
   ok(removeStructure(restored,stand.id));
   assert.equal(restored.wood,initial);
@@ -82,7 +82,7 @@ test('the house and its snapped chest share one foundation, including when moved
   assert.equal(chest.parentId,floor.id);
   assert.deepEqual(foundationPiers('chest',chest),[]);
   assert.ok(w.structures.filter(s=>s.parentId===floor.id).every(s=>s.foundationWood===undefined));
-  const restored=readLivingWorld(14,JSON.parse(JSON.stringify(w)));
+  const restored=readLivingWorld(15,JSON.parse(JSON.stringify(w)));
   assert.ok(validBuildLand(restored));
   const dest={x:130,z:118,yaw:.3};
   const moved=ok(moveStructure(restored,floor.id,dest));
@@ -106,7 +106,7 @@ test('legacy hillside plots retain their old level and cannot refund timber neve
   delete old.foundationWood;
   w.wood++;
   const credit=w.wood;
-  const saved=readLivingWorld(14,JSON.parse(JSON.stringify(w)));
+  const saved=readLivingWorld(15,JSON.parse(JSON.stringify(w)));
   assert.ok(validBuildLand(saved));
   assert.equal(surveySite(saved,'stand',gentle,{excludeId:old.id}).foundationWoodDelta,0);
   ok(moveStructure(saved,old.id,{...gentle,x:gentle.x+1e-12}));
@@ -161,7 +161,7 @@ test('a fence reserves its occupied ground and a steep hut keeps its alternative
   const neighbour=ok(placeStructure(world,'fence',fence)), floor=ok(placeStructure(world,'hut',p));
   assert.ok(Number.isInteger(floor.entryBay));
   ok(removeStructure(world,neighbour.id));
-  const copy=readLivingWorld(14,JSON.parse(JSON.stringify(world)));
+  const copy=readLivingWorld(15,JSON.parse(JSON.stringify(world)));
   assert.equal(validBuildLand(copy),true);
   assert.equal(entryFlight('floor',copy.structures.find(s=>s.id===floor.id)).bay,floor.entryBay);
   copy.structures.find(s=>s.id===floor.id).entryBay=100;

@@ -1,3 +1,16 @@
+import {frameBounds,frameGeometryKey} from './p55-free-frame.js';
+import {fittedBedRecord} from './p5-bed-layout.js';
+import {counter,isShopFloor} from './p55-shop-counter.js';
+import {marketsForWorld} from './p5-sites.js';
+import {canTrade} from './p5-trade.js';
+import {equipmentOn,equipmentKey} from './p5-equipment.js';
+import {REGIONAL_MODULES as regional,gardenBasinRadius} from './p5-build-catalog.js';
+import {regionalGeometry,planPreview} from './p5-build-art.js';
+import {createRegionalKitchen} from './p5-cooking-kitchen.js';
+import {bathLayoutKey} from './private-bath-layout.js';
+import {privateBathWater} from './p5-bath-water.js';
+import {bathKindOf} from './p5-bath-kinds.js';
+import {kitchenSite,fittingMeshOffset} from './p5-installation.js';
 import * as T from './vendor/three.module.min.js';
 import { wrapDelta } from './terrain.js';
 import { timberTree, stumpCovered } from './living-build-land.js';
@@ -6,23 +19,25 @@ import {rootedTimber} from './falling-timber.js';
 import { timberCut } from './homestead-timber-section.js';
 import { homesteadGeometry } from './homestead-carpentry.js';
 import { hokoraCarpentry } from './kaede-hokora-mesh.js';
+import {regionalAccess,drawRegionalAccess} from './p5-access.js';
 import { foundationMembers, drawFoundationMember } from './homestead-foundation.js';
 import { plantedFootprints } from './homestead-groundcover.js';
 import { makePriceTag } from './homestead-price-tags.js';
-import {bedLayoutKey,campMattress,matEdges,campStaff} from './camp-bedding.js';
+import {regionalCoverStyle,bedLayoutKey,campMattress,matEdges,campStaff} from './camp-bedding.js';
 import { campCover } from './camp-cover.js';
 import { homesteadFinish } from './homestead-pigment.js';
 import { makeCookingServing } from './living-craft-art.js';
 
-const shared = new Map(), ranges = {building:100,stump:35,food:20};
-const geometry = (kind,terrain,species) => {
+const shared = new Map(), ranges = {building:100,stump:35,food:20,bathSteam:28};
+const geometry = (kind,terrain,species,record,distant=false) => {
+  if(regional[kind])return regionalGeometry(kind,record,distant);
   const key=kind==='stump' || (kind==='camp' && species) ? kind+'-'+species : kind+(terrain==='snow' && (kind==='roof' || kind==='hut')?'-snow':'');
   if(!shared.has(key))shared.set(key,homesteadGeometry(kind,terrain,species));
   return shared.get(key);
 };
 const previewColors = [0xc57561,0xc1d9c2];
-function surveyFrame(kind,ok,terrain,layout) {
-  const {width,depth}=BUILD_MODULES[kind];
+function surveyFrame(kind,ok,terrain,layout,record) {
+  const {width,depth}=frameBounds(BUILD_MODULES[kind],record);
   const w=width/2,d=depth/2,y=.052, coords=[];
   const line=(a,c)=>coords.push(...a,...c);
   for(const x of [-w,w])for(const z of [-d,d]){
@@ -67,13 +82,15 @@ function surveyFrame(kind,ok,terrain,layout) {
 function fitFoundation(mesh,kind,site){
   if(mesh.userData.foundationSite===site)return;
   mesh.userData.foundationSite=site;
-  const key=[kind,site.parentId,site.x,site.y,site.z,site.yaw,site.foundationWood,site.entryBay].join('/');
+  const key=[kind,frameGeometryKey(regional[kind]?.part,site),site.parentId,site.x,site.y,site.z,site.yaw,site.foundationWood,site.entryBay].join('/');
   if(mesh.userData.foundationKey===key)return;
   removeFoundation(mesh);
   mesh.userData.foundationKey=key;
-  const members=foundationMembers(kind,site);
-  if(!members.length)return;
+  const members=foundationMembers(regional[kind]?.part==='floor'?'floor':kind,site);
+  const access=regional[kind]?regionalAccess(site):[];
+  if(!members.length&&!access.length)return;
   const b=hokoraCarpentry();
+  drawRegionalAccess(b,access);
   for(const member of members)drawFoundationMember(b,member);
   const frame=new T.Mesh(b.finish(),mesh.material);
   frame.name='地形に合わせた束基礎';frame.castShadow=mesh.castShadow;frame.receiveShadow=mesh.receiveShadow;
@@ -98,7 +115,7 @@ function removeGoods(mesh) {
     group.removeFromParent();
   }
 }
-function putGoods(mesh,world,stock,close) {
+function putGoods(mesh,world,stock,close,counterDisplay=false) {
   const lots=close?displayedStock(stock):[];
   const previous=mesh.userData.samples;
   if(previous?.length===lots.length && lots.every((lot,i)=>
@@ -118,7 +135,7 @@ function putGoods(mesh,world,stock,close) {
     mesh.add(serving.group);
     if(!onePrice || i===0){
       const tag=makePriceTag(lot.unitPrice);
-      tag.position.set(onePrice?-.17:x,.881,.365);
+      tag.position.set(onePrice?-.17:x,counterDisplay?.915:.881,counterDisplay?.199:.365);
       mesh.add(tag);
     }
   }
@@ -129,25 +146,34 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
   group.name='旅人の野営地と餅売り棚';
   scene.add(group);
   const resident=new Map(),stumps=new Map(),cells=new Map();
-  let planted, worksite=null, clearedGround;
+  const fruitTubs=[];
+  let planted, marketSites, marketPermissions, worksite=null, clearedGround;
   function setConstructionSite(site) {
     worksite=site && !site.parentId ? {...site,kind:site.kind==='hut'?'floor':site.kind} : null;
     planted=null;
   }
   function getBedRoof(bed){
     if(!bed.parentId)return null;
-    const roof=world?.structures.find(s=>s.kind==='roof' && s.parentId===bed.parentId);
+    const roof=world?.structures.find(s=>(s.kind==='roof'||regional[s.kind]?.part==='roof') && s.parentId===bed.parentId);
     return roof?resident.get(roof.id):null;
   }
   let occupiedBed=null;
   function setOccupiedBed(id){
     occupiedBed=id;
-    for(const [key,mesh] of resident)if(mesh.userData.cover)mesh.userData.cover.visible=key!==id;
+    for(const [key,mesh] of resident){
+      if(mesh.userData.cover)mesh.userData.cover.visible=key!==id;
+      if(mesh.userData.coverBed)mesh.visible=mesh.userData.coverBed!==id;
+    }
   }
+  const steamClock={value:0};
   let world=null,knownCuts=null,count=0,previewInk;
   const previews=[];
   let editorHidden=new Set();
   function releaseResident(mesh){
+    if(mesh.userData.tub){
+      mesh.userData.tub.dispose();delete mesh.userData.tub;
+    }
+    if(mesh.userData.kitchen){mesh.userData.kitchen.userData.dispose?.();mesh.userData.kitchen.removeFromParent();}
     if(mesh.userData.releaseStump)mesh.userData.releaseStump();
     else {removeFoundation(mesh);removeGoods(mesh);if(mesh.isInstancedMesh)mesh.dispose();}
     mesh.removeFromParent();
@@ -160,8 +186,9 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
   }
   function dropPreview(preview) {
     removeFoundation(preview);
-    const frame=preview.children[0];
-    frame.geometry.dispose();frame.material.dispose();preview.removeFromParent();
+    preview.userData.disposeKitchens?.();
+    const frame=preview.userData.surveyFrame??preview.children[0];
+    preview.userData.kitchen?.userData.dispose?.();frame.geometry.dispose();frame.material.dispose();preview.removeFromParent();
   }
   function clearPreview() {
     previews.splice(0).forEach(dropPreview);
@@ -180,15 +207,21 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
     let count=0;
     for(const p of sites){
       if(!p || !Object.hasOwn(BUILD_MODULES,p.kind) || ![p.x,p.y,p.z].every(Number.isFinite))continue;
+      const site=fittedBedRecord(p,world?.structures??[],regional);
       const layout=p.kind==='camp'?bedLayoutKey(p):undefined;
-      const form=[p.kind,p.terrain,Boolean(p.ok),layout].join('/');
+      const form=[p.kind,p.terrain,Boolean(p.ok),layout,frameGeometryKey(regional[p.kind]?.part,p),p.length??'',site.bedFit?.width,site.bedFit?.offset].join('/');
       let mesh=previews[count];
       if(mesh?.userData.previewForm!==form){
         if(mesh)dropPreview(mesh);
-        mesh=new T.Mesh(geometry(p.kind,p.terrain,layout),previewInk[Number(Boolean(p.ok))]);
+        const ink=previewInk[Number(Boolean(p.ok))],def=regional[p.kind];
+        mesh=def?.part==='package'?planPreview(def,ink):new T.Mesh(geometry(p.kind,p.terrain,layout,site),ink);
+        if(def?.part==='kitchen'){
+          const kitchen=createRegionalKitchen(kitchenSite({...p,id:'preview-kitchen'}));
+          kitchen.position.set(2.91,.018,-1.23);kitchen.rotation.y=0;mesh.add(kitchen);mesh.userData.kitchen=kitchen;
+        }
         mesh.name='仮置き・'+BUILD_MODULES[p.kind].name;
         mesh.userData.previewForm=form;
-        mesh.add(surveyFrame(p.kind,p.ok,p.terrain,layout));mesh.renderOrder=2;
+        mesh.userData.surveyFrame=surveyFrame(p.kind,p.ok,p.terrain,layout,p);mesh.add(mesh.userData.surveyFrame);mesh.renderOrder=2;
         previews[count]=mesh;group.add(mesh);
       }
       mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=p.yaw||0;
@@ -243,7 +276,7 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
     knownCuts=null;
     readCuts();
   }
-  function draw(s,kind,viewer,visible) {
+  function draw(s,kind,viewer,visible,player) {
     const stump=kind==='stump',at=stump?s.cut:s;
     const dx=wrapDelta(at.x-viewer.x), dz=wrapDelta(at.z-viewer.z), d2=dx*dx+dz*dz;
     if(stump){
@@ -254,10 +287,12 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
     }
     if(d2>(stump?ranges.stump:ranges.building)**2)return;
     visible.add(s.id);
+    s=fittedBedRecord(s,world.structures,regional);
     const layout=kind==='camp'?bedLayoutKey(s):undefined;
     let mesh=resident.get(s.id);
+    const distant=regional[kind]?.coverType==='bark' && !s.frame && d2>(mesh?.userData.distantRoof?17:20)**2;
     if(!mesh){
-      const stock=geometry(kind,s.terrain,stump?s.kind:layout);
+      const stock=geometry(kind,s.terrain,stump?s.kind:layout,s,distant);
       if(stump)mesh=rootedTimber(scene,s);
       if(!mesh && stump && s.cut.culms){
         mesh=new T.InstancedMesh(stock,homesteadFinish(),s.cut.culms.length);
@@ -277,9 +312,54 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
         mesh.position.y=s.cut.y-.42;
         mesh.scale.set(scale,1,scale);
       }
-    } else if(!stump) mesh.geometry=geometry(kind,s.terrain,layout);
+    } else if(!stump) mesh.geometry=geometry(kind,s.terrain,layout,s,distant);
+    mesh.userData.distantRoof=distant;
+    if(stump && mesh.userData.setBasinClearance && mesh.userData.clearedGround!==clearedGround){
+      mesh.userData.setBasinClearance(clearedGround.basins);
+      mesh.userData.clearedGround=clearedGround;
+    }
     mesh.position.x=viewer.x+dx;mesh.position.z=viewer.z+dz;
     if(!stump){mesh.visible=!editorHidden.has(s.id);mesh.position.y=s.y;mesh.rotation.y=s.yaw;fitFoundation(mesh,kind,s);}
+    if(regional[kind]?.part==='fitting'){
+      const offset=fittingMeshOffset(s);
+      mesh.position.x+=offset*Math.cos(s.yaw);mesh.position.z-=offset*Math.sin(s.yaw);
+      // Access treads are built in the fixed threshold's local coordinates.
+      if(mesh.userData.foundation)mesh.userData.foundation.position.x=-offset;
+    }
+    if(regional[kind]?.part==='bath'){
+      const installed=equipmentOn(s,'tub'), bathKind=bathKindOf(s);
+      let tub=mesh.userData.tub;
+      const layoutKey=bathLayoutKey(s.bathLayout)+(s.bathLayout?.supply==='spring'?'/'+equipmentOn(s,'inlet'):'');
+      if(tub&&mesh.userData.bathLayout!==layoutKey){tub.dispose();tub=mesh.userData.tub=null;}
+      if(installed&&!tub){
+        mesh.userData.bathLayout=layoutKey;
+        tub=mesh.userData.tub=privateBathWater(regional[kind],steamClock,bathKind,s);
+        mesh.add(tub.group);
+      }
+      if(tub){
+        if(installed && tub.kind!==bathKind)tub.setKind(bathKind);
+        if(tub.kind==='yuzu'){
+          const near=installed && player && Math.abs(player.y-s.y)<4 && Math.hypot(wrapDelta(player.x-s.x),wrapDelta(player.z-s.z))<8;
+          if(near)fruitTubs.push({tub,player,yaw:s.yaw});
+          else tub.updateBather(null,s.yaw);
+        }
+        tub.group.visible=installed;
+        tub.steam.visible=installed && d2<=ranges.bathSteam**2;
+      }
+    }
+    if(regional[kind]?.part==='kitchen' && mesh.userData.equipmentKey!==equipmentKey(s)){
+      mesh.userData.kitchen?.userData.dispose?.();mesh.userData.equipmentKey=equipmentKey(s);
+      const kitchen=createRegionalKitchen(kitchenSite(s));
+      kitchen.position.set(2.91,.018,-1.23);kitchen.rotation.y=0;mesh.add(kitchen);mesh.userData.kitchen=kitchen;
+    }
+    if(regional[kind]?.part==='cover'){
+      if(mesh.userData.foldedLinen?.geometry.userData.mattress!==s.bedFit){
+        const {grade,dye,motif}=regionalCoverStyle(regional[kind]);
+        mesh.userData.foldedLinen=campCover(grade,false,s.bedFit,dye,motif);
+      }
+      mesh.geometry=mesh.userData.foldedLinen.geometry;mesh.material=mesh.userData.foldedLinen.material;
+      mesh.userData.coverBed=s.parentId;mesh.visible=s.parentId!==occupiedBed&&!editorHidden.has(s.id);
+    }
     if(kind==='camp'){
       if(!mesh.userData.cover || mesh.userData.beddingGrade!==(s.beddingGrade??0) || mesh.userData.bedLayout!==layout){
         mesh.userData.cover?.removeFromParent();
@@ -289,20 +369,39 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
       mesh.userData.cover.visible=s.id!==occupiedBed;
     }
     if(kind==='stand')putGoods(mesh,world,world.market?.stands[s.id]?.stock,d2<ranges.food**2);
+    if(isShopFloor(s)){
+      const display=mesh.userData.shopDisplay??=new T.Group();
+      if(!display.parent){display.position.set(counter.x,counter.top-.914,counter.z);mesh.add(display);}
+      putGoods(display,world,world.market?.stands[s.id]?.stock,d2<ranges.food**2,true);
+    }
   }
-  function update(time,eye) {
+  function update(time,eye,player) {
+    fruitTubs.length=0;
+    steamClock.value=time;
     if(!world)return;
-    if(planted!==world.structures){
+    const markets=marketsForWorld(world);
+    const permissions=(canTrade(world,'peach')?1:0)+(canTrade(world,'ryugu')?2:0);
+    if(planted!==world.structures || markets!==marketSites || permissions!==marketPermissions){
+      marketSites=markets;
+      marketPermissions=permissions;
       planted=world.structures;
       clearedGround={structures:worksite ? [...planted,worksite] : planted};
+      clearedGround.basins=clearedGround.structures.filter(s=>regional[s.kind]?.part==='basin')
+        .map(s=>({x:s.x,z:s.z,radius:gardenBasinRadius}));
       const plots=plantedFootprints(clearedGround.structures);
+      for(const market of markets){
+        if(!canTrade(world,market.region))continue;
+        for(const bay of market.bays){
+          plots.push({x:bay.x,z:bay.z,w:bay.width/2,d:bay.depth/2,c:Math.cos(bay.yaw),s:Math.sin(bay.yaw)});
+        }
+      }
       scene.userData.homesteadPlots=plots;
       pruneUnderstory?.(plots);
     }
     readCuts();
     if(!world.structures.length && !stumps.size && !resident.size)return;
     const visible=new Set();
-    for(const s of world.structures)draw(s,s.kind,eye,visible);
+    for(const s of world.structures)draw(s,s.kind,eye,visible,player);
     // Eligible woods are inland, so their cell neighbourhood never straddles
     // the world seam. Wrap the eye before sampling the sparse stump index.
     if(stumps.size){
@@ -316,5 +415,5 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
       releaseResident(mesh);resident.delete(id);
     }
   }
-  return {setOccupiedBed,getBedRoof,setLivingWorld,setBuildingPreview,setBuildingPreviews,getBuildEditorObjects,setBuildEditorHidden,setConstructionSite,update};
+  return {updateBathFruits(body){for(const {tub,player,yaw} of fruitTubs)tub.updateBather(player,yaw,body);},setOccupiedBed,getBedRoof,setLivingWorld,setBuildingPreview,setBuildingPreviews,getBuildEditorObjects,setBuildEditorHidden,setConstructionSite,update};
 }

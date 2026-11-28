@@ -1,7 +1,15 @@
-import { settleMarket } from './living-market.js';
+import {houseDoorPassage,doorwayStep} from './house-door-passage.js';
+import {missingEquipment} from './p5-equipment.js';
+import {syncBuildTerrain} from './living-build.js';
+import { supportsTrade, settleMarket } from './living-market.js';
 import { reachableTimberTree, regrowTimber, nearBuildStructure, withBuildTerrain, validBuildLand } from './living-build.js';
 import { createLivingWorld, readLivingWorld, JOURNEY_VERSION } from './living-save.js';
 import { SKIFFS, skiffPose, skiffDeck, skiffApproaches } from './skiff-travel.js';
+import { nearbyRegionalNode, nearestRegionalSite, nearestMarketBay, regionalTradeSiteFor, ryuguWorkShore } from './p5-sites.js';
+import {localVisible} from './p5-lessons.js';
+import {privateTubFit,occupiedBath,privateWaterPose,nearbyInstallation,startPrivateBath,privateBathPose,toggleInstalledFitting,stepInstalledFittings} from './p5-installation.js';
+import { collectBasket } from './p5-trade.js';
+import { exchangeRegion } from './p5-ledger.js';
 import { LIVING_SITES, livingSiteDistance } from './living-sites.js';
 import { deliveryReward, gatherResource } from './living-resources.js';
 import { createStoryCollisions } from './story-collisions.js';
@@ -344,13 +352,17 @@ function openGame(snapshot) {
   let ledgeGrace = 0;
   let lastBath = null;
   let lastPlace=null,berth=null;
+  Object.defineProperty(player,'privateTubFit',{get:()=>privateTubFit(state.livingWorld,player)});
+  Object.defineProperty(player,'privateWaterLevel',{get:()=>occupiedBath(state.livingWorld,player)?.level});
+  Object.defineProperty(player,'privateBathId',{get:()=>player.activity==='bath'&&lastBath?.privateWaterY!=null?lastBath.id:null});
   function waterDatum(target){
+    if(Number.isFinite(target.privateWaterY))return target.privateWaterY;
     return target.retreat?springLevel(target.retreat):target.grand?SNOW_SPRING.level:waterSurfaceAt(target.x,target.z);
   }
   Object.defineProperty(player, 'bathPose', {get() {
     if(player.activity!=='bath' || !lastBath)return;
     berth ??= floatBerth(player,lastBath,springRadius,lastPlace,waterDatum(lastBath));
-    return bathingPose(player,berth,state.time);
+    return bathingPose(player,berth,state.time,lastPlace?.reverseEntry);
   }});
   // Old journals remember the bath ID. Rebuild its waterline from the site
   // so the first frame of a resumed soak uses the same level as the mesh.
@@ -368,7 +380,7 @@ function openGame(snapshot) {
   const storyCollisions = createStoryCollisions();
   const noticeContact = {};
   function propOverlap(x,z,y,height,radius,contact,ignoreSkiff=null) {
-    return Math.max(storyCollisions.penetration(x,z,y,height,radius,contact),
+    return Math.max(state.regionalNpcPenetration?.(x,z,y,height,radius)??0,storyCollisions.penetration(x,z,y,height,radius,contact),
       pickupContact(x,z,y,height,radius,state.time),Number(ambientContact(x,z,y,height,radius,state.time,player,true,ignoreSkiff)));
   }
   let bumped = null;
@@ -462,6 +474,7 @@ function openGame(snapshot) {
     return target.grand?springRadius(player.x,player.z)<=1:wetRetreatRadius(site,player.x,player.z)<=1.07;
   }
   function nearest() {
+    if(player.privateBathId&&!lastPlace?.cancelled&&player.activityTime>(berth.access?.seconds??0))return {target:lastBath,label:'湯から上がる',action:'interact',distance:0};
     if (player.activity) return null;
     const tree=reachableTimberTree(state.livingWorld,player,storyCollisions);
     const chopping=tree?{target:{timberTree:tree},label:'手斧で木を伐る',action:'interact',distance:tree.distance}:null;
@@ -520,6 +533,7 @@ function openGame(snapshot) {
       }
     }
     for (const site of LIVING_SITES) {
+      if(site.kind==='shop')continue; // Regional market entrances own the two existing counters.
       const distance=livingSiteDistance(player,site);
       if (!Number.isFinite(distance)) continue;
       if (!best || distance<best.distance) {
@@ -528,10 +542,25 @@ function openGame(snapshot) {
         best={target:{livingSite:site}, label, action:'interact', distance};
       }
     }
+    const regional=nearestRegionalSite(player,state.regionId,state.livingWorld);
+    const node=nearbyRegionalNode(player,state.regionId,state.livingWorld);
+    if(node&&(!best||gap(node)<best.distance))best={target:{regionalNode:node},label:node.name+'から受け取る',action:'interact',distance:gap(node)};
+    if(regional){
+      const distance=Math.min(gap(regional),gap(regional.matEntrance),gap(regional.counter));
+      if(!best||distance<best.distance)best={target:{livingSection:'lessons'},label:'職人の仕事場を訪ねる',action:'interact',distance};
+    }
+    const bay=nearestMarketBay(player,REGIONS[regionAt(player.x,player.z)].id,state.livingWorld);
+    if(bay && (!best || gap(bay.front)<=best.distance)){
+      const market=regionalTradeSiteFor(bay.region,state.livingWorld);
+      best={target:{livingSite:market,livingSection:'provisions'},label:(bay.main?market.name:bay.name)+'で取引する',action:'interact',distance:gap(bay.front)};
+    }
+    const installation=nearbyInstallation(state.livingWorld,player);
+    if(installation&&(!best||installation.distance<=best.distance))best={target:{installation},label:installation.label,action:'interact',distance:installation.distance};
     const owned = nearBuildStructure(state.livingWorld,player);
-    if (owned && ['stand','camp','chest'].includes(owned.kind) && (!best || gap(owned) < best.distance)) {
-      const section = {stand:'market',camp:'rest',chest:'build'}[owned.kind];
-      const label = {stand:'販売棚を開く',camp:'寝床で休む',chest:'収納箱を開ける'}[owned.kind];
+    const ownedKind=supportsTrade(owned)?'stand':owned?.kind;
+    if (owned && ['stand','camp','chest'].includes(ownedKind) && (!best || gap(owned) < best.distance)) {
+      const section = {stand:'market',camp:'rest',chest:'build'}[ownedKind];
+      const label = {stand:owned.kind==='stand'?'販売棚を開く':'見世で餅を売る',camp:'寝床で休む',chest:'収納箱を開ける'}[ownedKind];
       best = {target:{livingSection:section}, label, action:'interact', distance:gap(owned)};
     }
     if(chopping && (!best || chopping.distance+.08<best.distance))best=chopping;
@@ -571,6 +600,7 @@ function openGame(snapshot) {
     player.activityTime = 0;
     switch (activity) {
       case 'bath':
+        if(lastPlace?.cancelled){message('湯から上がりました。');break;}
         if(lastPlace?.action==='rinse'){
           message('肩から湯を流し、洗い場を立った。');
           break;
@@ -751,6 +781,22 @@ function openGame(snapshot) {
     return true;
   }
   function interact(facing) {
+    if(player.privateBathId){
+      if(lastPlace?.cancelled)return false;
+      if(!berth.access){
+        const age=berth.duration-player.activityTime;
+        player.activityTime=Math.min(player.activityTime,Math.max(.015,age),.96);
+        lastPlace={...lastPlace,cancelled:true};
+        message('湯の中で体を起こします。');return true;
+      }
+      if(player.activityTime<=berth.access.seconds)return false;
+      const elapsed=lastPlace.duration-player.activityTime;
+      const reverseEntry=elapsed<lastPlace.duration/2;
+      if(reverseEntry)player.activityTime=Math.max(.005,elapsed);
+      else player.activityTime=Math.min(player.activityTime,berth.access.seconds+.96);
+      lastPlace={...lastPlace,cancelled:true,reverseEntry};
+      message('踏み段から上がります。');return true;
+    }
     const found = nearest();
     if (found?.target.timberTree) {
       player.vx=player.vz=player.speed=0;
@@ -759,7 +805,25 @@ function openGame(snapshot) {
     if (passengerBoat || player.mount) return dismount();
     if (!found) return false;
     const target = found.target;
-    if (target.livingSection) { emit('living',{section:target.livingSection}); return true; }
+    if(target.installation){
+      const {record,kind}=target.installation;
+      if(target.installation.missing?.length){emit('living',{section:'making'});return true;}
+      if(kind==='bath'){
+        const result=startPrivateBath(state.livingWorld,player,record);
+        if(!result.ok){message(result.reason);return false;}
+        collect(result.target,facing,result.place);berth=result.berth;emit('livingChanged',{});return true;
+      }
+      if(kind==='fitting'){
+        const result=toggleInstalledFitting(state.livingWorld,player,record);message(result.message||result.reason);
+        if(result.ok){syncBuildTerrain(state.livingWorld);emit('livingChanged',{});}return result.ok;
+      }
+      emit('living',{section:kind==='bed'?'rest':'craft'});return true;
+    }
+    if(target.regionalNode){
+      const result=collectBasket(state.livingWorld,target.regionalNode,player);
+      message(result.message||result.reason);if(result.ok){sound('pickup');emit('livingChanged',{});}return result.ok;
+    }
+    if (target.livingSection) { emit('living',{section:target.livingSection,...(target.livingSite ? {siteId:target.livingSite.id} : {})}); return true; }
     if (target.livingSite) {
       const site=target.livingSite;
       if (site.kind==='gather') {
@@ -1137,9 +1201,10 @@ function openGame(snapshot) {
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.38));
     for(let j=0;j<steps;j++){
       const nx=wrapCoord(x+dx/steps),nz=wrapCoord(z+dz/steps);
-      const penetration=propOverlap(x,z,player.y,height,radius);
+      const overlap=(a,b)=>propOverlap(a,b,player.y,height,radius);
+      const penetration=overlap(x,z);
       const free=(a,b)=>{
-        const next=propOverlap(a,b,player.y,height,radius);
+        const next=overlap(a,b);
         return next===0 || next<penetration;
       };
       if(free(nx,nz)){x=nx;z=nz;}
@@ -1284,8 +1349,9 @@ function openGame(snapshot) {
     if (Math.abs(player.vz)<.002) player.vz = 0;
     const phasing = player.mode === 'kusa';
     const tall=bodyHeight(), radius=bodyRadius();
+    const stride=doorwayStep(houseDoorPassage(state.livingWorld,player),player.vx*dt,player.vz*dt);
     const {x,z}=phasing ? {x:player.x+player.vx*dt,z:player.z+player.vz*dt}
-      : crowdMove(player.x,player.z,player.vx*dt,player.vz*dt,player.diveDepth?1.25:tall,radius);
+      : crowdMove(player.x,player.z,stride.dx,stride.dz,player.diveDepth?1.25:tall,radius);
     // In the sea, the waterline is the resting swimming height. A diver holds
     // the chosen depth until the next stroke or a rising seabed lifts them.
     const wasDiving=player.diveDepth>0;
@@ -1338,8 +1404,14 @@ function openGame(snapshot) {
       recoverMount();
       at.x=player.x;at.z=player.z;
     }
-    player.vx = wrapDelta(at.x-player.x)/dt;
-    player.vz = wrapDelta(at.z-player.z)/dt;
+    const movedX=wrapDelta(at.x-player.x),movedZ=wrapDelta(at.z-player.z);
+    const guideX=stride.dx-player.vx*dt,guideZ=stride.dz-player.vz*dt;
+    const lengthSq=guideX*guideX+guideZ*guideZ;
+    // A planted sideways step centres the body, without giving the traveller
+    // sideways momentum once their feet have left the threshold.
+    const guided=lengthSq>1e-12?clamp((movedX*guideX+movedZ*guideZ)/lengthSq,0,1):0;
+    player.vx=(movedX-guided*guideX)/dt;
+    player.vz=(movedZ-guided*guideZ)/dt;
     player.speed = Math.hypot(player.vx,player.vz);
     player.x = at.x; player.z = at.z;
     const ship = phasing ? null : voyage.sample(at.x,at.z,player.y);
@@ -1430,12 +1502,16 @@ function openGame(snapshot) {
     const otowa=onMountOtowa(player.x,player.z);
     const region = otowa ? capital : REGIONS[regionAt(player.x,player.z)];
     const inPalace=palaceInteriorAt(player.x,player.z,player.y);
-    const offshore = region.id === 'ryugu' && !inPalace && (player.diveDepth < 1 || player.y > terrainHeight(region.x,region.z) + 8);
+    const atWorkShore=region.id==='ryugu' && !player.inWater && ryuguWorkShore(player.x,player.z) && localVisible(state.livingWorld,'ryugu','ryugu');
+    const offshore = region.id === 'ryugu' && !atWorkShore && !inPalace && (player.diveDepth < 1 || player.y > terrainHeight(region.x,region.z) + 8);
     state.region = offshore ? '竜宮沖' : otowa && kiyomizuClearing(player.x,player.z) ? KIYOMIZU.name : region.name;
+    const here=offshore?'offshore':region.id;
+    if(state.holdingsRegion!==here)exchangeRegion(state.livingWorld,state.holdingsRegion,here);
+    state.holdingsRegion=here;
     state.regionId = region.id;
     state.onLake = lakeRadius(player.x,player.z)<1.29;
     player.night = lightAtMinute(seasonAt(player.x,player.z,climate), player.worldMinute).moon > .48;
-    player.inWater = !passengerBoat && (player.diveDepth > 0 || player.grounded && waterDepth(player.x,player.z,state.time,player.y) > .14 && player.y < waterSurfaceAt(player.x,player.z,state.time,player.y) - .08);
+    player.inWater = !passengerBoat && (player.diveDepth > 0 || player.grounded&&player.privateWaterLevel!=null || player.grounded && waterDepth(player.x,player.z,state.time,player.y) > .14 && player.y < waterSurfaceAt(player.x,player.z,state.time,player.y) - .08);
     if (region.id === 'ryugu' && !inPalace && (offshore || player.y > terrainHeight(region.x,region.z) + 3)) return;
     if (!collectStamp || state.visited.includes(region.id) || !inPalace && distance(player,region)>STAMP_RADIUS || player.h>3) return;
     state.visited.push(region.id);
@@ -1498,8 +1574,12 @@ function openGame(snapshot) {
       player.activityTime -= dt;
       if (player.activity === 'sleep') player.hp = Math.min(MAX_VITAL, player.hp + dt * 20);
       if (player.activity === 'bath' && lastPlace?.action!=='rinse') {
-        player.hp = Math.min(MAX_VITAL, player.hp + dt * 26);
-        player.mp = Math.min(MAX_VITAL, player.mp + dt * 26);
+        const stairs=berth?.access;
+        // Accrue bathing recovery only for the part of this tick in the water.
+        const soakDt=stairs ? Math.max(0,Math.min(player.activityTime+dt,berth.duration-stairs.seconds)
+          -Math.max(player.activityTime,stairs.seconds)) : dt;
+        player.hp = Math.min(MAX_VITAL, player.hp + soakDt * 26);
+        player.mp = Math.min(MAX_VITAL, player.mp + soakDt * 26);
       }
       if (player.activityTime <= 0) finishActivity();
     }
@@ -1536,12 +1616,15 @@ function openGame(snapshot) {
     let remaining = Math.min(.1, elapsed);
     while (remaining > .000001) {
       const dt = Math.min(1 / 60, remaining);
+      if(stepInstalledFittings(state.livingWorld,dt,player,state.nearbyNpcs,()=>emit('livingChanged',{})))syncBuildTerrain(state.livingWorld);
       advance(dt, input);
       remaining -= dt;
     }
   }
 
   function restSite() {
+    const seat=nearestRegionalSite(player,state.regionId,state.livingWorld);
+    if(seat&&localVisible(state.livingWorld,seat.region,state.regionId))return seat.name+'の腰掛け';
     return nearbyRestSite(player)?.name ?? (nearBuildStructure(state.livingWorld,player,'camp') ? '野営地の寝床' : null);
   }
   function waitUntil(hour, inEvent = false) {
@@ -1562,13 +1645,14 @@ function openGame(snapshot) {
       items: inventory.map(o => o?.cooldown ?? 0),
       bikes: objects.filter(o => o.type === 'port').map(o => o.bikes),
       turtle: { x:turtle.x, z:turtle.z, homeX:turtle.homeX, homeZ:turtle.homeZ, pause:turtlePause, leg:turtleLeg },
-      lastBath: lastBath?.id ?? null, lastBathPlace:lastPlace?.id??null
+      lastBath: lastBath?.id ?? null, lastBathPlace:lastPlace?.cancelled?(berth?.access?'private-exiting':'private-water-exiting'):lastPlace?.id??null,
+      ...(lastPlace?.reverseEntry?{bathReverseEntry:true}:{})
     };
   }
   function restore(data, living) {
     const finite = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
     const point = (x,z) => finite(x,-BOUND,BOUND) && finite(z,-BOUND,BOUND);
-    if (!data || ![2,3,4,5,6,7,8,9,10,11,12,13,JOURNEY_VERSION].includes(data.version) || !data.player || !data.turtle || !Array.isArray(data.visited)) return;
+    if (!data || ![2,3,4,5,6,7,8,9,10,11,12,13,14,JOURNEY_VERSION].includes(data.version) || !data.player || !data.turtle || !Array.isArray(data.visited)) return;
     if (data.version >= 13 && (!living || !validBuildLand(living,state))) return;
     let p = data.player, t = data.turtle;
     const ports = objects.filter(o=>o.type==='port');
@@ -1759,6 +1843,16 @@ function openGame(snapshot) {
         player.y=groundHeight(player.x,player.z);
       }else lastBath=null;
     }
+    if(!lastBath && player.activity==='bath' && ['private-water','private-water-exiting','private-soak','private-exiting','private-draining'].includes(data.lastBathPlace)){
+      const fixture=state.livingWorld.structures.find(s=>s.id===data.lastBath&&s.kind.endsWith('.bath'));
+      if(fixture&&!missingEquipment(fixture).length){
+        const walkIn=data.lastBathPlace.startsWith('private-water');
+        const pose=walkIn?privateWaterPose(fixture):privateBathPose(fixture);
+        if(Math.hypot(player.x-pose.target.x,player.z-pose.target.z)<6){
+          lastBath=pose.target;lastPlace={...pose.place,cancelled:!['private-water','private-soak'].includes(data.lastBathPlace),reverseEntry:data.lastBathPlace==='private-exiting'&&data.bathReverseEntry===true};berth=pose.berth;
+        }
+      }
+    }
     if(player.activity==='bath' && !lastBath) {
       player.activity=null;
       player.activityTime=0;
@@ -1782,7 +1876,7 @@ function openGame(snapshot) {
   const savedSeed=restored ? snapshot.flightSeed : null;
   const validSeed=Number.isInteger(savedSeed) && savedSeed>=0 && savedSeed<=0xffffffff;
   state.flightSeed=restored ? (validSeed?savedSeed:0x82c6710b) : Math.floor(Math.random()*0x100000000);
-  if (!restored || snapshot.version < JOURNEY_VERSION) state.livingWorld.market.seed=state.flightSeed;
+  if (!restored || snapshot.version < 14) state.livingWorld.market.seed=state.flightSeed;
   for(const n of npcs) {
     if(n.waterHare) updateWaterHare(n,state.time,player);
     else if(n.encounter) updateScrollResident(n,state.time);

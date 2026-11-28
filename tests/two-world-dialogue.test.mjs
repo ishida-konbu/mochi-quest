@@ -5,6 +5,8 @@ import { createNotebook } from '../two/mochiyori-progress.js';
 import { createStoryDialogue } from '../two/mochiyori-dialogue.js';
 import { CHAPTER_LINES, CLUE_LINES, PROOF_LINES } from '../two/mochiyori-lines.js';
 import { storySite } from '../two/story-sites.js';
+import { locationFor, peopleAt } from '../two/mochiyori-world.js';
+import {regionalTradeSiteFor} from '../two/p5-sites.js';
 
 const byName = new Map(CAST.map(p => [p.name, p]));
 byName.set('茶屋の亭主', {id: 'road-tea-host', name: '茶屋の亭主'});
@@ -122,6 +124,31 @@ test('only nearby named witnesses at the right site can provide the current evid
   assert.equal(book.has('leaf-marks'), false);
   talk.start(byName.get('亀吉'), storySite('river')); listen(talk);
   assert.ok(talk.frame.choices.every(c => !c.id.startsWith('clue/')));
+});
+
+test('Kyoto has a tasting by the market counter and the court offers no tasting', () => {
+  const book = createNotebook(), talk = createStoryDialogue(book);
+  const court = storySite('kyo', 'court');
+  for (const person of peopleAt(locationFor('kyo', 'court'), book)) {
+    talk.start(person, court);
+    listen(talk);
+    choose(talk, 'other');
+    assert.ok(talk.frame.choices.every(choice => choice.id !== 'food'));
+  }
+
+  const market = storySite('kyo', 'market');
+  const shop=regionalTradeSiteFor('kyo');
+  assert.ok(shop.bays.some(bay=>Math.hypot(market.x-bay.x,market.z-bay.z)<8));
+  const [seller] = peopleAt(locationFor('kyo', 'market'), book);
+  assert.equal(seller.name, '餅売り');
+  talk.start(seller, market);
+  listen(talk);
+  assert.equal(talk.frame.choices.find(choice => choice.id === 'food')?.label, '花の重ね餅を味わう');
+  talk.step('food');
+  assert.equal(talk.frame.action?.key, 'food/kyo');
+  listen(talk);
+  assert.equal(book.seen('food/kyo'), true);
+  assert.deepEqual(book.items(), []);
 });
 
 test('a new traveller can reach the banquet through conversation alone in either lead order, resuming after every decision', () => {

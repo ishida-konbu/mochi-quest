@@ -102,7 +102,7 @@ export function createCookingPerformer(parent,player){
     const ready=frame.phase==='approach'?frame.progress:frame.phase==='finish'?1-frame.progress:1;
     for(const [i,arm] of arms.entries()){
       const tuck=frame.worktops?(1-frame.handWork[i])*(.65*ready+.35*frame.handWork[1-i]):0;
-      arm.turnSocket(frame.socketTurn?.[i]??0,frame.tool==='plane',frame.gripFace?.[i],tuck);
+      arm.turnSocket(frame.socketTurn?.[i]??0,frame.tool==='plane' && (!frame.operation || player.mode==='kagami'),frame.gripFace?.[i],tuck);
     }
     pose.position.set(0,0,0);
     pose.rotation.set(0,0,0);

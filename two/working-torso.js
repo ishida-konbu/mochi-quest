@@ -36,6 +36,10 @@ export function addWorkingShapes(g,skeleton,mitt){
     const shape=new Float32BufferAttribute(displacement,3);shape.name=key;
     g.morphAttributes.position.push(shape);g.morphAttributes.normal.push(new Float32BufferAttribute(normals,3));
   }
+  addFootfallShapes(g,mitt);
+}
+export function addFootfallShapes(g,mitt){
+  const {position,normal}=g.attributes;
   // A planted foot draws its side of the soft lower belly with it. The
   // travelling costume's short toe bones crease if pulled a full stride.
   for(const [side,axes] of footfallShapes.entries())for(const [axis,name] of axes.entries()){
@@ -56,7 +60,7 @@ export function addWorkingShapes(g,skeleton,mitt){
       shade[3*i+2]=d*normal.getZ(i);
     }
     const shape=new Float32BufferAttribute(move,3);shape.name=name;
-    g.morphAttributes.position.push(shape);g.morphAttributes.normal.push(new Float32BufferAttribute(shade,3));
+    g.morphAttributes.position.push(shape);g.morphAttributes.normal?.push(new Float32BufferAttribute(shade,3));
   }
 }
 

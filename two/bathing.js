@@ -1,8 +1,16 @@
+import {KETTLE} from './wayside-hut-layout.js';
+import {privateSteps} from './p5-bath-profile.js';
 import { sluiceOpening } from './pilgrim-bathing-plan.js';
 import { bathLocal,bathPools,poolRadius,isDryTreatment } from './bath-places.js';
 import { wetRetreatRadius,sitePoint } from './retreat-layout.js';
 
 export const SOAK_SECONDS = 3.5;
+export const TUB_STEP_SECONDS = 1.05;
+
+// The footboard of a narrow tub supports the same curled float at either site.
+export function kettleBerth(target,clearRadius=KETTLE.widthScale) {
+  return {x:target.x,z:target.z,extension:.37,kettle:true,kettleScale:.90*Math.min(1,clearRadius/KETTLE.widthScale)};
+}
 
 // A rounded oblong encloses the wide heels and shoulders in plan view.
 const footprint=Array.from({length:72},(_,i)=>{
@@ -27,7 +35,7 @@ export function floatBerth(player,target,snowRadius,place=null,level=0) {
         extension:upright?0:action==='tide'?.58:.80,upright};
     }
   }
-  if (target.goemon) return { x:target.x, z:target.z, extension:.37, kettle:true };
+  if (target.goemon) return kettleBerth(target);
   const pool=place && bathPools(site)?.includes(place)?place:null;
   const radius=pool ? (x,z)=>poolRadius(pool,...bathLocal(site,x,z)) : target.retreat ? (x,z)=>wetRetreatRadius(target.retreat,x,z) : snowRadius;
   const g=player.buffs.full>0 ? 1.28 : 1;
@@ -60,17 +68,31 @@ function ease(value,start,end) {
   return q*q*(3-2*q);
 }
 
-export function bathingPose(player,berth,time=0) {
-  const left=player.activityTime, age=(berth.duration??SOAK_SECONDS)-left;
+export function bathingPose(player,berth,time=0,reverseEntry=false) {
+  let left=player.activityTime,age=(berth.duration??SOAK_SECONDS)-left;
+  let origin=player,steps;
+  if(berth.access){
+    const seconds=berth.access.seconds;
+    if(reverseEntry){age=left;left=berth.duration-age;}
+    const travel=Math.max(0,Math.min(age,left)/seconds);
+    if(travel<1)steps=privateSteps(player,berth.access,travel);
+    origin=steps??berth;
+    // Approach and departure take place outside the public kettle's soak
+    // clock. On the submerged board both tubs use exactly the same pose.
+    age-=seconds;
+    left-=seconds;
+  }
   const recline=berth.upright?0:ease(age,.025,1.10)*ease(left,.01,.71);
   const melt=ease(age,.32,1.53)*ease(left,.21,.96);
   const settle=ease(age,0,.78)*ease(left,0,.72);
   const drift=berth.id==='harbor-tide'?.36*sluiceOpening(time):0;
   const across=berth.heading??0;
   return {
-    x:player.x+(berth.x-player.x-drift*Math.cos(across))*settle,
-    z:player.z+(berth.z-player.z+drift*Math.sin(across))*settle,
+    x:origin.x+(berth.x-origin.x-drift*Math.cos(across))*settle,
+    z:origin.z+(berth.z-origin.z+drift*Math.sin(across))*settle,
     id:berth.id,action:berth.action??'float',wet:berth.wet!==false,heading:berth.heading,seatY:berth.seatY,
+    ...(berth.kettle?{kettleScale:berth.kettleScale}:{}),
+    ...(berth.access?{transitFeet:steps?.y??berth.access.seatY,steps,accessAge:age+berth.access.seconds}:{}),
     recline, melt:melt*berth.extension, settle, kettle:!!berth.kettle,
   };
 }

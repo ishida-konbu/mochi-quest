@@ -1,13 +1,15 @@
 import { JOURNEY_MUSIC } from './journey-music.js';
 import { REGIONS } from './terrain.js';
 
-function fillSoundtrack(table) {
-  const areas = REGIONS.map(({ id, name }) => {
-    if (id === 'coast') name += '／竜宮沖の海面';
+function fillSoundtrack(table,visited) {
+  table.replaceChildren();
+  const areas = REGIONS.filter(({id})=>!['peach','ryugu'].includes(id)||visited(id)).map(({ id, name }) => {
+    if (id === 'coast' && visited('ryugu')) name += '／竜宮沖の海面';
     if (id === 'ryugu') name += '（潜水中）';
     return [id, name];
   });
-  areas.push(['palace', '竜宮城の御殿'], ['boat', '船に乗っている間'], ['bike', '電動自転車に乗っている間']);
+  if(visited('ryugu'))areas.push(['palace','竜宮城の御殿']);
+  areas.push(['boat', '船に乗っている間'], ['bike', '電動自転車に乗っている間']);
   for (const [id, label] of areas) {
     const track = JOURNEY_MUSIC[id];
     const row = table.insertRow();
@@ -24,7 +26,7 @@ function fillSoundtrack(table) {
 
 export function createAudioSettings({
   volumes, travelCameraEnabled, onTravelCameraChange, goalUpEnabled, onGoalUpChange, onChange, onOpen, onReset,
-  sceneryQuality, onSceneryQualityChange,
+  sceneryQuality, onSceneryQualityChange, visitedRegion=()=>false,
 }) {
   const panel = document.getElementById('audio-settings');
   const toggle = document.getElementById('audio-settings-toggle');
@@ -60,7 +62,7 @@ export function createAudioSettings({
       onChange({ ...levels });
     });
   }
-  fillSoundtrack(panel.querySelector('tbody'));
+  fillSoundtrack(panel.querySelector('tbody'),visitedRegion);
 
   function close(restoreFocus = false) {
     if (panel.hidden) return;
@@ -71,6 +73,7 @@ export function createAudioSettings({
   toggle.addEventListener('click', () => {
     if (!panel.hidden) return close(true);
     onOpen();
+    fillSoundtrack(panel.querySelector('tbody'),visitedRegion);
     panel.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     sliders[0].focus({ preventScroll: true });

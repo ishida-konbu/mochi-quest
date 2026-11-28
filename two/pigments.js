@@ -1,3 +1,4 @@
+import {forecourtPigment} from './inari-forecourt.js';
 import { KYO_HILL_SHEET } from './higashiyama.js';
 import { PEACH_RANGE_BOUNDS } from './peach-range.js';
 import { PEACH_BOUT } from './scroll-encounters.js';
@@ -141,6 +142,15 @@ export function meadowMaterial(art, clock={value:0}, contacts=waterbedContacts()
         }
         float exposed=(1.-.80*bank)*(1.-.91*snowCover)*smoothstep(-.8,1.3,inkPoint.y);
         ground*=1.-exposed*(.54*brush+.07*(1.-wash));
+
+        if(field.x>401. && field.x<447. && field.y> -435. && field.y< -395.){
+          float wear=0.;
+          ${forecourtPigment}
+          vec3 gravel=readGround(bankStones,stamps,dx,dy,2.1);
+          float grain=dot(gravel,vec3(.27,.59,.14));
+          vec3 clay=mix(vec3(.46,.38,.258),vec3(.62,.55,.41),wash);
+          ground=mix(ground,clay*(.85+.26*grain+.08*strokes.g),wear*.92);
+        }
         if(vRidge>.001){
           // One painted sheet covers the three ranges. Every inked rock face
           // and patch of foliage stays registered to its own slope in all views.

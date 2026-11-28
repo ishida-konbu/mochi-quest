@@ -1,6 +1,9 @@
 // Quantities are grams per tray of four. Costs use whole mon per tray.
 import { RESOURCES, consumeIngredients, quoteIngredients } from './living-resources.js';
 
+import { evaluateV2, incompatibilityV2, normalizeV2, quoteRegional, recipeOrigins, regionalKey, regionalRecipeVisible, regionalTradition, regionRecipeText } from './p5-cooking.js';
+import { REGIONAL } from './p5-catalog.js';
+
 export const CRAFT_OPTIONS = {
   base: { rice: '白もち米', brownRice: '玄もち米' },
   filling: Object.fromEntries(['azuki','soy','sakura','herb','sesame'].map(id => [id, RESOURCES[id].name])),
@@ -31,6 +34,7 @@ const failure = reason => ({ ok: false, reason });
 export const craftState = () => ({ recipes: [], batches: [], nextBatchId: 1, tastings: [] });
 
 export function normalizeRecipe(draft) {
+  if (draft?.version===2 || draft?.stages) return normalizeV2(draft);
   if (!draft || !Array.isArray(draft.fillings) || draft.fillings.length > 3) return null;
   for (const key of ['base', 'seasoning', 'shape', 'finish', 'technique']) {
     if (!Object.hasOwn(CRAFT_OPTIONS[key], draft[key])) return null;
@@ -53,11 +57,12 @@ export function normalizeRecipe(draft) {
 
 // A compact, lossless key also avoids collisions between a player's inventions.
 function keyFor(r) {
+  if(r.stages)return regionalKey(r);
   const fillings = r.fillings.map(f => [f.id, f.placement, f.amount].join('.'));
   return ['1', r.base, ...fillings, r.seasoning, r.seasoningAmount, r.finish, r.shape, r.technique].join('/');
 }
 const traditions = new Map(STARTER_RECIPES.map(starter => [keyFor(normalizeRecipe(starter.draft)), starter]));
-export const traditionFor = recipe => traditions.get(keyFor(recipe));
+export const traditionFor = recipe => traditions.get(keyFor(recipe)) ?? (recipe.stages && regionalTradition(recipe));
 
 // Intrinsic taste of 100 g of cooked ingredient. Seasoning is concentrated,
 // so its dose is applied separately, after weighting the dough and inclusions.
@@ -87,6 +92,7 @@ function evaluateAttributes(r) {
   return Object.fromEntries(Object.entries(attributes).map(([k,v]) => [k, Math.min(100, Math.round(v))]));
 }
 function describe(r) {
+  if(r.stages)return regionRecipeText(r);
   const steps = r.fillings.map(({ id, placement }) => {
     if (id === 'azuki' && placement === 'inside') return '炊いた小豆を餡にして包んだ';
     return CRAFT_OPTIONS.filling[id] + 'を' + ({ mixed: '練り込んだ', inside: '中に包んだ', top: '上にのせた' })[placement];
@@ -106,31 +112,53 @@ function describe(r) {
     (r.finish === 'grill' ? '炭火で両面を香ばしく焼いた。' : '') + (r.technique === 'wrap' ? '仕上げに笹の葉で包んだ。' : '');
   return { name, description };
 }
-function incompatibility(r) {
+export function incompatibility(r) {
+  if(r.stages)return incompatibilityV2(r);
   if (r.technique === 'wrap' && r.fillings.some(f => f.placement === 'top')) return '笹で包むと上の具が崩れます。具を練り込むか、中に包んでください。';
   if (r.shape === 'flat' && r.fillings.filter(f => f.placement === 'inside').reduce((n,f) => n+f.amount,0) > 25)
     return '平餅の中に包める具は合わせて25 gまでです。具を減らすか、形を変えてください。';
   return '';
 }
 export function evaluateRecipe(living, draft, regionId) {
+  if(regionId?.privateKitchen&&regionId.equipmentMissing?.length)return failure('不足している内部設備　'+regionId.equipmentMissing.join('・'));
   const recipe = normalizeRecipe(draft);
   if (!recipe) return failure('材料と分量を見直してください。具は一種類につき一か所に1〜40 g、調味料は1〜10 gです。');
+  if(recipe.stages){
+    const report=evaluateV2(living,recipe,regionId);
+    const original=traditions.get(keyFor(recipe));
+    if(report.recipe && original){report.traditionalRegion=original.regionId;report.name=original.name;}
+    if(report.recipe && report.key.startsWith('1/')){
+      const legacy=fromLegacyKey(report.key);
+      report.attributes=evaluateAttributes(legacy);
+    }
+    return report;
+  }
+  const station=typeof regionId==='object'?regionId:null;
+  regionId=station?.region??regionId;
+  const functional=station?.kind==='workshop' && Array.isArray(station.capabilities);
   const requirements = { [recipe.base]: 100 };
   for (const {id, amount} of recipe.fillings) requirements[id] = (requirements[id] || 0) + amount;
   if (recipe.seasoning !== 'none') requirements[recipe.seasoning] = recipe.seasoningAmount;
   if (recipe.technique === 'wrap') requirements.bambooLeaf = 8;
   const tradition = traditionFor(recipe), text = describe(recipe);
   const quote = quoteIngredients(living, requirements);
-  const reason = incompatibility(recipe) || (!stations.has(regionId) ? '公共工房の作業台で作れます。' :
-    recipe.finish === 'grill' && regionId !== 'market' ? '炭火の焼き台は蔵町の団子屋にあります。ここでは蒸し餅を作れます。' : '') || quote.reason || '';
+  const reason = incompatibility(recipe) || (!(functional?station.capabilities.includes('pound')&&station.capabilities.includes('steam'):stations.has(regionId)) ? '公共工房の作業台で作れます。' :
+    recipe.finish === 'grill' && !(functional?station.capabilities.includes('grill'):regionId==='market') ? '炭火の焼き台は蔵町の団子屋にあります。ここでは蒸し餅を作れます。' : '') || quote.reason || '';
   return { ok: !reason, reason, recipe, requirements, quantity: 4, key: keyFor(recipe), attributes: evaluateAttributes(recipe),
     traditionalRegion: tradition?.regionId || null, name: tradition?.name || text.name, description: text.description, cost: quote.cost || 0 };
 }
 
+function fromLegacyKey(key){
+  const parts=key.split('/'),[seasoning,amount,finish,shape,technique]=parts.slice(-5);
+  return {base:parts[1],seasoning,seasoningAmount:Number(amount),finish,shape,technique,fillings:parts.slice(2,-5).map(row=>{
+    const [id,placement,n]=row.split('.');return {id,placement,amount:Number(n)};
+  })};
+}
 const cleanText = (s, max) => [...String(s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0,max).join('');
-export function craftRecipe(living, draft, { regionId, name, description, expectedBatchId } = {}) {
+export function craftRecipe(living, draft, { regionId, site, name, description, expectedBatchId } = {}) {
   if (expectedBatchId !== undefined && expectedBatchId !== living.nextBatchId) return failure('この分はもう作りました。');
-  const p = evaluateRecipe(living, draft, regionId);
+  const p = evaluateRecipe(living, draft, site??regionId);
+  regionId=site?.region??regionId?.region??regionId;
   if (!p.ok) return p;
   const title = cleanText(name, 36) || p.name, note = cleanText(description, 120) || p.description;
   let recipe = living.recipes.find(r => r.key === p.key && r.name === title && r.description === note);
@@ -138,10 +166,12 @@ export function craftRecipe(living, draft, { regionId, name, description, expect
   if (!amountIn(id,1,Number.MAX_SAFE_INTEGER-1)) return failure('餅図鑑がいっぱいです。');
   const minute = Math.floor(living.worldMinute);
   if (!recipe) recipe = { id: 'recipe-' + id, key: p.key, draft: p.recipe, regionId, createdMinute: minute, name: title, description: note };
-  const cost = consumeIngredients(living, p.requirements);
+  const cost = p.recipe.stages?quoteRegional(living,p.requirements,true):consumeIngredients(living, p.requirements);
   if (!cost.ok) return cost;
   if (!living.recipes.includes(recipe)) living.recipes.push(recipe);
   const batch = { id, recipeId: recipe.id, quantity: p.quantity, attributes: p.attributes, appearanceKey: p.key, craftedMinute: minute, cost: cost.cost };
+  const origins=recipeOrigins(p.recipe);
+  if(origins.length)batch.secretRegions=origins;
   living.batches.push(batch);
   living.nextBatchId++;
   return { ok: true, recipe, batch, message: title + 'が' + batch.quantity + '個できました。' };
@@ -154,11 +184,12 @@ export function renameRecipe(living, id, name, description) {
   recipe.description = cleanText(description, 120) || fallback.description;
   return { ok: true, message: '餅図鑑に書き留めました。' };
 }
-export function useBatch(living, batchId, { player, recipient } = {}) {
+export function useBatch(living, batchId, { player, recipient, here } = {}) {
   const batch = living.batches.find(b => b.id === batchId);
   if (!batch?.quantity) return failure('この餅はもう手元にありません。');
   const recipe = living.recipes.find(r => r.id === batch.recipeId);
   if (!recipe) return failure('餅図鑑にこの配合が見当たりません。');
+  if(!regionalRecipeVisible(living,recipe.draft,here))return failure('この場所では、その餅を使えません。');
   const a = batch.attributes;
   const taste = a.salty >= 30 ? '塩がきいて、米の甘みが引き立つ' : a.sweet >= 32 ? 'やさしい甘みが口に広がる' :
     a.aroma >= 48 ? '香りがふわっと広がる' : a.bite >= 42 ? '噛むたびに粒の食感が楽しめる' : 'なめらかな生地がよくのびる';
@@ -187,7 +218,7 @@ export function validCraftState(s) {
   for (const r of s.recipes) {
     const draft = normalizeRecipe(r?.draft);
     if (!draft || !/^recipe-[1-9]\d*$/.test(r.id) || !amountIn(Number(r.id.slice(7)),1,s.nextBatchId-1) ||
-        r.key !== keyFor(draft) || incompatibility(draft) || recipes.has(r.id) || !stations.has(r.regionId) ||
+        r.key !== keyFor(draft) || incompatibility(draft) || recipes.has(r.id) || !Object.hasOwn(REGIONAL,r.regionId) ||
         !minuteOK(r.createdMinute) || !r.name || r.name !== cleanText(r.name,36) || !r.description || r.description !== cleanText(r.description,120)) return false;
     recipes.set(r.id,r);
   }

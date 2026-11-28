@@ -1,5 +1,6 @@
 // The joiner prepares a small number of actual components on one portable
 // bench. Coordinates are metres in the bench frame; its near edge faces +Z.
+import {handFinishing,finishStroke} from './p5-making-motion.js';
 import { restWorkGrip } from './working-grips.js';
 import { BUILD_MODULES } from './living-build-state.js';
 import { terrainContactHeight,waterSurfaceAt,canOccupy,groundHeight,wrapDelta } from './terrain.js';
@@ -23,12 +24,21 @@ const work={
   roof:[saw('屋根板の端を挽きそろえる'),peg('棟木の継ぎ手に木栓を打つ')],
   stand:[plane('売り棚の天板に鉋をかける'),peg('脚と横木の継ぎ手に木栓を打つ')],
 };
+function regionalCuts(d){
+  if(d.part==='package')return [saw('土台の材を寸法どおりに挽く'),plane('歩く床板に鉋をかける'),peg('柱頭の栓を納める')];
+  if(['post','beam','rail','step'].includes(d.part))return [saw(d.name+'の寸法を挽く'),peg('継ぎ手に栓を納める')];
+  if(['roof','bath','kitchen'].includes(d.part))return [plane(d.name+'の据え板を整える'),peg('受けの横木に栓を打つ')];
+  const finishing=handFinishing(d);
+  if(finishing)return [finishing];
+  return [plane(d.name+'の木口を仕上げる')];
+}
 export function constructionCuts(site){
-  const cuts=work[site.kind];
+  const d=BUILD_MODULES[site.kind];
+  const cuts=d?.part ? regionalCuts(d) : work[site.kind];
   if(!cuts)throw new Error('未知の部材');
   if(site.kind==='camp' && site.parentId)return [cuts[0]];
   if(!(site.foundationWood>0))return cuts;
-  return site.kind==='hut'?[foundation,...cuts.slice(1)]:[foundation,...cuts].slice(0,3);
+  return site.kind==='hut'||d?.part==='package'?[foundation,...cuts.slice(1)]:[foundation,...cuts].slice(0,3);
 }
 
 export const BENCH_LEGS=[[-.69,-.47],[-.69,.16],[.69,-.47],[.69,.47]];
@@ -52,7 +62,20 @@ export function carpenterStance(player,tool='saw'){
   const size=player.buffs?.full>0?1.28:1;
   const height=restWorkGrip(player.mode,0,size)[1]-.16;
   let x,z,turns,faces;
-  if(tool==='plane'){
+  if(tool==='handwork' && player.mode!=='kagami'){
+    // The finishing board lies between two downward-facing pads. Stand over
+    // its midpoint and carry the small rolling motion through the shoulders.
+    x=.42;faces=['bottom','bottom'];
+    turns=[0,1].map(i=>{
+      let lo=0,hi=.95;
+      for(let j=0;j<10;j++){
+        const mid=(lo+hi)/2;
+        if(Math.abs(restWorkGrip(player.mode,i,size,mid,'bottom')[0])>.15)lo=mid;else hi=mid;
+      }
+      return (lo+hi)/2;
+    });
+    z=.69+turns.reduce((sum,turn,i)=>sum+restWorkGrip(player.mode,i,size,turn,'bottom')[2],0)/2;
+  }else if(tool==='plane'||tool==='handwork'){
     turns=planeSocketTurns(player,size);
     x=PLANING_BOARD.x;
     z=PLANING_BOARD.end+.01+restWorkGrip(player.mode,0,size,turns[0])[2];
@@ -95,7 +118,7 @@ export function findWorkBench(site,player,canStand=()=>true) {
   const clear=(x,z,y,r,h)=>canOccupy(x,z,y+.025,r,h) && canStand(x,z,y+.025,r,h);
   const legs=BENCH_LEGS;
   const cuts=constructionCuts(site);
-  const tools=[...new Set(cuts.map(c=>c.tool))];
+  const tools=[...new Set(cuts.map(c=>c.operation?'handwork':c.tool))];
   const stances=tools.map(tool=>carpenterStance(player,tool));
   const lowBench=Math.min(...cuts.map(cut=>benchHeight(stances[0].height,cut)));
   for(const extra of [1.22,2.55,4.15])for(const angle of [0,.55,-.55,1.10,-1.10,1.65,-1.65,2.28,-2.28,pi]){
@@ -118,7 +141,7 @@ export function findWorkBench(site,player,canStand=()=>true) {
 
 export function craftMotion(site,player,bench) {
   const cuts=constructionCuts(site);
-  const stances=cuts.map(c=>carpenterStance(player,c.tool)),height=stances[0].height,heading=pi;
+  const stances=cuts.map(c=>carpenterStance(player,c.operation?'handwork':c.tool)),height=stances[0].height,heading=pi;
   const size=player.buffs?.full>0?1.28:1;
   const duration=cuts.reduce((s,c)=>s+c.duration,0);
   function sample(time){
@@ -127,12 +150,15 @@ export function craftMotion(site,player,bench) {
     while(index<cuts.length-1 && t>=cuts[index].duration){t-=cuts[index++].duration;}
     const cut=cuts[index],q=t/cut.duration;
     const stance=stances[index],hero=[stance.x,0,stance.z];
-    const pads=bench.feetByTool?.[cut.tool]??bench.feet;
+    const pads=bench.feetByTool?.[cut.operation?'handwork':cut.tool]??bench.feet;
     const feet=stance.feet.map(([x,z],i)=>[x,pads[i],z]);
     let grasp=ease((q-.025)/.14),twist=0,planeReach=0,palms,weightShift;
     const phase=clamp((q-.17)/.65);
     let position,rotation=[0,0,0],holds,workTop=benchHeight(height,cut),effort=0,shave=0,shed=0,fall=0,pin=0,cue=null;
-    if(cut.tool==='saw'){
+    if(cut.operation){
+      const stroke=finishStroke(cut.operation,q,workTop+.125);
+      ({holds,position,rotation,palms,weightShift,effort,grasp}=stroke);
+    }else if(cut.tool==='saw'){
       workTop+=cut.bamboo?.145:.142;
       // The teeth bite on each pull. On the return the blade follows the
       // existing kerf, with the next pull starting at exactly that depth.
@@ -243,7 +269,7 @@ export function craftMotion(site,player,bench) {
     weightShift=weightShift.map(n=>n*grasp);
     const cutOpacity=Math.max(index>0?1-ease((t-.065)/.185):0,
       index<cuts.length-1?ease((t-cut.duration+.24)/.175):0);
-    return {hero,heading,feet,hands,planeReach,restHands:free,socketTurn,handWork,gripFace,time,index,twist,palms,weightShift,label:cut.label,tool:cut.tool,t,workTop,position,rotation,cutOpacity,cue,
+    return {hero,heading,feet,hands,operation:cut.operation,planeReach,restHands:free,socketTurn,handWork,gripFace,time,index,twist,palms,weightShift,label:cut.label,tool:cut.tool,t,workTop,position,rotation,cutOpacity,cue,
       focus:[position[0],workTop,cut.tool==='saw'?0:position[2]],lean:.018+grasp*(.034+.032*effort),lift:-.014*grasp,effort:grasp*(.29+.25*effort),
       phase:q>.94?'finish':'craft',grasp,fall,shave,shed,pin,progress:phase};
   }

@@ -5,7 +5,7 @@ import { batchActorParts as batch } from './actors.js';
 import { residentRobeSurface } from './resident-art.js';
 const tau=Math.PI*2,{sin,cos}=Math;
 // Textile swatch, cut of garment, personal carry, dye of the lining.
-const wardrobe={
+export const wardrobe={
  炭焼き:[7,'apron','charcoal','#62625c'],茶屋の亭主:[2,'bib','tea','#77816b'],
  卯助:[0,'halfcoat','coil','#415b63'],おはな:[1,'bib','petal','#b97668'],亀吉:[0,'mantle','sounder','#708674'],
  弥平:[2,'apron','spokeshave','#81785c'],ささ:[2,'halfcoat','bamboo','#748259'],豆蔵:[3,'mantle','beans','#af714e'],
@@ -24,7 +24,7 @@ const wardrobe={
  蓮照:[4,'kasaya','beads','#86755d'],ふみ:[2,'stole','scrolls','#86826e'],大吉:[4,'mantle','boards','#94795d'],
  お紺:[2,'mantle','tofu','#65756e'],結:[1,'mantle','ribbons','#a66359'],笛丸:[1,'halfcoat','flutecase','#996f7d'],
  昆太:[11,'apron','kelp','#717f6b'],北十郎:[5,'mantle','coil','#5e7372'],のり:[2,'bib','twine','#7b8b73'],
- 杢吉:[5,'apron','plane','#686f68'],お澄:[11,'stole','tickets','#8d8677'],鉄平:[7,'mantle','tongs','#72665c'],
+ 杢吉:[5,'apron','plane','#686f68'],お澄:[0,'stole','tickets','#8d8677'],鉄平:[7,'mantle','tongs','#72665c'],
  とわ:[11,'apron','potters','#7e8e8a'],安蔵:[0,'bib','tallies','#786e5f']
 };
 const cream='#e7d6ad',reed='#c7a676',wood='#8f6e4e',soot='#515047',green='#768468',silver='#99a09a',rust='#a4624b';
@@ -271,10 +271,33 @@ export function dressPackAnimal(body,name,at){
 }
 export function dressSpecial(body,kind,name){
   if(!wardrobe[name])return;
-  const [, ,key,dye]=wardrobe[name];
+  const [swatch,,key,dye]=wardrobe[name];
   if(kind==='crane'){
-    const point=(u,v)=>{const a=(u-.5)*3.9;return [(.187+.025*v)*sin(a),1.06+.10*cos(a)-.080*(1-v),-.05+.18*(v-.5)+.11*cos(a)];};
-    panel(body,'差配役の肩掛け',11,point,23,7);kit(body,key,dye,[.184,.932,.003],.73,.42);
+    // A short stole crosses the high back and falls just over the front of
+    // each folded wing. The numbered tags hang clear of the near breast.
+    const shoulder=(u,v)=>{
+      const angle=(u-.5)*3.62;
+      const width=.235+.027*(1-v);
+      return [width*sin(angle),1.044+.221*cos(angle),.04+.151*v+.034*cos(angle)];
+    };
+    panel(body,'差配役の肩掛け',swatch,shoulder,28,8);
+    const breast=(u,v)=>{
+      const angle=(u-.5)*2.65;
+      return [.245*sin(angle),1.055-.097*(u-.5)+.076*(v-.5),-.018+.342*cos(angle)];
+    };
+    panel(body,'肩掛けの合わせ',swatch,breast,24,5);
+    const tags=kit(body,key,dye,[.195,.801,.240],1.10,.49);
+    tags.updateMatrix();
+    batch(body,b=>{
+      trim(b,shoulder,'#795540');
+      trim(b,breast,'#795540');
+      for(const [index,sign] of [-1,1].entries()){
+        const top=shoulder(.97,.20+.65*index);
+        const hole=new T.Vector3(sign*.068,.187+.014*sign,.015);
+        hole.applyMatrix4(tags.matrix);
+        b.stroke([top,[top[0]+.012,.969,top[2]+.022],hole.toArray()],.008,'#745741');
+      }
+    });
   }else if(kind==='chicken'){kit(body,key,dye,[.130,.394,.01],.55,.3);}
   else if(kind==='fishfolk'){kit(body,key,dye,[.277,.88,.123],1,.35);}
   else if(kind==='riceElder'){kit(body,key,dye,[.328,.56,.104],.94,.2);}

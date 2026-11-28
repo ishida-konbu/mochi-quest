@@ -145,8 +145,8 @@ export function createSleeper(root,player,mat){
     rice.chest.rotateX(.15*f.sit-.11*f.yawn);rice.head.rotateX(-.15*f.yawn+.10*q);
     for(const [i,hand] of rice.hands.entries()){
       const sign=i?1:-1;
-      hand.position.x-=sign*.15*(q+f.yawn);
-      hand.position.y+=.14*f.stretch+(i?.24:.11)*f.yawn;
+      hand.position.x-=sign*(.11*q+.036*f.yawn);
+      hand.position.y+=.035*f.stretch+(i?.067:.04)*f.yawn;
       hand.rotateZ(sign*(.21*f.stretch+.14*f.yawn));
     }
     if(stack){
@@ -222,21 +222,12 @@ export function createSleeper(root,player,mat){
       const x=mat.x+sign*.59*(mat.width*.5-.028+f.cover*.086),z=edge;
       const y=Math.max(.21,height(x,z)+.036)+.11*Math.sin(Math.PI*f.cover);
       target.set(x,y,z).lerp(mid,1-f.grip);
-      // Aim the skin pad and keep the curve beside the belly. The two
-      // cloth pinches below then follow the actual achieved contact.
-      for(let pass=0;pass<2;pass++){
-        old.copy(mid);root.localToWorld(old);hand.parent.worldToLocal(old);
-        v.copy(target);root.localToWorld(v);hand.parent.worldToLocal(v);
-        hand.position.add(v.sub(old).clampLength(0,.48));
-        h.root.updateMatrixWorld(true);skinPoint(marks.palms[i],mid);
-      }
-      // A full lower cake can still support the wrist as the edge returns
-      // to the foot. Keep the real contact above that moving shoulder.
-      const support=height(mid.x,mid.z)+.018;
-      if(mid.y<support){
-        moveLocal(hand,0,(support-mid.y)*f.grip,0);
-        skinPoint(marks.palms[i],mid);
-      }
+      // The loose hem comes to the mitt. Pulling the hand bone all the
+      // way to the corner stretches the triangles joining it to the cheek.
+      // Limit motion in bed metres before transforming to bone space.
+      target.sub(mid).clampLength(0,.038*large);
+      moveLocal(hand,target.x,target.y,target.z);
+      skinPoint(marks.palms[i],mid);
       mid.weight=f.grip;
     }
     profile.edge=edge;profile.height=height;profile.grips=f.grip>.001?grips:undefined;

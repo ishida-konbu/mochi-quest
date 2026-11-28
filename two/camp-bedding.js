@@ -12,7 +12,7 @@ const stepBeds={
 };
 const layouts=new WeakMap();
 export function bedLayoutKey(site){
-  if(site.parentId)return true;
+  if(site.parentId || site.regionalBed)return true;
   if(site.heightSteps)return false; // The raised landing meets the mat at deck height.
   if(!layouts.has(site)){
     const step=entryFlight('camp',site);
@@ -23,6 +23,7 @@ export function bedLayoutKey(site){
   return layouts.get(site);
 }
 export function campMattress(key=false){
+  if(key?.bedFit)return key.bedFit;
   if(typeof key==='object' && key)key=bedLayoutKey(key);
   return key===true || key==='indoors'?room:stepBeds[key]??field;
 }
@@ -44,6 +45,7 @@ export function matEdges(m,z){
   const end=Math.max(0,1-Math.min(z-m.head,m.foot-z)/.18);
   const corner=.066*end*end;
   let left=m.x-m.width/2+corner;
+  if(m.regional)return [left,m.x+m.width/2-corner];
   if(m===room){
     const t=Math.min(1,Math.max(0,(z-(m.foot-.41))/.27));
     left+=.175*t*t*(3-2*t);
@@ -59,4 +61,17 @@ export function setBeddingGrade(world,id,grade){
   if(!bed || !Number.isInteger(grade) || !BEDDING_NAMES[grade])return {ok:false,reason:'寝床と寝具を選んでください。'};
   world.structures=world.structures.map(s=>s===bed?{...s,beddingGrade:grade}:s);
   return {ok:true,message:BEDDING_NAMES[grade]+'をしつらえました。'};
+}
+
+// Material and weave follow the installed textile throughout folding and sleep.
+export function regionalCoverStyle(def){
+  const n=def.name;
+  const grade=/藁|むしろ|薄敷/.test(n)?0:/端切|継ぎ/.test(n)?1:/真綿|綿|絹|錦|毛織|厚/.test(n)?3:2;
+  const dye=/藍/.test(n)?'indigo':/朱|緋|紅白/.test(n)?'red':/白|晒/.test(n)?'white':/絹|錦/.test(n)?'silk':/毛織|毛布/.test(n)?'wool':'';
+  const motif={
+    river:'ripples',coast:'net',tsuruga:'net',ryugu:'scales',shrine:'basket',terraces:'sheaves',
+    market:'check',sakai:'check',snow:'snow',spring:'ripples',moon:'scales',autumn:'lozenge',
+    dawn:'sun',kyo:'lozenge',peach:'petal',todaiji:'petal',inari:'sun'
+  }[def.region];
+  return {grade,dye,motif};
 }

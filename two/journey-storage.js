@@ -25,6 +25,10 @@ export function openJourneyStorage(storage) {
     write(snapshot) {
       if (!current()) throw new Error('conflict');
       const text = JSON.stringify(snapshot);
+      if (expected!==null && snapshot.version>=15 && JSON.parse(expected)?.version===14) {
+        const key=SAVE_KEY+'.migration-v14';
+        if(storage.getItem(key)===null)storage.setItem(key,expected);
+      }
       if (expected !== null && expected !== text) storage.setItem(PREVIOUS_KEY, expected);
       storage.setItem(SAVE_KEY, text);
       expected = text;

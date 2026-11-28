@@ -1,4 +1,7 @@
 import { nearestTimberTree, transferStorage, transferBatchStorage, nearBuildStructure } from './living-build.js';
+import {regionalRecipeVisible} from './p5-cooking.js';
+import {localOrigin} from './p5-resources.js';
+import {localVisible} from './p5-lessons.js';
 import { RESOURCES } from './living-resources.js';
 import { wrapDelta } from './terrain.js';
 
@@ -19,8 +22,8 @@ export function createHomesteadBook({game,save,el,button,section,field,select,nu
     const stock=section('道具櫃の中身',area);
     for (const deposit of [true,false]) {
       const source=deposit ? world : chest, verb=deposit ? '預ける' : '取り出す';
-      const items=Object.entries(source.inventory).filter(([,q])=>q>0).map(([id,q])=>({key:id,q,label:RESOURCES[id].name+'　'+q+' g',unit:'g'}));
-      for(const b of source.batches)items.push({key:String(b.id),q:b.quantity,
+      const items=Object.entries(source.inventory).filter(([id,q])=>q>0&&(!localOrigin(id)||localVisible(world,localOrigin(id),game.state.regionId))).map(([id,q])=>({key:id,q,label:RESOURCES[id].name+'　'+q+' g',unit:'g'}));
+      for(const b of source.batches)if(regionalRecipeVisible(world,world.recipes.find(r=>r.id===b.recipeId)?.draft,game.state.regionId))items.push({key:String(b.id),q:b.quantity,
         label:(world.recipes.find(r=>r.id===b.recipeId)?.name ?? '餅')+'　'+b.quantity+'個（仕込み'+b.id+'）',unit:'個'});
       if(!items.length) {stock.append(el('p',deposit?'素材袋は空です。':'櫃は空です。'));continue;}
       let item=items[0],quantity=item.q;
@@ -43,22 +46,23 @@ export function createHomesteadBook({game,save,el,button,section,field,select,nu
     const chest=nearBuildStructure(world,p,'chest');
     if(chest)storage(chest,area);
     const setup=section('木材と収納',area);
-    setup.append(el('p','小屋や道具櫃は野営地の周りに建てられます。桜川・棚田・蔵町には、野営地がなくても餅売り棚を出せます。'),
-      button('建てるモードを開く',()=>choose('build'),'jump-link'));
+    setup.append(el('p','小屋や道具櫃は野営地の周りに建てられます。街道沿いの十五の景では、野営地がなくても郊外に餅売り棚を出せます。'),
+      button('設計図を見る',()=>choose('build'),'jump-link'));
     const hints=details('空き地を探す',setup);
-    hints.append(el('p','行き先を選び、道しるべを頼りに里の外へ歩いてみましょう。気に入った空き地に着いたら、「建てる」モードを開いてください。'));
+    hints.append(el('p','行き先を選び、道しるべを頼りに里の外へ歩いてみましょう。気に入った空き地に着いたら、「建てる」で設計図を選びましょう。'));
     const routes=el('div',undefined,'living-waypoints');
     for(const site of [...openGround].sort((a,b)=>dist(a)-dist(b))) routes.append(route(site));
     hints.append(routes);
     const forest=section('木材を集める',area);
     forest.append(el('p','木のそばでEキーを押すか、「手斧で木を伐る」をタップします。ひと押しで三度斧を入れ、木材が六本手に入ります。'));
+    forest.append(field('伐採で受け取る材',select({wood:'汎用木材',species:'樹種材（対象外の木は汎用木材）'},world.timberChoice?'species':'wood',v=>{world.timberChoice=v==='species';save();},'伐採で受け取る材')));
     const tree=nearestTimberTree(world,p);
     if(tree){
       const name=treeNames[tree.kind]??'立木';
       forest.append(route({...tree,name},'近くの'+name+'へ道しるべ　'+Math.round(tree.distance)+' m'));
     }
     forest.append(el('p','旅の中で丸一日たつと、木はまた生えてきます。木が建物にぶつかる場所では、切り株のまま残ります。'));
-    forest.append(el('p','棚田の米売り場と蔵町の菜の露店では、木材四本を六文で買えます。'));
+    forest.append(el('p','棚田の米市の米屋と蔵町の市の菜の露店では、木材四本を六文で買えます。'));
   }
   return {render};
 }

@@ -22,6 +22,10 @@
     </script>
     <link rel="icon" href="../assets/ui/seal.svg" />
     <link rel="stylesheet" href="./game.css?v=life-actions-1" />
+    <link rel="stylesheet" href="./life-book.css" />
+    <link rel="stylesheet" href="./life-bag.css" />
+    <link rel="stylesheet" href="./life-kitchen.css" />
+    <link rel="stylesheet" href="./life-plans.css" />
     <link rel="stylesheet" href="./loading-v3.css?v=loading-v3" />
     <script type="importmap">
       {
@@ -464,9 +468,7 @@
         </dl>
         <div class="travel-books">
           <button id="journal" title="配達帳を開く"><span>配達帳</span><strong id="delivered-count">0 / 876</strong></button>
-          <button id="parcel-bag" type="button" aria-haspopup="dialog" title="風呂敷の所持アイテムを見る（I）"><span>風呂敷</span><strong id="parcel-count">0品</strong></button>
           <button id="living-book" type="button" aria-label="暮らし帖" aria-haspopup="dialog" title="暮らし帖を開く（L）"><span>暮らし帖</span><strong id="living-wallet">24文</strong></button>
-          <button id="build-mode" type="button" aria-haspopup="dialog" title="建てるモード（B）">建てる</button>
           <button id="save-notice" hidden></button>
         </div>
         <div id="effects" aria-live="polite"></div>
@@ -604,7 +606,7 @@
     <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="sheet">
         <header>
-          <h2 id="dialog-title"></h2>
+          <h2 id="dialog-title" tabindex="-1"></h2>
           <button id="dismiss" class="circle" aria-label="閉じる"><i data-glyph="close"></i></button>
         </header>
         <div id="dialog-content"></div>

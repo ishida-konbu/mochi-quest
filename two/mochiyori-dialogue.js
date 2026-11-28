@@ -277,14 +277,14 @@ export function createStoryDialogue(book, { onChange = () => {} } = {}) {
         if (missing) choices.push(action('clue/' + missing.id, '頼まれた品のことを聞く', () => show(person.name, CLUE_LINES[missing.id].missing)));
       }
     }
-    if (chapter && !choices.length) choices.push(action('guidance', '次は誰に会えばいいかな', guide));
+    if (chapter && !choices.length && site.place !== 'market') choices.push(action('guidance', '次は誰に会えばいいかな', guide));
     const question = chapter?.id === 'mystery_07' && book.requested && hearingQuestions[person.name];
     if (question) choices.push(action('question', question[0], () =>
       lines([[person.name, question[1]], [courier, question[2]]], close)));
     const extra = [];
     extra.push(action('ambient', 'いつもの仕事の話を聞く', ambient));
     const food = locations.get(site.region);
-    if (food && (!site.place || ['teahouse','court','shore'].includes(site.place)))
+    if (food && (!site.place || ['teahouse','market','shore'].includes(site.place)))
       extra.push(action('food', food.mochi + 'を味わう', () => sampleFood(food)));
     if (choices.length) {
       choices.push(action('other', 'ほかの話', () => show(courier, '少し寄り道していこうかな。', {choices: [...extra, goodbye()]})));

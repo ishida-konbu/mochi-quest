@@ -1,3 +1,5 @@
+import {mortarOutline} from './p5-cookware-profile.js';
+import { regionalTradeSiteFor } from './p5-sites.js';
 import * as THREE from './vendor/three.module.min.js';
 import { makeLid, makeLidRest, makeMallet } from './cooking-prop-models.js';
 import { LID_REST } from './cooking-motion.js';
@@ -29,10 +31,23 @@ function clayStove() {
   return mesh;
 }
 
-function steamerFirebox(f,p,[x,y,z]) {
-  f.part('box',x,y+.018,z,.61,.036,.59,'#967e63',0,0,0,p.stone);
-  f.part('stoveBody',x,y+.038,z,1,1,1,'#a88a72',Math.PI-.10,0,0,p.stone);
+function steamerFirebox(f,p,[x,y,z],style) {
+  const span=style?.spread??1;
+  f.part('box',x,y+.018,z,.61*span,.036,.59*span,'#967e63',0,0,0,p.stone);
+  f.part('stoveBody',x,y+.038,z,span,1,span,style?.stoveTint??'#a88a72',Math.PI-.10,0,0,p.stone);
   f.part('round',x,y+.046,z,.186,.010,.186,'#615953',0,0,0,p.stone);
+  if(style && style.firebox!=='clay'){
+    // Masonry cheeks carry the kettle at the sides. Leave the front throat
+    // clear for fuel and the rear open to draw air through the chamber.
+    const stone=style.firebox==='stone'||style.firebox==='hearth';
+    const rows=style.rank>=3?3:2,high=.126/rows;
+    for(const side of [-1,1])for(let row=0;row<rows;row++){
+      const runs=row%2===0?2:3,depth=.40*span/runs;
+      for(let j=0;j<runs;j++)f.part('box',x+side*.199*span,y+.037+(row+.5)*high,
+        z+(j-(runs-1)/2)*depth,.10*span,high-.003,depth-.004,
+        style.stoveTint,0,0,0,stone?p.stone:p.deck);
+    }
+  }
   f.part('waterKettle',x,y+.154,z,1,1,1,'#777974',0,0,0,p.fine);
   for(const side of [-1,1])
     f.part('kettleLug',x+side*.232,y+.218,z,1,1,1,'#696c67',0,0,side*-.32,p.fine);
@@ -127,7 +142,7 @@ function worktop(p,f) {
 
 // A warp thread crosses tight rows of golden reeds. The two indigo borders
 // are bound into the weave. One texture covers the entire ground cloth.
-function rushMaterial() {
+export function rushMaterial() {
   // Keep reed rows and binding threads at their original spacing in metres.
   const width=COOKING_MAT.right-COOKING_MAT.left,depth=COOKING_MAT.front-COOKING_MAT.back;
   const w=9*Math.ceil(width/.078),h=4*Math.ceil(depth/.0205);
@@ -151,7 +166,7 @@ function rushMaterial() {
 }
 
 function layRushMat(p,f,site,stations,material) {
-  const {left,right,back,front}=COOKING_MAT, nx=16,nz=16, pos=[],uv=[],tri=[];
+  const {left,right,back,front}=stations.mat, nx=16,nz=16, pos=[],uv=[],tri=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
     const u=i/nx,v=j/nz, x=left+(right-left)*u, z=back+(front-back)*v;
     pos.push(x,stations.matHeight(x,z),z);
@@ -199,57 +214,86 @@ function foundation(p,f,shape,foot,[x,y,z],matHeight,lip,tint) {
 
 // Each upright meets the local woven surface, while its joint at the top
 // holds the tool horizontal on both the flat riverbank and the market slope.
-function groundWorkTools(p,f,site,stations,parkedWood) {
+function groundWorkTools(p,f,site,stations,parkedWood,equipment,style) {
   const {matHeight,malletRack,malletYaw,bowlRest,mortar,stove}=stations;
   const [mx,my,mz]=mortar;
-  foundation(p,f,'mortarSole-'+site,stations.mortarFoot,mortar,matHeight,.012,'#93826c');
-  foundation(p,f,'stoveSole-'+site,stations.stoveFoot,stove,matHeight,.001,'#897760');
-  f.part('livingMortar',mx,my,mz,.72,.72,.72,'#c49a6c',0,0,0,p.wood);
-  const [rx,ry,rz]=malletRack, co=Math.cos(malletYaw),si=Math.sin(malletYaw);
-  const at=(u,h,v)=>[rx+u*co+v*si,ry+h,rz-u*si+v*co];
-  for(const [v,h] of [[0,-.071],[.39,-.038]]){
-    const [x,y,z]=at(0,h,v),bottom=matHeight(x,z);
-    f.part('box',x,bottom+.021,z,.20,.042,.13,'#987652',malletYaw,0,0,p.wood);
-    f.part('box',x,(bottom+y)/2,z,.075,y-bottom,.073,'#ab8960',malletYaw,0,0,p.wood);
-    f.part('box',x,y-.017,z,.14,.034,.07,'#be9b6a',malletYaw,0,0,p.wood);
-    for(const side of [-1,1])
-      f.line(at(.037*side,h-.020,v),at(.062*side,h+.025,v),.009,'#987450',p.wood);
+  if(equipment?.mortar!==false){
+    foundation(p,f,'mortarSole-'+site,stations.mortarFoot,mortar,matHeight,.012,'#93826c');
+    f.part('livingMortar',mx,my,mz,.72,.72,.72,style?.mortar.mortarTint??'#c49a6c',0,0,0,style?.mortar.stone?p.stone:p.wood);
+    const [rx,ry,rz]=malletRack, co=Math.cos(malletYaw),si=Math.sin(malletYaw);
+    const at=(u,h,v)=>[rx+u*co+v*si,ry+h,rz-u*si+v*co];
+    for(const [v,h] of [[0,-.071],[.39,-.038]]){
+      const [x,y,z]=at(0,h,v),bottom=matHeight(x,z);
+      f.part('box',x,bottom+.021,z,.20,.042,.13,'#987652',malletYaw,0,0,p.wood);
+      f.part('box',x,(bottom+y)/2,z,.075,y-bottom,.073,'#ab8960',malletYaw,0,0,p.wood);
+      f.part('box',x,y-.017,z,.14,.034,.07,'#be9b6a',malletYaw,0,0,p.wood);
+      for(const side of [-1,1])
+        f.line(at(.037*side,h-.020,v),at(.062*side,h+.025,v),.009,'#987450',p.wood);
+    }
+    f.part('parkedMallet',rx,ry,rz,1,1,1,'#ffffff',malletYaw,0,0,parkedWood);
   }
-  f.part('parkedMallet',rx,ry,rz,1,1,1,'#ffffff',malletYaw,0,0,parkedWood);
-  const [bx,by,bz]=bowlRest;
-  const base=matHeight(bx,bz),store=by-base;
-  // The rice bowl rests on the fitted lid of its bentwood rice tub.
-  f.part('round',bx,base+store/2,bz,.169,store,.169,'#af8f61',0,0,0,p.wood);
-  for(const h of [.071,store-.086])
-    f.part('round',bx,base+h,bz,.173,.014,.173,'#877452',0,0,0,p.wood);
-  f.part('round',bx,by-.013,bz,.185,.026,.185,'#c5aa7b',0,0,0,p.deck);
+  if(equipment?.bench!==false){
+    const [bx,by,bz]=bowlRest;
+    const base=matHeight(bx,bz),store=by-base;
+    // The rice bowl rests on the fitted lid of its bentwood rice tub.
+    f.part('round',bx,base+store/2,bz,.169,store,.169,'#af8f61',0,0,0,p.wood);
+    for(const h of [.071,store-.086])
+      f.part('round',bx,base+h,bz,.173,.014,.173,'#877452',0,0,0,p.wood);
+    f.part('round',bx,by-.013,bz,.185,.026,.185,'#c5aa7b',0,0,0,p.deck);
+  }
+  if(equipment?.stove===false)return;
+  foundation(p,f,'stoveSole-'+site,stations.stoveFoot,stove,matHeight,.001,'#897760');
   const [x,y,z]=stove;
-  steamerFirebox(f,p,stove);
+  steamerFirebox(f,p,stove,style?.stove);
   f.part('riceSteamer',x,y+.227,z,.61,.38,.61,'#bcaa83',0,0,0,p.wood);
-  for(const h of [.271,.359]) f.part('steamerHoop',x,y+h,z,1,1,1,'#947958',0,0,0,p.wood);
+  if(style){
+    const {tiers,steamer}=style.stove;
+    const jacket=steamer==='iron'?'#737975':steamer==='split'?'#c5b381':'#ab895f';
+    for(let layer=0;layer<tiers;layer++){
+      const height=.169/tiers;
+      f.part('steamTier',x,y+.237+(layer+.5)*height,z,1,height,1,jacket,0,0,0,steamer==='iron'?p.fine:p.wood);
+      f.part('steamerHoop',x,y+.239+layer*height,z,1.028,.72,1.028,steamer==='iron'?'#5e625e':'#927a54',0,0,0,p.wood);
+      if(steamer==='split')for(let i=0;i<18;i++){
+        const a=i*Math.PI/9,side=t=>[x+.265*Math.sin(a+t),y+.244+layer*height+(t?height*.74:0),z+.265*Math.cos(a+t)];
+        f.line(side(0),side(.07),.0043,'#8c7955',p.fine);
+      }
+    }
+  }else for(const h of [.271,.359]) f.part('steamerHoop',x,y+h,z,1,1,1,'#947958',0,0,0,p.wood);
   for(const h of [.297,.326]) f.line([x+.04,y+h,z+.254],[x+.058,y+h+.004,z+.251],.0035,'#685239',p.fine);
   f.part('parkedLid',x,y+.416,z,1,1,1,'#ffffff',0,0,0,parkedWood);
   f.part('parkedLidRest',x+LID_REST[0],y,z+LID_REST[1],1,1,1,'#ffffff',0,0,0,parkedWood);
 }
 
-function cookware(p,art,f,bench,siteId,stations,matMaterial,toolMaterial) {
-  const parkedWood=toolMaterial.clone();
-  parkedWood.onBeforeCompile=toolMaterial.onBeforeCompile;
-  parkedWood.customProgramCacheKey=toolMaterial.customProgramCacheKey;
-  parkedWood.userData.cookingTools=siteId;
+export function dressCookingRig(p,art,f,bench,siteId,stations,matMaterial,toolMaterial,equipment,style) {
+  const hasTools=equipment?.stove!==false||equipment?.mortar!==false;
+  const parkedWood=hasTools?toolMaterial.clone():null;
+  if(parkedWood){
+    parkedWood.onBeforeCompile=toolMaterial.onBeforeCompile;
+    parkedWood.customProgramCacheKey=toolMaterial.customProgramCacheKey;
+    parkedWood.userData.cookingTools=siteId;
+  }
   layRushMat(p,f,siteId,stations,matMaterial);
-  groundWorkTools(p,f,siteId,stations,parkedWood);
+  groundWorkTools(p,f,siteId,stations,parkedWood,equipment,style);
+  if(equipment?.bench===false)return;
   worktop(p,bench);
   const {top,front}=COOKING_BENCH;
   const [x,y,z]=HAND_WATER;
   bench.part('handWaterPot',x,y,z,1,1,1,'#977d68',0,0,0,p.stone);
   bench.part('round',x,y+.134,z,.157,.002,.157,'#869c92',0,0,0,p.fine,false);
-  if(siteId==='market-mortar')return;
+  if(siteId==='market-mortar'||!art?.sign)return;
   bench.part('box',.13,top-.17,front-.091,.28,.21,.027,'#836b51',0,0,0,p.wood);
   bench.part('plane',.13,top-.17,front-.076,.25,.18,1,'#fff',0,0,0,art.sign('餅'));
 }
 
-export function dressLivingSites(p,art,fixture) {
+export function regionalCookwareShapes(style){
+  const {mortar,stove}=style;
+  return {
+    livingMortar:turned(mortarOutline(MORTAR_PROFILE,mortar),mortar.facets),
+    steamTier:turned([[.255,-.50],[.265,-.45],[.263,.43],[.268,.47],[.268,.50],[.253,.50]],40),
+    parkedLid:makeLid(stove).geometry,parkedMallet:makeMallet(mortar).geometry
+  };
+}
+export function kitchenShapes(p) {
   p.shapes.livingMortar=turned(MORTAR_PROFILE,48);
   p.shapes.riceSteamer=turned([[.35,0],[.41,.02],[.42,.07],[.42,.44],[.40,.46],[.37,.44],[.36,.06]],40);
   // Matching radial subdivision keeps the two thin bands clear of the rim
@@ -268,6 +312,10 @@ export function dressLivingSites(p,art,fixture) {
   p.shapes.handWaterPot=turned([[.080,0],[.093,.003],[.094,.012],[.120,.026],[.153,.065],
     [.167,.106],[.167,.125],[.172,.130],[.172,.136],[.166,.140],[.158,.136],[.156,.125],
     [.147,.090],[.123,.047],[.093,.024],[0,.024]],40);
+  return lid.material;
+}
+export function dressLivingSites(p,art,fixture) {
+  const toolMaterial=kitchenShapes(p);
   p.shapes.yomogiBlade=mugwortBlade();
   const matMaterial=rushMaterial();
   const kitchens={...WORKTOPS,'market-mortar':marketCooktop(MARKET_STALLS[4])};
@@ -276,7 +324,7 @@ export function dressLivingSites(p,art,fixture) {
     const stations=groundCookware(kitchen,y,terrainContactHeight);
     const table=benchFrame(kitchen);
     const mat=fixture(p,kitchen.x,kitchen.z,kitchen.yaw,y),bench=fixture(p,table.x,table.z,table.yaw,y);
-    cookware(p,art,mat,bench,siteId,stations,matMaterial,lid.material);
+    dressCookingRig(p,art,mat,bench,siteId,stations,matMaterial,toolMaterial);
     if(siteId==='market-mortar')dressCharcoalGrill(bench,p);
   }
   for(const [pos,scale,sign] of [[RICE_BASKET,.80,'分米'],[RICE_SHOP,.95,'米']]) {
@@ -288,6 +336,11 @@ export function dressLivingSites(p,art,fixture) {
     for(const u of [.066,.214]) f.part('box',u,.396,-.06,.014,.069,.15,'#b49a72',0,0,0,p.wood);
     for(const v of [-.129,.009]) f.part('box',.14,.396,v,.145,.069,.014,'#c1a378',0,0,0,p.wood);
     f.part('plane',0,.198,scale*.448,.18,.20,1,'#fff',0,-.10,0,art.sign(sign));
+    if(pos===RICE_SHOP){
+      f.part('box',0,.67,-.34,.068,1.34,.068,'#826247',0,0,0,p.wood);
+      f.part('box',0,1.16,-.31,1.26,.36,.05,'#927152',0,0,0,p.wood);
+      f.part('plane',0,1.16,-.282,1.2,.32,1,'#fff',0,0,0,art.sign(regionalTradeSiteFor('terraces').name,true));
+    }
   }
   const rng=seeded(272);
   for(let i=0;i<23;i++) {

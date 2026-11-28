@@ -72,8 +72,8 @@ test('v13 migrates the existing purse, work, off-screen clock and notebook once'
   const restored=createGame(old);
   assert.ok(restored.restored);
   const current=restored.save();
-  assert.equal(current.version,14);
-  assert.equal(current.livingWorld.schemaVersion,2);
+  assert.equal(current.version,15);
+  assert.equal(current.livingWorld.schemaVersion,3);
   for(const key of ['wallet','worldMinute','revision','recipes','batches','costs','inventory'])
     assert.deepEqual(current.livingWorld[key],w[key],key);
   assert.equal(current.livingWorld.market.lastBucket,Math.floor(w.worldMinute/15));

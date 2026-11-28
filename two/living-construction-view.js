@@ -73,7 +73,7 @@ export function createConstructionView({scene,camera,player,dialog,canStand,ente
     run={shot,commit,done,time:0,last:null,aspect:0,paused:false,speed:1,entered:false,heard:new Set()};
     try{
       pause.textContent='一時停止';speed.setAttribute('aria-pressed','false');
-      status.textContent=BUILD_MODULES[site.kind].name+'の普請を始めます。';
+      status.textContent=(site.regionalName??BUILD_MODULES[site.kind].name)+'の普請を始めます。';
       delete dialog.dataset.living;dialog.dataset.performance='';dialog.dataset.assembly='';
       dialog.setAttribute('aria-labelledby','assembly-step');
       dialog.append(overlay);stage.classList.add('performing');

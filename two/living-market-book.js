@@ -1,15 +1,16 @@
 import { nearBuildStructure } from './living-build.js';
+import {regionalRecipeVisible} from './p5-cooking.js';
 import { evaluateRecipe } from './living-craft.js';
-import { RESOURCES } from './living-resources.js';
+import { P5_RESOURCES } from './p5-resources.js';
 import { worldClockLabel } from './world-clock.js';
-import { marketLocation, suggestedPrice, listMochi, withdrawMochi, repriceMochi, collectSales, SHELF_CAPACITY, PRICE_LIMIT } from './living-market.js';
+import { supportsTrade, marketLocation, suggestedPrice, listMochi, withdrawMochi, repriceMochi, collectSales, SHELF_CAPACITY, PRICE_LIMIT } from './living-market.js';
 
 const pieces = stock => stock.reduce((total, b) => total + b.quantity, 0);
-const shelfName = stand => marketLocation(stand).name + 'の販売棚（' + stand.id.slice(6) + '番）';
+const shelfName = stand => marketLocation(stand).name + (stand.kind==='stand'?'の販売棚（':'の町家の見世（') + stand.id.slice(6) + '番）';
 const lotLabel = (name, batch) => name + '（仕込み' + batch.id + '・' + batch.quantity + '個）';
 
 export function renderMarket({ area, world, game, route, choose, save, el, button, section, field, details, select, number }) {
-  const stands = world.structures.filter(s => s.kind === 'stand');
+  const stands = world.structures.filter(supportsTrade);
   const nearStand = () => nearBuildStructure(world, game.state.player, 'stand');
   const local = nearStand();
   const names = new Map(world.recipes.map(r => [r.id, r.name]));
@@ -24,12 +25,12 @@ export function renderMarket({ area, world, game, route, choose, save, el, butto
   }
   if (!stands.length) {
     const intro = section('餅の無人販売', area);
-    intro.append(el('p', '桜川の渡し、月見の棚田、蔵町の市で、自分の餅を売れます。「建てる」モードで空いた土地に販売棚を置き、餅を持って棚のそばでこの頁を開いてください。'),
+    intro.append(el('p', '各地の街道沿いで、自分の餅を売れます。「建てる」で空き地に販売棚を置きましょう。売りたい餅を持って棚に近づくと、値札をつけて並べられます。'),
       button('販売棚を建てる', () => choose('build', '', 'stand'), 'jump-link'));
   }
   if (local) {
     const account = world.market.stands[local.id], stock = account?.stock || [];
-    const location = marketLocation(local);
+    const location = marketLocation(local,world);
     const shop = section(shelfName(local), area);
     shop.append(el('p', 'この棚は' + location.footfall + '場所にあります。' + location.note));
     const cash = account?.cashbox || 0;
@@ -40,16 +41,17 @@ export function renderMarket({ area, world, game, route, choose, save, el, butto
     shop.append(cashRow);
 
     const list = section('棚に並べる', area);
-    if (!world.batches.length) {
+    const available=world.batches.filter(b=>regionalRecipeVisible(world,world.recipes.find(r=>r.id===b.recipeId)?.draft,game.state.regionId));
+    if (!available.length) {
       list.append(el('p', '手元に売れる餅がありません。公共工房で一仕込み作ると、ここで数と値札を決められます。'),
-        button('餅作りを開く', () => choose('craft')));
+        button('餅づくりへ', () => choose('craft')));
     } else {
-      const options = Object.fromEntries(world.batches.map(b => [b.id, lotLabel(names.get(b.recipeId), b)]));
-      let batch = world.batches[0], amount, price;
+      const options = Object.fromEntries(available.map(b => [b.id, lotLabel(names.get(b.recipeId), b)]));
+      let batch = available[0], amount, price;
       const controls = el('div', undefined, 'living-controls');
       const quote = el('p', undefined, 'living-note');
       const chooseLot = select(options, String(batch.id), id => {
-        batch = world.batches.find(b => b.id === Number(id));
+        batch = available.find(b => b.id === Number(id));
         update();
       }, '並べる仕込み');
       const quantity = number(1, 1, 4, value => { amount = value; }, '並べる数');
@@ -63,7 +65,7 @@ export function renderMarket({ area, world, game, route, choose, save, el, butto
         const recipe = world.recipes.find(r => r.id === batch.recipeId);
         const { requirements } = evaluateRecipe(world, recipe.draft, recipe.regionId);
         const ingredientPrice = Object.entries(requirements).reduce((n, [id, grams]) =>
-          n + grams / RESOURCES[id].amount * RESOURCES[id].price, 0) / 4;
+          n + grams / P5_RESOURCES[id].amount * P5_RESOURCES[id].price, 0) / 4;
         quote.textContent = '値付けの目安は一個' + suggestedPrice(batch) + '文。' +
           '材料代は一個あたり' + batch.cost / 4 + '文。材料をすべて相場で買うと、一個あたり約' + ingredientPrice.toFixed(1) + '文です。';
       }

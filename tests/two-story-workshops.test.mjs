@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Group, Texture, TextureLoader, Vector3 } from '../two/vendor/three.module.min.js';
-import { createStoryEvidence, createStoryFood, createStoryWorktable, drawerTimbers, poseRicePackets, poseStoryFood } from '../two/story-crafts.js';
+import { createStoryEvidence, createStoryFood, createStoryStillLife, createStoryWorktable, drawerTimbers, poseRicePackets, poseStoryFood } from '../two/story-crafts.js';
 import { servingLiner } from '../two/mochiyori-cut.js';
 import { createStoryCollisions } from '../two/story-collisions.js';
 import { tablePlan } from '../two/story-table-plan.js';
@@ -52,6 +52,14 @@ test('all local servings have finite glazed and dough surfaces at rest and durin
     }
   }
   assert.equal(vessels.size,17);assert.equal(workshops.size,17);
+});
+
+test('the Kyoto market stall displays mochi and the court table displays records', t => {
+  t.mock.method(TextureLoader.prototype, 'load', () => new Texture());
+  const displayed = table => table.children.map(child => child.userData.storyEvidence).filter(Boolean);
+  assert.deepEqual(displayed(createStoryStillLife(11, 0, 'market')), ['food/11']);
+  assert.deepEqual(displayed(createStoryStillLife(11, 0, 'court')), ['ledger', 'tag']);
+  assert.deepEqual(displayed(createStoryStillLife(11, 7, 'court')), ['ledger', 'tag', 'ledger']);
 });
 
 test('opened bamboo stays on the dish and an edible band keeps its fold across a handoff', t => {

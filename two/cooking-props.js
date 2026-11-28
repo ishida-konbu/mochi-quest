@@ -5,15 +5,19 @@ import { cookingAtlas } from './cooking-atlases.js';
 import { cookingDishPoint, FORMING_POINT, LID_REST, SERVING_POINT } from './cooking-motion.js';
 import { BENCH_YAW, benchPoint, COOKING_BENCH, groundCookware } from './living-layout.js';
 import { MORTAR_PROFILE } from './festival.js';
-import { regionalVessel } from './story-tableware.js';
 import { createStoryFood } from './story-crafts.js';
-import { makeCookingServing } from './living-craft-art.js';
+import {spreadGlaze} from './p55-fruit-honey-glaze.js';
+import { cookingVessel, makeCookingServing } from './living-craft-art.js';
 import { normalizeRecipe, traditionFor } from './living-craft.js';
 import { createSteam, steamSource } from './steam.js';
 import { makeMallet, makeLid, makeLidRest, makeBowl, makePaddle, makeBoard, makePrepDish, ingredientStudy, makeSteamingCloth } from './cooking-prop-models.js';
 
 const clamp=T.MathUtils.clamp, lerp=T.MathUtils.lerp;
-const tint={azuki:'#a06b64',herb:'#829960',soy:'#caa577',sakura:'#cb9298',sesame:'#988e7f'};
+import { performanceRecipe } from './p5-cooking.js';
+import { FOOD_COLOR } from './p5-cooking-patterns.js';
+import { cellOperations, cookingCell } from './p5-cooking-cell.js';
+
+const tint={...FOOD_COLOR,azuki:'#a06b64',herb:'#829960',soy:'#caa577',sakura:'#cb9298',sesame:'#988e7f'};
 const traditionalModels = new Map(), innerProfile=MORTAR_PROFILE.slice(10).reverse();
 const jig=new T.Object3D(), point=new T.Vector3(), target=new T.Vector3();
 let kernelGeometry;
@@ -129,7 +133,11 @@ function stickyNeck(recipe,mortar) {
 
 function prepDishes(draft,group) {
   const ingredients=[...draft.fillings];
-  if(draft.seasoning!=='none') ingredients.push({id:draft.seasoning,amount:draft.seasoningAmount,placement:'mixed'});
+  if(draft.stages){
+    const finish=draft.seasonings.filter(s=>s.stage==='finish');
+    for(const s of draft.seasonings)ingredients.push({...s,placement:s.stage==='finish'?'season':'mixed',seasonIndex:finish.indexOf(s),seasonCount:finish.length});
+  }
+  else if(draft.seasoning!=='none') ingredients.push({id:draft.seasoning,amount:draft.seasoningAmount,placement:'mixed'});
   return ingredients.map((ingredient,index)=>{
     const raw=ingredientStudy(ingredient.id,ingredient.amount,false);
     const prepared=ingredientStudy(ingredient.id,ingredient.amount,true);
@@ -146,10 +154,10 @@ function prepDishes(draft,group) {
   });
 }
 function servingParts(recipe) {
-  const {group:raw,skin,grains,top,leaf,height}=makeCookingServing(recipe);
+  const {group:raw,skin,grains,top,leaf,tie,glaze,height}=makeCookingServing(recipe,{forming:true});
   const traditional=traditionFor(recipe);
   let cake;
-  if(traditional) {
+  if(traditional?.number) {
     if(!traditionalModels.has(traditional.number)) {
       const original=createStoryFood(traditional.number);
       const food=original.children[1];
@@ -189,7 +197,7 @@ function servingParts(recipe) {
   portion.name='仕立てる餅';
   portion.visible=false;
   portion.traverse(n=>{if(n.isMesh) n.castShadow=n.receiveShadow=true;});
-  return {portion,raw,centerFilling,skin,grains,top,leaf,canonical,height,finishedScale,liner,linerBase};
+  return {portion,raw,centerFilling,skin,grains,top,leaf,tie,glaze,canonical,height,finishedScale,liner,linerBase};
 }
 
 // A small cascade consists of distinguishable damp parcels. The foot of the
@@ -224,14 +232,14 @@ function pileMass(mesh,amount,shape=1) {
   }
 }
 
-export function createCookingProps(draft,cookware=groundCookware()) {
-  const recipe=normalizeRecipe(draft);
+export function createCookingProps(draft,cookware=groundCookware(),style) {
+  const recipe=performanceRecipe(normalizeRecipe(draft));
   const [mx,my,mz]=cookware.mortar,[sx,sy,sz]=cookware.stove;
   const mortar=[mx,my+.337,mz];
   if(!recipe)throw new TypeError('Invalid workshop recipe');
   const group=new T.Group(),clock={value:0};
   group.name='仕込みから盛り付けまで';
-  const tools={lid:makeLid(),mallet:makeMallet(),bowl:makeBowl(),paddle:makePaddle(),cloth:makeSteamingCloth()};
+  const tools={lid:makeLid(style?.stove),mallet:makeMallet(style?.mortar),bowl:makeBowl(),paddle:makePaddle(),cloth:makeSteamingCloth()};
   group.add(...Object.values(tools));
   const lidRest=makeLidRest();
   lidRest.position.set(sx+LID_REST[0],sy,sz+LID_REST[1]);
@@ -240,8 +248,8 @@ export function createCookingProps(draft,cookware=groundCookware()) {
   choppingBoard.position.fromArray(benchPoint(FORMING_POINT));choppingBoard.rotation.y=BENCH_YAW;
   choppingBoard.position.y-=.002;
   group.add(choppingBoard);
-  const {portion,raw,centerFilling,skin,grains,top,leaf,canonical,height,finishedScale,liner,linerBase}=servingParts(recipe);
-  const tray=regionalVessel(recipe.finish==='grill'?3:5);
+  const {portion,raw,centerFilling,skin,grains,top,leaf,tie,glaze,canonical,height,finishedScale,liner,linerBase}=servingParts(recipe);
+  const tray=cookingVessel(recipe);
   if(liner)group.add(liner);
   // The foot rests on the tabletop. The centre of the glaze or bamboo weave
   // meets the same serving point as the cook's hands.
@@ -273,6 +281,10 @@ export function createCookingProps(draft,cookware=groundCookware()) {
   const mortarSteam=createSteam([steamSource('food',mx,my+.44,mz,{height:.29,width:.13,alpha:.36,diffuse:true})],clock,1.82);
   group.add(sourceSteam,rimSteam,mortarSteam);
   const neck=stickyNeck(recipe,mortar);group.add(neck.mesh);
+  const cells=new Map();
+  for(const s of recipe.stages??[])if(cellOperations.has(s.operation)&&!cells.has(s.operation)){
+    const cell=cookingCell(s.operation);cells.set(s.operation,cell);group.add(cell);
+  }
   const dishes=prepDishes(recipe,group), stream=grainStream(recipe);
   const prepCenter=benchPoint([.015,FORMING_POINT[1],.270]);
   group.add(stream,portion);
@@ -299,6 +311,9 @@ export function createCookingProps(draft,cookware=groundCookware()) {
     const f=frame.food;
     const time=frame.time;
     clock.value=time;
+    for(const [op,cell] of cells)cell.visible=frame.phase==='regional-'+op || frame.phase==='prep-'+op;
+    if(recipe.base==='tideKuzu' && cells.has('heat'))cells.get('heat').visible=['regional-heat','regional-pour'].includes(frame.phase);
+    if(recipe.base==='tideKuzu' && cells.has('pour'))cells.get('pour').visible=false;
     for(const [key,obj] of Object.entries(tools)){
       const pose=frame.tools[key];
       if(!pose) continue;
@@ -349,9 +364,9 @@ export function createCookingProps(draft,cookware=groundCookware()) {
     const piece=frame.piece;
     dishes.forEach(({holder,raw,prepared,ingredient,home,pinch},i)=>{
       const local=clamp(f.prep*recipe.fillings.length-i,0,1);
-      const active=frame.phase==='prep' && i===f.prepIndex && i<recipe.fillings.length;
+      const active=frame.phase.startsWith('prep') && i===f.prepIndex && i<recipe.fillings.length;
       const transport=active?f.prepCarry:0;
-      const left=1-(ingredient.placement==='mixed'?f.mixed:ingredient.placement==='top'?piece.top:piece.fill);
+      const left=1-(ingredient.placement==='mixed'?f.mixed:ingredient.placement==='top'?piece.top:ingredient.placement==='season'?clamp(f.seasoned*ingredient.seasonCount-ingredient.seasonIndex,0,1):piece.fill);
       const p=holder.position;
       p.set(lerp(home[0],prepCenter[0],transport),lerp(home[1]+.010,prepCenter[1],transport)+.051*Math.sin(pi*transport),
         lerp(home[2],prepCenter[2],transport));
@@ -361,6 +376,7 @@ export function createCookingProps(draft,cookware=groundCookware()) {
         point.fromArray(frame.hands[0]);point.y=Math.max(COOKING_BENCH.top+.008,point.y-.031);
         p.lerp(point,Math.min(1,transport*6,(1-transport)*6));
       }
+      if(active && f.prepBlade>0){point.set(0,.017,0).applyMatrix4(tools.paddle.matrix);p.lerp(point,f.prepBlade);}
       if(ingredient.placement==='mixed' && (f.mixLoad>0 || f.mixed>0)){
         if(f.mixed>0){
           const top=mortar[1]+.129*(.67+.33*f.smooth)*(1-.45*f.compression);
@@ -376,7 +392,17 @@ export function createCookingProps(draft,cookware=groundCookware()) {
         pinch.position.y-=.033;
         pinch.scale.setScalar(.50*Math.cbrt(held));
       }
-      holder.visible=left>.01;
+      if(ingredient.id==='friedTofu'&&ingredient.placement==='outer'){
+        // Carry the opened sheet to the left of the forming point, where
+        // the cook lifts the white portion above it. The filled wrapper
+        // takes over that same place when the rice settles inside.
+        if(f.pouchCarry>0){
+          point.fromArray(benchPoint([FORMING_POINT[0]-.095,FORMING_POINT[1],FORMING_POINT[2]]));
+          p.lerp(point,f.pouchCarry);
+          p.y+=.06*Math.sin(Math.PI*f.pouchCarry);
+        }
+        holder.visible=piece.wrap<.60;
+      }else holder.visible=left>.01;
       holder.scale.setScalar((.72+.28*transport)*Math.cbrt(Math.max(.001,left)));
       raw.visible=local<.999;prepared.visible=local>.001;
       raw.scale.setScalar(1-.92*local);prepared.scale.setScalar(Math.cbrt(local));
@@ -413,17 +439,27 @@ export function createCookingProps(draft,cookware=groundCookware()) {
     const ready=shape>=.999 && (recipe.finish!=='grill'||(piece.toast>.99&&piece.flip>=2*pi-1e-4))
       && (recipe.technique!=='wrap'||piece.wrap>.99) &&
       (!recipe.fillings.some(f=>f.placement==='top')||piece.top>.99);
-    if(canonical) {canonical.visible=ready;raw.visible=!ready;}
-    if(skin.morphTargetInfluences)skin.morphTargetInfluences[0]=piece.toast;
+    const fox=skin.userData.foxFold;
+    const fried=fox?(frame.phase==='regional-fry'?clamp((frame.progress-.28)/.44,0,1):Number(['plate','finish'].includes(frame.phase))):0;
+    if(canonical){canonical.visible=ready&&(!fox||fried===1);raw.visible=!canonical.visible;}
+    if(fox){
+      skin.morphTargetInfluences[0]=1-clamp(piece.wrap,0,1);
+      skin.morphTargetInfluences[1]=1-fried;
+    }else if(skin.morphTargetInfluences)skin.morphTargetInfluences[0]=piece.toast;
     const flip=piece.flip??0, half=height*.5;
     for(const layer of [skin,grains]){
       layer.rotation.z=flip;
       layer.position.set(half*Math.sin(flip),half*(1-Math.cos(flip)),0);
     }
+    spreadGlaze(glaze,f.seasoned);
     top.visible=piece.top>.001;
     top.scale.setScalar(Math.max(.01,Math.cbrt(piece.top)));
-    leaf.visible=piece.wrap>.001;
-    leaf.scale.set(1,Math.max(.006,piece.wrap),1);
+    const built=recipe.stages?.some(s=>['stack','twist','score'].includes(s.operation));
+    const pouch=recipe.shape==='pouch';
+    const finishLayer=built?Math.max(piece.wrap,piece.shape):pouch?clamp((piece.wrap-.56)/.32,0,1):piece.wrap;
+    tie.visible=f.tied>.001;tie.scale.setScalar(Math.max(.01,f.tied));
+    leaf.visible=finishLayer>.001;
+    leaf.scale.set(1,Math.max(.006,finishLayer),1);
   }
   return {group, update,dispose(){
     group.removeFromParent();

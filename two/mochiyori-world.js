@@ -13,36 +13,21 @@ import { palaceInteriorAt } from './ryugu-layout.js';
 import { createFieldwork } from './mochiyori-fieldwork.js';
 import { createParcelWorld } from './story-parcel-world.js';
 
-const helpers = [
+export const waysideHelpers = [
   {id:'road-tea-host',region:'peach',name:'茶屋の亭主',species:'兎',occupation:'桃山の団子茶屋の亭主',line:'よく歩いたね。茶を一杯どうだい。桃林へ入る道なら、うちの前を通るよ。'},
-  {id:'charcoal-burner',region:'peach',name:'炭焼き',species:'蛙',occupation:'山道の炭焼き',line:'炭俵を届けた帰りでね。ひと息ついてから、また山へ戻るよ。'}
+  {id:'charcoal-burner',region:'peach',name:'炭焼き',species:'蛙',occupation:'山道の炭焼き',line:'炭俵を届けた帰りでね。ひと息ついてから、また山へ戻るよ。'},
+  {id:'kyo-mochi-seller',region:'kyo',name:'餅売り',species:'兎',occupation:'京の市の餅売り',line:'花の重ね餅だよ。切り口を見ておくれ、白と抹茶の色が重なってるだろう？'}
 ];
-const residents = [...CAST, ...helpers];
-const byName = new Map(residents.map(person => [person.name,person]));
-const festivalGuests = ['弥平','八重','桃子','墨八','お澄','ささ','ちよ'];
-const residentsAtHome = { おこげ:'rashomon', 宗伯:'court', すずり:'court', ちよ:'teahouse', 玄鐘:'bell', '茶屋の亭主':'road-tea', 炭焼き:'road-tea' };
+const residents = [...CAST, ...waysideHelpers];
+import {storyReservations} from './story-reservations.js';
+const residentsAtHome = { おこげ:'rashomon', 宗伯:'court', すずり:'court', ちよ:'teahouse', 玄鐘:'bell', '餅売り':'market', '茶屋の亭主':'road-tea', 炭焼き:'road-tea' };
 const locations = new Map(STORY_SITES.map(site => {
   const key = placeKey(site.region,site.place);
   return [key,{...site,key,number:REGIONS.findIndex(r => r.id === site.region)+1}];
 }));
 export const locationFor = (region, place) => locations.get(placeKey(region, place));
 export function peopleAt(site, book) {
-  const chapter = book.current();
-  const visitors = new Map();
-  for (const clue of chapter?.clues || []) {
-    const where = placeKey(clue.region, clue.place);
-    if (clue.characterId) visitors.set(clue.characterId, where);
-  }
-  // In the fifth chapter reports along the mountain road must lead to the missing artisan himself.
-  if (book.index >= 4) visitors.set(byName.get('弥平').id, placeKey('peach'));
-  const summoned = (chapter && book.ready()) ? ({
-    mystery_01:['八重'], mystery_02:['楓','八重'], mystery_03:['望','お冬','結','八重'],
-    mystery_06:['宗伯','お澄','すずり','勘兵衛','八重'],
-    mystery_07:['宗伯','八重','すずり','お澄','勘兵衛','版次','弥平'],
-    festival:['おこげ','ささ','弥平','八重','お澄','桃子','墨八','ちよ']
-  }[chapter.id] || []) : [];
-  for (const name of summoned) visitors.set(byName.get(name).id, placeKey(chapter.verdictRegion,chapter.verdictPlace));
-  if (!chapter) for (const name of festivalGuests) visitors.set(byName.get(name).id,placeKey('kyo'));
+  const visitors=storyReservations(book);
   // Keep each person's place while a clue is heard. Changing the order on
   // every entry used to make the witness jump to the other side of the table.
   return residents.filter(person => (visitors.get(person.id) || placeKey(person.region,residentsAtHome[person.name])) === site.key);
@@ -101,7 +86,8 @@ function seatsAt(site,cast) {
 
 const bounds = new Box3();
 const floor = new Vector3();
-export function createStoryWorld(scene, book, collisions, getHero = () => null, getPickup = () => null) {
+export function createStoryWorld(scene, book, collisions, getHero = () => null, getPickup = () => null, duty = () => null) {
+  let lastDuty;
   const group = new Group();
   group.name = 'もち寄り祭の仕事場';
   scene.add(group);
@@ -395,7 +381,13 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
       }
       return workingPoint?wide*.87+handleView*.065:wide*.54+handleView*.23;
     }
-    const heading=conversationView(hand || surface,yaw,viewer,solid,probe,rise,arrivalYaw,armClearance,clearSubjects);
+    // The wedding porters wait behind the Inari counter. View the two
+    // diners in profile from its open end, away from the carriers and loads.
+    const weddingCounter=!hand && table && host.site.region==='inari' && host.person.name==='お紺';
+    const audienceView=weddingCounter
+      ? bearing=>clearSubjects(bearing)-.85*(1-Math.cos(bearing-(host.site.yaw+.59)))
+      : clearSubjects;
+    const heading=conversationView(hand || surface,yaw,viewer,solid,probe,rise,arrivalYaw,armClearance,audienceView);
     const fit=ratio=>distanceFor(heading,ratio);
     return {focus, yaw:heading, pitch, distance:fit(aspect), fit};
   }
@@ -442,6 +434,7 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
       }
       const seats=seatsAt(site,cast);
       for (const [i,person] of cast.entries()) {
+        if(duty()?.ids.has(person.id))continue;
         const seat=seats[i];
         const version=person.id+(festival?'/festival':'');
         if (!animals.has(version)) animals.set(version,createStoryCharacter(person,{festivalGuest:festival}));
@@ -493,6 +486,8 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
     get tidying(){return !!work.tidyingSite;},
     update(time,p) {
       visitor=p;passDetour=null;
+      const key=duty()?.key;
+      if(key!==lastDuty){lastDuty=key;revision++;}
       const walked=Math.hypot(p.x-lastX,p.z-lastZ,p.y-lastY);
       const shop=work.tidyingSite;
       const inShop=shop && Math.hypot(wrapDelta(p.x-shop.x),wrapDelta(p.z-shop.z))<11 && Math.abs(p.y-shop.y)<4;

@@ -49,6 +49,14 @@ export function inscriptionMaterial(label,{ground='#343c37',ink='#ead9a8',cloth=
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   return new T.MeshLambertMaterial({map,side:T.DoubleSide});
 }
+// Pale shop lettering keeps a little reflected light under the eaves after dusk.
+export function marketSignMaterial(label,ground='#343c37') {
+  const material=inscriptionMaterial(label,{ground,ink:'#f5e8c9'});
+  material.emissiveMap=material.map;
+  material.emissive.setHex(0xffffff);
+  material.emissiveIntensity=.14;
+  return material;
+}
 export function coveredGable(p) {
   // A cusped bargeboard carved as one continuous swept surface. Reversals of
   // curvature distinguish the karahafu from the straight rafters behind it.

@@ -256,7 +256,7 @@ function palmSamples(body, hand) {
 
 // Locate the support on the deforming rice mitt. Its wrist bone can be well
 // inside the cheek when the dough stretches or the traveller reaches first.
-export function placeRiceGrip(r,side,marker){
+export function placeRiceGrip(r,side,marker,fitting=false){
   const samples=r.storyPalmSamples ??= [];
   const sample=samples[side] ??= palmSamples(r.body,r.hands[side]);
   if(sample.top===undefined)return;
@@ -266,7 +266,7 @@ export function placeRiceGrip(r,side,marker){
   r.model.updateMatrixWorld(true);
   r.body.getVertexPosition(sample.top,p);
   r.body.getVertexPosition(sample.front,q);
-  p.lerp(q,.32);
+  if(fitting)p.copy(q);else p.lerp(q,.32);
   marker.position.copy(marker.parent.worldToLocal(r.body.localToWorld(p)));
   // The action director may solve the wrist again after the feet move or
   // the tray meets its rim. Start each solve from this frame's gait pose.
@@ -289,6 +289,15 @@ export function placeRiceGrip(r,side,marker){
 export function reachRiceGrip(r,side,marker,reach){
   const hand=r.hands[side],chest=r.chest;
   const point=new T.Vector3(),from=marker.getWorldPosition(new T.Vector3());
+  if(reach.fitting){
+    const parent=chest.parent;
+    const inLocal=parent.worldToLocal(reach.point.clone()).sub(parent.worldToLocal(from.clone()));
+    const lift=T.MathUtils.clamp((inLocal.y-.20)*.94,0,.235);
+    inLocal.y=0;inLocal.multiplyScalar(.26).clampLength(0,.070);
+    inLocal.y=lift;
+    chest.position.addScaledVector(inLocal,reach.strength);
+    chest.updateWorldMatrix(true,true);
+  }
   if(reach.handoff){
     const rotation=chest.quaternion.clone(),parent=chest.parent;
     const delta=parent.worldToLocal(reach.point.clone()).sub(parent.worldToLocal(from.clone()));
@@ -307,7 +316,7 @@ export function reachRiceGrip(r,side,marker,reach){
   const space=hand.parent,scale=space.getWorldScale(point).x;
   const residual=space.worldToLocal(reach.point.clone()).sub(space.worldToLocal(marker.getWorldPosition(point)));
   const upward=reach.handoff?T.MathUtils.clamp((reach.point.y-from.y-.18)*.40,0,.13):0;
-  const length=reach.taste?.56:reach.handoff?.38+upward:.30;
+  const length=reach.fitting?.295:reach.taste?.56:reach.handoff?.38+upward:.30;
   hand.position.addScaledVector(residual.clampLength(0,length/Math.max(.01,scale)),reach.strength);
 }
 
@@ -359,14 +368,14 @@ function kagamiLayers(r) {
   stack.add(bottom);
   const ornaments=new T.Group();
   stack.add(ornaments);
-  addKagamiFern(ornaments);
-  addKagamiMochibana(ornaments);
+  const fern=addKagamiFern(ornaments);
+  const bouquet=addKagamiMochibana(ornaments);
   const wands=addKagamiOrnaments(ornaments);
   const citrus=daidai();
   citrus.scale.setScalar(.91);
   stack.add(citrus);
   stack.visible=false;
-  return { stack, citrus, wands, ornaments, lower:bottom, lowerSkin:bottom.material, lowerColor:bottom.material.color.clone(),
+  return { stack, citrus, wands, ornaments, fern, bouquet, paper:ornaments.getObjectByName('四方紅'), lower:bottom, lowerSkin:bottom.material, lowerColor:bottom.material.color.clone(),
     upperSkin:riceFinish(r.plainSkin), wind:0, windPhase:0,
     stroke:0, spread:0, toStack:new T.Matrix4(), palmBack:new T.Vector3() };
 }

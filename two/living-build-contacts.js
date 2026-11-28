@@ -1,3 +1,7 @@
+import {fittedBedRecord} from './p5-bed-layout.js';
+import {REGIONAL_MODULES} from './p5-build-catalog.js';
+import {regionalAccess} from './p5-access.js';
+import {installationContacts} from './p5-build-contacts.js';
 import { foundationMembers, addFoundationContacts } from './homestead-foundation.js';
 
 import {campMattress,matEdges,campPennon,campStaff} from './camp-bedding.js';
@@ -10,6 +14,11 @@ export function buildContacts(structures) {
       parts.push({x:s.x+u*c+v*sn,z:s.z-u*sn+v*c,yaw:s.yaw,w,d,
         bottom:s.y+bottom,top:s.y+top,kind,support,rise});
     };
+    if(REGIONAL_MODULES[s.kind]){
+      if(REGIONAL_MODULES[s.kind].part==='floor')for(const member of foundationMembers('floor',s))addFoundationContacts(add,member);
+      for(const t of regionalAccess(s))add(t.x,t.z,t.w,t.d,t.bottom,t.top,t.type==='floor'?'floor':'wall',t.type==='floor');
+      installationContacts(fittedBedRecord(s,structures,REGIONAL_MODULES),add,parts);continue;
+    }
     for(const member of foundationMembers(s.kind,s))addFoundationContacts(add,member);
     switch(s.kind) {
       case 'camp': {

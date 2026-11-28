@@ -1,3 +1,4 @@
+import {houseDoorPassage,doorwayPose} from './house-door-passage.js';
 import { createSteam, steamSource } from './steam.js';
 import { tideRise } from './pilgrim-bathing-plan.js';
 import { bathPools } from './bath-places.js';
@@ -27,6 +28,7 @@ import { createRyuguPerformers } from './ryugu-performers.js';
 import { fitWaterPail, poseWaterHare } from './kaede-water-pail.js';
 import { updateWaterHare } from './kaede-water-hare.js';
 import { dressArtisan, poseArtisan } from './trade-tools.js';
+import {plantPrivateSteps} from './p5-bath-steps.js';
 import { seatedFeet } from './bath-gestures.js';
 import { makeRiceModel, poseRice, placeRiceGrip, reachRiceGrip, gripChayaServing, gripRinsingLadle } from './mochi-model.js';
 import { createDangoBrush } from './dango-brush.js';
@@ -356,7 +358,8 @@ function habutaeWing(b, side) {
 
 export function makeHero() {
   const root = new THREE.Group(),
-    pose = group(root, 'mochi'),
+    doorway = group(root, ''),
+    pose = group(doorway, 'mochi'),
     rolling = group(pose, 'roll');
   const rice = makeRiceModel(rolling);
   const receivingPalm=new THREE.Group();
@@ -419,6 +422,8 @@ export function makeHero() {
   );
   return {
     root,
+    doorway,
+    doorwayBasis:new THREE.Matrix4(),
     pose,
     rolling,
     swim: { phase: 0, stroke: 0, weight: 0 },
@@ -1427,9 +1432,77 @@ function gaitHero(h, p, t, dt, state) {
     wings = p.mode === 'habutae';
   h.root.position.set(bath?.x ?? p.x, p.y, bath?.z ?? p.z);
   h.root.rotation.y = h.angle;
+  const rail=houseDoorPassage(state.livingWorld,p);
+  const passage=h.passage=doorwayPose(h.passage,rail,dt);
+  const duck=passage?.weight??0;
   const response=poseRice(h.rice,p,t,dt,mood,bath);
-  const g=THREE.MathUtils.lerp(giant?1.28:1,.90,bath?.kettle ? bath.settle : 0);
-  h.pose.scale.set(g*response.width,g*response.stretch,g*response.width);
+  // Turn the yielding axis across the threshold, independent of camera yaw
+  // and walking direction. Uncrossed doors leave the regular gait untouched.
+  h.doorway.matrixAutoUpdate=false;
+  const deform=h.doorway.matrix.identity();
+  if(passage){
+    // The traveller points the long bundle through the opening before
+    // following it. On a sideways approach, face the side being entered.
+    const facing=Math.cos(h.angle-passage.yaw);
+    const direction=Math.abs(facing)>.20?facing:((p.vx||0)*passage.s+(p.vz||0)*passage.c || -passage.z);
+    const through=passage.yaw+(direction<0?PI:0);
+    h.root.rotation.y+=shortest(h.angle,through)*duck;
+    const bearing=passage.yaw-h.root.rotation.y,scale=giant?1.28:1;
+    const width=THREE.MathUtils.lerp(1,Math.min(1,(passage.half-.07)/(.94*scale)),duck);
+    const height=1-duck*(p.mode==='kagami'?.19:giant?.12:.05);
+    const into=THREE.MathUtils.clamp(passage.mid-passage.u,-.43,.43)*duck;
+    let across=width,depth=1+.035*duck,x=Math.cos(bearing)*into,z=-Math.sin(bearing)*into;
+    if(rail.corner){
+      // At an elbow there can be wood across BOTH axes: gather the long
+      // trailing sprigs and shift the load into the second opening before
+      // turning the shoulders. Isolated straight doors keep their usual gait.
+      const {other,fold}=rail.corner;
+      const clear=Math.min(rail.half,other.half)-.078;
+      across=THREE.MathUtils.lerp(width,Math.min(width,clear/(1.03*scale)),fold);
+      depth=THREE.MathUtils.lerp(depth,Math.min(depth,clear/((p.mode==='kagami'?1.54:1.04)*scale)),fold);
+      const localHeading=h.root.rotation.y;
+      let cx=0,cz=0;
+      for(const bay of [rail,other]){
+        const offset=THREE.MathUtils.clamp(bay.mid-bay.u,-.43,.43);
+        const inside=1-THREE.MathUtils.smoothstep(Math.abs(bay.mid-bay.u),bay.half,bay.half+.32);
+        const share=offset*inside*bay.weight;
+        cx+=bay.c*share;cz-=bay.s*share;
+      }
+      x=THREE.MathUtils.lerp(x,cx*Math.cos(localHeading)-cz*Math.sin(localHeading),fold);
+      z=THREE.MathUtils.lerp(z,cx*Math.sin(localHeading)+cz*Math.cos(localHeading),fold);
+    }
+    deform.makeRotationY(bearing).multiply(h.doorwayBasis.makeScale(across,height,depth))
+      .multiply(h.doorwayBasis.makeRotationY(-bearing));
+    deform.setPosition(x,0,z);
+  }
+  h.doorway.matrixWorldNeedsUpdate=true;
+  const boarding=Number.isFinite(bath?.transitFeet)
+    ? THREE.MathUtils.smoothstep(bath.steps?.travel??1,.28,.70) : bath?.settle??0;
+  if(p.mode==='kagami'){
+    const stack=h.rice.kagami;
+    stack.paper.morphTargetInfluences[0]=bath?.kettle?boarding:duck;
+    // Gather the hanging fern and the tied willow switches against their
+    // attachments. Keep the fan pinned to the cord at the back of the stack.
+    stack.fern.scale.set(1-.45*duck,1,1-.26*duck);
+    stack.bouquet.scale.set(1-.48*duck,1-.13*duck,1-.40*duck);
+    stack.bouquet.position.z=-.79*.40*duck;
+    for(const [i,wand] of stack.wands.entries())
+      wand.group.rotation.y+=(i?1:-1)*1.27*duck;
+    // Lift the streamers in their existing grips as the feet descend.
+    if(bath?.kettle)for(const [i,wand] of stack.wands.entries()){
+      wand.group.rotation.z+=(i?1:-1)*.83*boarding*(1-bath.recline);
+    }
+  }
+  // Fit on the narrow tub's steps before the body displaces the fruit.
+  // Large kettles still use the regular settling portion of the gesture.
+  const boardToFit=p.mode==='kagami'||(bath?.kettleScale<.90 && (giant || bath.steps));
+  const tubFit=boardToFit?boarding:bath?.settle??0;
+  const fit=p.privateTubFit??1,standing=(giant?1.28:1)*fit;
+  const g=THREE.MathUtils.lerp(standing,bath?.kettleScale??1,bath?.kettle ? tubFit : 0);
+  // A full traveller stands taller while tucking the flanks between the
+  // staves. Release the tuck on the settled public-kettle pose.
+  const shoulders=giant?THREE.MathUtils.lerp(.25+.75*fit,1,bath?.kettle?tubFit:0):1;
+  h.pose.scale.set(g*shoulders*response.width,g*response.stretch,g*shoulders*response.width);
   const mountHeight = p.mount === 'bike' ? .90 : p.mount === 'turtle' ? 1.04 : 0;
   h.pose.position.set(0,response.bob+mountHeight,riding?-.14:0);
   h.pose.rotation.set(response.pitch,0,response.lean);
@@ -1461,11 +1534,14 @@ function gaitHero(h, p, t, dt, state) {
     const {recline,settle}=bath, breath=Math.sin(t*1.85);
     const tilt=THREE.MathUtils.lerp(.065*settle,-1.53,recline);
     const halfLength=response.floatLength*.50*g;
-    h.pose.rotation.x=tilt;
-    h.pose.rotation.z=.025*recline*Math.sin(t*1.28);
+    const floatBlend=p.privateBathId && bath.kettle && !Number.isFinite(bath.transitFeet)?settle:1;
+    h.pose.rotation.x=THREE.MathUtils.lerp(h.pose.rotation.x,tilt,floatBlend);
+    h.pose.rotation.z=THREE.MathUtils.lerp(h.pose.rotation.z,.025*recline*Math.sin(t*1.28)+(bath.steps?.rock??0),floatBlend);
     h.pose.position.z=-Math.sin(tilt)*halfLength*settle;
-    h.pose.position.y=(p.bathWaterY-p.y+.045+.015*breath-Math.cos(tilt)*halfLength)*settle;
-    h.pose.scale.set(g*(1+.035*recline),g,g*(1+.018*breath*recline));
+    const footboard=bath.transitFeet??p.y;
+    h.pose.position.y=THREE.MathUtils.lerp(footboard,p.bathWaterY+.045+.015*breath-Math.cos(tilt)*halfLength,settle)-p.y;
+    h.pose.scale.set(THREE.MathUtils.lerp(h.pose.scale.x,g*(1+.035*recline),floatBlend),
+      THREE.MathUtils.lerp(h.pose.scale.y,g,floatBlend),THREE.MathUtils.lerp(h.pose.scale.z,g*(1+.018*breath*recline),floatBlend));
   }
   poseSwimming(h.pose,h.swim,p,bath,dt);
   if(p.buffs?.drunk>0) h.pose.rotation.z+=.115*Math.sin(t*3.7);
@@ -1502,6 +1578,9 @@ function gaitHero(h, p, t, dt, state) {
     const s=i?1:-1;
     h.wingParts[i].visible = wings;
     h.wingParts[i].position.set(s*(.65+.015*pull)+.055*pull,.66+response.extension*.93+response.floatDraw,-.01);
+    // Fold the flight feathers back at the shoulder as a narrow kettle
+    // receives the traveller. The open springs retain the spread wings.
+    h.wingParts[i].rotation.y = -s*1.03*(bath?.kettle?boarding:0);
     h.wingParts[i].rotation.z = s * (0.24 + Math.sin(t * (p.grounded ? 5 : 13)) * 0.47*(1-(bath?.recline || 0)));
   }
   for (const key of ['read', 'drink', 'eat', 'tsukimi','tea','mitarashi']) {
@@ -1925,10 +2004,10 @@ export function createActors(scene, renderer) {
     const passingDango = !state.photo && p.speed > 7 && isGroundedDango(p) ? p : null;
     steamClock.value=t;
     gaitHero(h, p, t, dt, state);
+    plantPrivateSteps(h,p.bathPose,restingPalm);
     dangoBrush(p, t, state.photo);
-    const reach = h.root.userData.storyReach;
+    const reach=h.root.userData.storyReach;
     if(reach || !h.rice.storyPalmSamples)placeRiceGrip(h.rice,0,restingPalm);
-    restingPalm.getWorldPosition(h.root.userData.storyRestPalm);
     if (reach && !p.activity && !p.skiff) {
       // Apply the voluntary reach after gait/morphs, without stretching the
       // wrist to a witness the player has already walked away from.

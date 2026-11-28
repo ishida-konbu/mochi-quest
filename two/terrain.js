@@ -1,5 +1,6 @@
+import {marketRoofHeight} from './p5-market-roof.js';
 import { isTimberFelled } from './living-build-trees.js';
-import { addBenchSolids, benchFrame, addCookwareSolids, addLivingSolids, COOKING_MAT, DANGO_STALL, MARKET_GRILL_TOP, MARKET_GRILL_X, MARKET_GRILL_Z, MARKET_STOCK_TOP, MARKET_STOCK_Z, WORKTOPS, marketCookCanopy, marketCooktop, worktopPoint } from './living-layout.js';
+import { addBenchSolids, benchFrame, addCookwareSolids, addLivingSolids, COOKING_MAT, DANGO_STALL, MARKET_GRILL_TOP, MARKET_GRILL_X, MARKET_GRILL_Z, MARKET_STOCK_TOP, MARKET_STOCK_Z, marketCookCanopy, marketCooktop, worktopPoint } from './living-layout.js';
 import { rockParts } from './rock-forms.js';
 import { mountRockContact, mountScannedContact, rockRange } from './rock-contact.js';
 import {groveWood,groundedCulms,landmarkWood,pilgrimageWood,woodContact} from './wood-contacts.js';
@@ -378,7 +379,9 @@ const freightGround=freightRoadEarthwork(road);
 // A swept earthen work yard meets the surrounding riverbank, terrace and
 // market street over a short feathered shoulder. Sampling the same ground
 // vertices for painting and collision keeps the bench and the cook level.
-const cookingYards=[...Object.values(WORKTOPS),marketCooktop(DANGO_STALL)].map(table=>{
+// These are the established earthworks. Moving a stall within its cleared
+// yard must not regrade the road, saved fields, or the surrounding buildings.
+const cookingYards=[{x:5.8,z:65.3,yaw:Math.PI},{x:150.4,z:95.5,yaw:.12},marketCooktop([6,-78.2,1.35])].map(table=>{
   const c=cos(table.yaw),s=sin(table.yaw);
   const x=table.x-1.8*c+.50*s,z=table.z+1.8*s+.50*c;
   return {x,z,c,s,level:freightGround(x,z,groundBeforeBath(x,z))};
@@ -1410,7 +1413,11 @@ export function replaceBuildContacts(contacts) {
   for (const q of contacts) {
     const item=putSolid(q.x,q.z,q.w/2,q.d/2,q.yaw,q.top,q.kind,q.support,q.rise??0,q.bottom,ownedCells);
     item.owned=true;
-    if(q.kind==='roof'){item.form='campGable';item.thickness=.13;}
+    if(q.roofSurface){item.roofSurface=q.roofSurface;item.roofUnderside=q.roofUnderside;}
+    if(q.kind==='roof'){
+      item.form='campGable';item.thickness=.13;
+      if(q.marketRoof){item.marketRoof=q.marketRoof;item.thickness=q.marketRoof.style==='awning'?.045:.12;}
+    }
   }
 }
 addLivingSolids(putSolid,terrainContactHeight);
@@ -1750,8 +1757,13 @@ function surfaceHeight(s, x, z, pad) {
   }
   if (abs(a) > s.rx + pad || abs(b) > s.rz + pad) return -Infinity;
   if (pad > 0 && max(0,abs(a)-s.rx)**2 + max(0,abs(b)-s.rz)**2 > pad*pad) return -Infinity;
+  if(s.roofSurface)return s.roofSurface(a,b);
   if (s.kind === 'roofWall') return surfaceHeight(s.sheet,x,z,pad);
   if (s.kind === 'roof' || s.kind === 'pagodaEave') {
+    if(s.marketRoof){
+      const {style,region,y}=s.marketRoof;
+      return y+marketRoofHeight(style,region,s.rx,s.rz,a,b);
+    }
     if(s.form==='campGable')return s.top+Math.max(0,1-abs(b)/s.rz)*s.roofRise;
     const h = roofProfile(s.kind === 'pagodaEave' ? 'pagoda' : s.form,
       a/s.rx,b/s.rz,s.aperture,pad/s.rx,pad/s.rz);
@@ -1829,6 +1841,10 @@ export function waterDepth(x,z,time=0,feet=Infinity) {
   return max(0,line-terrainContactHeight(x,z));
 }
 function lowerFace(item,top,x,z,pad) {
+  if(item.roofUnderside){
+    const dx=x-item.x,dz=z-item.z;
+    return item.roofUnderside(dx*item.c-dz*item.s,dx*item.s+dz*item.c);
+  }
   if(item.kind==='rushMat') return top-COOKING_MAT.thickness;
   if(item.stone) {
     const dx=x-item.x,dz=z-item.z;

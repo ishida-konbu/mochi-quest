@@ -6,7 +6,7 @@ import { createSuzuriRinsing } from './suzuri-bathing-art.js';
 import { createRashomon } from './rashomon.js';
 import { districtPoint } from './geography.js';
 import * as THREE from './vendor/three.module.min.js';
-import { KYO_BUILDINGS, KYO_FOOD, KYO_SCREENS, screenFold, kyoNight } from './kyo-layout.js';
+import { KYO_BUILDINGS, KYO_MARKET, KYO_FOOD, KYO_SCREENS, screenFold, kyoNight } from './kyo-layout.js';
 import { scrollPaper, printSurface } from './kyo-scrollwork.js';
 import { createStreetCrowd } from './kyo-people.js';
 import { createStreetWatch } from './street-watch.js';
@@ -166,6 +166,12 @@ function shopFronts(p,light,windowPaper){
     } else {
       f.part('shopBanner',end,wall-1.14,front,.67,1.35,1,'#fff',banners[craft],.045);
     }
+    if(x===KYO_MARKET.shopX && z===KYO_MARKET.shopZ){
+      const face=d*.5+.92,signHeight=wall-.04,signX=KYO_MARKET.x-x;
+      for(const u of [-.84,.84])f.stroke([signX+u,wall-.10,d*.50],[signX+u,wall-.10,face],.063,timber,p.wood,true);
+      f.part('box',signX,signHeight,face,2.46,.64,.13,timber,p.wood);
+      f.part('plane',signX,signHeight,face+.069,2.36,.55,1,'#fff',cloth(KYO_MARKET.name,'#526b63','#f7e7c3'));
+    }
     // Narrow projecting lattice bays, and the bamboo blind rolled beneath each eave.
     const flank=-Math.sign(end)*w*.415, face=d*.50+.198, wide=w*.145;
     f.part('box',flank,1.45,face,wide,1.47,.23,'#514a3c',p.boarding);
@@ -260,12 +266,18 @@ function streetLamps(p,light){
   }
   // Dyed lanterns mark the crossing between the two market rows.
   const f=frame(p,...districtPoint('kyo',150,-425),0);
-  for(const z of [-4.6,4.6])f.post(0,z,4.33,.087);
-  const cable=z=>3.48+.81*(z/4.6)**2;
+  // Hang the crossing lights above the sightline between the tasting table
+  // and its customers, including the taller framing of a portrait screen.
+  for(const z of [-4.6,4.6])f.post(0,z,5.73,.087);
+  const cable=z=>4.88+.81*(z/4.6)**2;
   for(let i=0;i<12;i++){
     const a=-4.6+i*9.2/12,b=a+9.2/12;
     f.stroke([0,cable(a),a],[0,cable(b),b],.018,'#5e5842');
-    if(i%2)lantern(f,0,cable(a)-.1,a,.20,light);
+    if(i%2){
+      // Keep the third lamp clear of the mochi seller's close-up.
+      const drop=i===5?a+.55:a;
+      lantern(f,0,cable(drop)-.1,drop,.20,light);
+    }
   }
 }
 

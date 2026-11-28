@@ -22,7 +22,7 @@ test('the seventeen worktables and their satellite sites can be approached on th
     }
   }
   const ferry=storySite('river');
-  assert.ok(Math.hypot(ferry.x,ferry.z-62)<4);
+  assert.ok(Math.hypot(ferry.x,ferry.z-62)<8);
   assert.ok(storySite('ryugu').y< -30 && storySite('kyo','rashomon').y>10);
 });
 

@@ -140,6 +140,11 @@ for(const [street,v] of crossings.entries())for(const side of [-1,1]){
 // the original parcel in the street survey above, including its delivery lane.
 const wardHouses=houses.filter(([x,z,,,,,,,trade])=>!(x===94 && z===-414 && trade==='dye'));
 export const KYO_BUILDINGS = wardHouses.map(([x,z,...plan]) => [...districtPoint('kyo',x,z), ...plan]);
+// The south-facing machiya on the north side of the east market street.
+const [shopX,shopZ]=districtPoint('kyo',146,-434);
+export const KYO_MARKET=Object.freeze({
+  id:'kyo-market',region:'kyo',kind:'shop',name:'京の市',x:shopX+3,z:shopZ+6.3,shopX,shopZ,
+});
 export const KYO_SCREENS=wardHouses.flatMap(([x,z,w,d,,,yaw],shop)=>{
   if((z!==-445 && z!==-400) || Math.abs(x-120)!==11) return [];
   const side=Math.sign(Math.sin(yaw)*(z+424));

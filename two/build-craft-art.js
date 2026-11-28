@@ -1,5 +1,6 @@
 // Bench, stock and tools use the same measured wood, end grain, metal and
 // bamboo finishes as the house they are made for.
+import {makeFinishingBay} from './p5-making-workbench.js';
 import { Group,Mesh } from './vendor/three.module.min.js';
 import { hokoraCarpentry } from './kaede-hokora-mesh.js';
 import { homesteadFinish } from './homestead-pigment.js';
@@ -126,6 +127,7 @@ function pinnedJoint(b){
 }
 export function makeCraftBay(cut,h,heights){
   h=benchHeight(h,cut);
+  if(cut.operation)return makeFinishingBay(cut,h,bench(heights,h,cut.tool));
   const group=new Group(),b=hokoraCarpentry(),loose=hokoraCarpentry();
   group.add(bench(heights,h,cut.tool));
   let tool,chip,firstShaving,offcut,pin;

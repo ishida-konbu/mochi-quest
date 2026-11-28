@@ -57,7 +57,7 @@ export function createBookView({dialog, body, heading, book, dialogue, save, tra
   function tabs(container, name) {
     const bar = el('nav','folio-tabs');
     bar.setAttribute('aria-label','帳面の頁');
-    for (const [label,fn] of [['いまの頼まれごと',overview],['所持アイテム',inventory],['旅の記録',archive],['場面の回想',memories]]) {
+    for (const [label,fn] of [['いまの頼まれごと',overview],['依頼品の控え',inventory],['旅の記録',archive],['場面の回想',memories]]) {
       const b = button(label,() => {
         fn();
         body.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
@@ -125,15 +125,16 @@ export function createBookView({dialog, body, heading, book, dialogue, save, tra
     img.alt = '';
     return img;
   }
-  function inventory() {
+  function inventory(container) {
     const held = book.inventory(), delivered = book.deliveredItems();
-    const wrap = reset('旅の風呂敷','手荷物　／　' + held.length + '品','所持アイテム');
-    tabs(wrap,'所持アイテム');
+    const wrap = container || reset('依頼品の控え','旅の頼まれごと','届け先と受け渡しの記録');
+    if (container) container.replaceChildren();
+    else tabs(wrap,'依頼品の控え');
     if (!held.length) {
       const empty = el('div','parcel-empty');
       empty.append(itemImage({art:'empty'}), el('p','',delivered.length
-        ? '今は預かり物がありません。届けた品は下の控えに、餅作りの食材は「暮らし帖」の素材袋に載っています。'
-        : '今は預かり物がありません。旅先で託された品や調べ物に使う品は、この風呂敷に入ります。餅作りの食材は「暮らし帖」の素材袋で確かめられます。'));
+        ? '今は預かり物がありません。これまでに届けた品は下の控えで読めます。'
+        : '旅先で品を預かると、ここに届け先が記されます。'));
       wrap.append(empty);
     }
     const byDestination = new Map();
@@ -157,7 +158,7 @@ export function createBookView({dialog, body, heading, book, dialogue, save, tra
         }
         if (leads.some(lead => lead.id === id)) {
           route.append(button(book.pin === id ? '道しるべを外す' : '道しるべを付ける',() => {
-            if (book.pin === id) { book.track(null); save(); inventory(); }
+            if (book.pin === id) { book.track(null); save(); inventory(container); }
             else if (book.track(id)) { save(); track(dest.site); }
           },'parcel-pin'));
         }

@@ -1,6 +1,8 @@
 import * as T from './vendor/three.module.min.js';
 
-const finishes = ['wood', 'bark', 'stone', 'metal', 'rope', 'paper', 'noren', 'rush', 'endGrain', 'washi', 'stumpBark', 'culmCut', 'culmSkin'];
+import {regionalFinishes} from './p55-carpentry-finishes.js';
+
+const finishes = ['wood', 'bark', 'stone', 'metal', 'rope', 'paper', 'noren', 'rush', 'endGrain', 'washi', 'stumpBark', 'culmCut', 'culmSkin', 'wool', 'silk', 'linen', ...regionalFinishes];
 const axes = ['x', 'y', 'z'];
 
 // Keep the original timber coordinates for UV projection, before rotating a
@@ -44,12 +46,15 @@ export function hokoraCarpentry() {
   function timber(kind, tint, size, matrix, opts) {
     const half = size.map(d => d / 2);
     const b = Math.min(opts.bevel ?? 0, Math.min(...half) * .65);
-    function panel(points) {
+    function panel(points, end = false) {
       const a = new T.Vector3().fromArray(points[0]);
       const outward = new T.Vector3().fromArray(points[1]).sub(a)
         .cross(new T.Vector3().fromArray(points[2]).sub(a));
       if (outward.dot(a) < 0) points.reverse();
-      face(kind, tint, points, opts, matrix);
+      if (end && ['planedWood','dampWood','urushi'].includes(kind)) {
+        const g = axes.indexOf(opts.grain ?? 'x'), a = (g+1)%3, c = (g+2)%3;
+        face('cutTimber', tint, points, {...opts, uvs:points.map(p => [p[a]/size[a]+.5,p[c]/size[c]+.5])}, matrix);
+      } else face(kind, tint, points, opts, matrix);
     }
     for (let i = 0; i < 3; i++) {
       const j = (i + 1) % 3, k = (i + 2) % 3;
@@ -58,7 +63,7 @@ export function hokoraCarpentry() {
           const p = [0,0,0];
           p[i] = sign * half[i]; p[j] = u * (half[j]-b); p[k] = v * (half[k]-b);
           return p;
-        }));
+        }), axes[i] === (opts.grain ?? 'x'));
       }
       if (b) for (const u of [-1,1]) for (const v of [-1,1]) {
         panel([[-1,0],[1,0],[1,1],[-1,1]].map(([end,edge]) => {

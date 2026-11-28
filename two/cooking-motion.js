@@ -1,5 +1,8 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from './vendor/three.module.min.js';
 import { CRAFT_OPTIONS } from './living-craft.js';
+import { OPERATION_NAMES, performanceRecipe } from './p5-cooking.js';
+import { P5_RESOURCES } from './p5-resources.js';
+import { cellHeight, cellOperations } from './p5-cooking-cell.js';
 import { BENCH_YAW, benchLocal, benchPoint, COOKING_BENCH, COOKING_PIVOT, HAND_WATER, groundCookware, MARKET_GRILL_TOP, MARKET_GRILL_X, MARKET_GRILL_Z, LID_SEAT, STEAMER_HANDLE } from './living-layout.js';
 import { restWorkGrip } from './working-grips.js';
 
@@ -103,12 +106,17 @@ function makeState(start,board,tools,focus) {
   return {stance:start,hands:[rest,rest],focus,lean:0,lift:0,effort:0,twist:0,
     tools,piece,
     food:{bowlRice:1,steamerRice:0,clothRice:0,mortarRice:0,steam:0,doneness:0,smooth:0,compression:0,
-      mixed:0,boardDough:0,paddleDough:0,prep:0,prepIndex:0,prepCarry:0,mixLoad:0,pinch:0,pinchIndex:-1,gather:0,stretch:0,pourRice:0,tipRice:0}};
+      mixed:0,boardDough:0,paddleDough:0,prep:0,prepIndex:0,prepCarry:0,prepBlade:0,mixLoad:0,pinch:0,pinchIndex:-1,gather:0,stretch:0,pouchCarry:0,tied:0,seasoned:0,pourRice:0,tipRice:0}};
 }
 
 // Each entry is a physical transition. Props stay precisely where they were
 // put down; a later reach starts with the hand open and the tool stationary.
 export function createCookingScore(draft,layout={},entry={}) {
+  draft=performanceRecipe(draft);
+  const jelly=draft.base==='tideKuzu';
+  const regionalStages=(draft.stages??[]).filter(s=>s.techniqueId);
+  const prepStages=new Set(regionalStages.filter(s=>['boil','blanch','puree','shave'].includes(s.operation)).map(s=>s.operation));
+  if(draft.stages?.some(s=>s.operation==='boil')&&!jelly)prepStages.add('boil');
   const ground = layout.floor || (()=>0);
   const stacked=entry.mode==='kagami';
   const size=entry.full?1.28:1;
@@ -160,16 +168,21 @@ export function createCookingScore(draft,layout={},entry={}) {
   const start=[origin[0],origin[2],Number.isFinite(entry.heading)?entry.heading:stoveMark[2]];
   const [,,entryV]=benchLocal(origin);
   const startFocus=[start[0],ground(start[0],start[1])+.72*size,start[1]-.26*size];
-  const chopsWithPaddle=f=>f.id!=='sakura' && f.id!=='herb';
+  const chopsWithPaddle=f=>!['sakura','herb','friedTofu','bambooLeaf','riverLeaf','coastNori','kombu'].includes(f.id);
   const prepNeedsPaddle=draft.seasoning!=='none' || draft.fillings.some(f=>chopsWithPaddle(f) || f.placement==='mixed');
-  const firstPaddle=prepNeedsPaddle?boardPaddle:mortarPaddle;
+  const firstPaddle=(prepNeedsPaddle||jelly)?boardPaddle:mortarPaddle;
   let state=makeState(start,board,{lid:LID,bowl,cloth:CLOTH,mallet:malletRack,paddle:firstPaddle},startFocus), end=0, chapter;
-  state.paddleOnBench=prepNeedsPaddle;
+  state.paddleOnBench=prepNeedsPaddle||jelly;
+  if(jelly)state.food.bowlRice=0;
   const steps=[], chapters=[], cues=[];
   function phase(id,label) {
-    chapter={id,label,start:end,end};chapters.push(chapter);
+    if(chapter && chapter.end===chapter.start && chapters.at(-1)===chapter)chapters.pop();
+    chapter={id,label,start:end,end};
+    if(jelly && ['steam','prep','transfer','pound','knead','shape'].includes(id)){chapter.skipped=true;return;}
+    chapters.push(chapter);
   }
   function beat(seconds,change={},curve='soft') {
+    if(chapter.skipped)return;
     const station='station' in change?change.station:state.station;
     const next={...state,...change,station,focusOnBench:change.focus?Boolean(station):state.focusOnBench,
       paddleOnBench:change.tools?.paddle?Boolean(station):state.paddleOnBench,food:{...state.food,...change.food},tools:{...state.tools,...change.tools},
@@ -178,7 +191,7 @@ export function createCookingScore(draft,layout={},entry={}) {
     steps.push({start:end,duration:seconds,a:state,b:next,curve,chapter});
     end+=seconds;chapter.end=end;state=next;
   }
-  function sound(name){cues.push({time:end,name});}
+  function sound(name){if(chapter.skipped)return;cues.push({time:end,name});}
   const moveTool=(name,p,r=[0,0,0])=>({[name]:still(p,r)});
   const aisleZ=2.10;
   function openLid() {
@@ -193,10 +206,11 @@ export function createCookingScore(draft,layout={},entry={}) {
   // Captions follow what is actually on the worktop, including recipes
   // with the same ingredient used in two different ways.
   const namesFor = placement => draft.fillings.filter(f => f.placement === placement)
-    .map(f => f.id === 'azuki' && placement === 'inside' ? '小豆餡' : CRAFT_OPTIONS.filling[f.id]);
-  const fillingNames = [...new Set(draft.fillings.map(f => CRAFT_OPTIONS.filling[f.id]))];
+    .map(f => f.id === 'azuki' && placement === 'inside' ? '小豆餡' : (CRAFT_OPTIONS.filling[f.id]??P5_RESOURCES[f.id]?.name));
+  const fillingNames = [...new Set(draft.fillings.map(f => (CRAFT_OPTIONS.filling[f.id]??P5_RESOURCES[f.id]?.name)))];
   const mixedNames = namesFor('mixed');
-  if (draft.seasoning !== 'none') mixedNames.push(CRAFT_OPTIONS.seasoning[draft.seasoning]);
+  if(draft.stages)mixedNames.push(...draft.seasonings.filter(s=>s.stage!=='finish').map(s=>P5_RESOURCES[s.id].name));
+  else if (draft.seasoning !== 'none') mixedNames.push(CRAFT_OPTIONS.seasoning[draft.seasoning]??P5_RESOURCES[draft.seasoning]?.name);
   const insideNames = namesFor('inside'), garnishNames = namesFor('top');
   phase('approach','筵のかまどへ向かう');
   // Face both the steamer and its lid stand from one patch of the mat.
@@ -264,6 +278,26 @@ export function createCookingScore(draft,layout={},entry={}) {
       beat(.29,{hands:dishHands(dish),food:{prepIndex:i,prep:prepEnd,prepCarry:0},lean:.16});
       beat(.32,{hands:[onBoard([.015,.044,.27]),brace],food:{prepCarry:1}});
       beat(.34,{hands:pluck?[onBoard([.12,.112,.27]),brace]:[paddleGrip,rest],lean:.13});
+      const ingredientOps=[...prepStages].filter(op=>{
+        if(op==='boil')return ['azuki','marketSoy','whiteBean','chestnut','millet','dawnRed','lotusSeed','lotusRoot','peachFruit'].includes(f.id);
+        if(op==='blanch')return ['fuki','autumnMushroom','lotusSeed'].includes(f.id);
+        if(op==='shave')return ['kombu','yuzu'].includes(f.id);
+        return ['azuki','whiteBean','marketSoy','walnut','lotusSeed','coastSesame','chestnut','peachFruit'].includes(f.id);
+      });
+      for(const op of ingredientOps){
+        phase('prep-'+op,P5_RESOURCES[f.id].name+'を'+OPERATION_NAMES[op]);
+        const [gx,gy,gz]=grill, surface=gy+cellHeight(op);
+        beat(.33,{station:'board',tools:moveTool('paddle',onBoard([.015,.023,.27])),hands:[paddleGrip,rest],food:{prepBlade:1},focus:board});
+        beat(.34,{tools:moveTool('paddle',onBoard([.015,.22,.33])),hands:[paddleEnd,rest]});
+        beat(.80,{station:'grill',tools:moveTool('paddle',[gx,surface+.16,gz+.07]),focus:[gx,surface,gz]});
+        beat(.35,{tools:moveTool('paddle',[gx,surface+.01,gz],[-.14,0,0])});
+        for(let k=0;k<3;k++)beat(.31,{tools:moveTool('paddle',[gx+.036*Math.cos(k*2.4),surface+.012+.011*(k%2),gz+.043*Math.sin(k*2.4)],[-.18,.16*k,0]),
+          effort:op==='puree'?.46:.16,food:{prep:(i+.75*(k+1)/3)/draft.fillings.length}});
+        beat(.34,{tools:moveTool('paddle',[gx,surface+.14,gz+.07])});
+        beat(.81,{station:'board',tools:moveTool('paddle',onBoard([.015,.19,.27])),focus:board});
+        beat(.34,{tools:moveTool('paddle',onBoard([.015,.023,.27])),food:{prepBlade:0}});
+        phase('prep','下ごしらえを終えた具を小皿に戻す');
+      }
       const times=pluck?2:3;
       for(let n=0;n<times;n++) {
         const x=.03+.065*Math.sin(n*1.6+i),z=.252+.039*Math.cos(n*1.9);
@@ -453,14 +487,14 @@ export function createCookingScore(draft,layout={},entry={}) {
     beat(.13,{tools:moveTool('paddle',[x,y+.014,z+.066],[-.19,0,0]),piece:{position:[x,y+.026,z]}});
     beat(.18,{tools:moveTool('paddle',[x,y+.008,z]),piece:{position:[x,y+.0205,z]}});
   }
-  function carryOnPaddle(dest,seconds) {
+  function carryOnPaddle(dest,seconds,station) {
     const [x,y,z]=state.tools.paddle.position;
     // Carry over the open strip at the front of the worktop.
     // Keep the distance from cake to blade constant throughout the turn.
     const loaded=p=>({tools:moveTool('paddle',p),piece:{position:[p[0],p[1]+.0125,p[2]]}});
     const height=Math.max(native[0][1]+.055,y+.095,dest[1]+.105);
     beat(.34,{...loaded([x,height,z+.10]),hands:paddleHands,lean:.085});
-    beat(seconds,{station:dest===grill?'grill':dest===serving?'serving':'board',...loaded([dest[0],height,dest[2]+.09]),focus:dest,lean:.10});
+    beat(seconds,{station:station??(dest===grill?'grill':dest===serving?'serving':'board'),...loaded([dest[0],height,dest[2]+.09]),focus:dest,lean:.10});
   }
   function turnOnto(dest) {
     const [x,y,z]=dest,from=state.piece.flip;
@@ -486,6 +520,88 @@ export function createCookingScore(draft,layout={},entry={}) {
     beat(.12,{tools:moveTool('paddle',[x,pass+.015,z+.155],[-.22,0,0]),piece:{position:[x,pass+.025,z]},lean:.15});
     beat(.12,{tools:moveTool('paddle',[x,pass+.019,z+.205],[-.24,0,0]),piece:{position:[x,pass,z]},lean:.14});
     beat(.15,{tools:moveTool('paddle',[x,pass+.078,z+.24],[-.23,0,0]),piece:{position:dest},lean:.13});
+  }
+  // Finish the representative portion at the group's working face. The
+  // blade bears the load across the pivot and clears the hot rim on return.
+  if(jelly){
+    const heat=[grill[0],grill[1]+cellHeight('heat'),grill[2]];
+    phase('regional-heat','潮葛と水を鍋で練り、透き通るまで火を通す');
+    beat(.45,{station:'board',tools:{paddle:boardPaddle},hands:[paddleGrip,rest],focus:board});
+    beat(.80,{station:'grill',tools:moveTool('paddle',[heat[0],heat[1]+.15,heat[2]+.05]),hands:[paddleEnd,rest],focus:heat});
+    for(let i=0;i<5;i++)beat(.32,{tools:moveTool('paddle',[heat[0]+.056*Math.cos(i*2),heat[1]+.025,heat[2]+.055*Math.sin(i*2)],[-.23,0,.12]),
+      food:{doneness:(i+1)/5},effort:.32});
+    phase('regional-pour','熱い潮葛をすくって冷やし型に流す');
+    beat(.36,{tools:moveTool('paddle',[heat[0],heat[1]+.015,heat[2]],[-.09,0,0]),food:{paddleDough:1}});
+    beat(.39,{tools:moveTool('paddle',[heat[0],heat[1]+.14,heat[2]+.04])});
+    beat(.85,{station:'board',tools:moveTool('paddle',[bx,by+.19,bz]),focus:board});
+    beat(.55,{tools:moveTool('paddle',[bx,by+.11,bz],[-.76,0,0]),piece:{position:board,size:1,shape:1},food:{paddleDough:0}});
+    beat(.35,{tools:{paddle:boardPaddle}});beat(.24,{hands:[rest,rest]});
+    phase('regional-cool','型を動かさず、冷まして固める');
+    beat(1.4,{focus:board,food:{prep:1},effort:0});
+  }
+  function toolWork(op,label){
+    const cell=[grill[0],grill[1]+cellHeight(op),grill[2]];
+    phase('regional-'+op,label);
+    graspBesideCake();scoop(board);
+    carryOnPaddle(cell,.93,'grill');
+    const [x,y,z]=cell;
+    beat(.36,{tools:moveTool('paddle',[x,y+.014,z]),piece:{position:[x,y+.027,z]},hands:handleEnd,lean:.13});
+    const water=['soak','simmer','fry','steam'].includes(op);
+    beat(.42,{tools:moveTool('paddle',[x,y+.079,z+.196],[-.23,0,0]),piece:{position:cell},lean:.105});
+    for(let i=0;i<3;i++){
+      const u=(i%2?1:-1)*.042;
+      beat(water?.45:.32,{tools:moveTool('paddle',[x+u,y+(water?.043:.027),z+(water?.12:.08)],[-.23,.16,0]),
+        lean:.12,effort:water?.12:.38,food:{steam:water?.52:0}});
+    }
+    scoop(cell);carryOnPaddle(board,.98);slideOff(board);
+    beat(.28,{tools:{paddle:boardPaddle},lean:.11});beat(.23,{hands:[rest,rest],effort:0});
+  }
+  function formWork(op,label){
+    phase('regional-'+op,label);
+    if(op==='wrap'&&draft.shape==='pouch'){
+      const index=draft.fillings.findIndex(f=>f.id==='friedTofu');
+      const dish=cookingDishPoint(index);
+      beat(.38,{station:'board',hands:dishHands(dish),focus:dish});
+      beat(.42,{hands:[[bx-.06,by+.10,bz],[bx-.13,by+.092,bz]],food:{pouchCarry:1},focus:board});
+      beat(.35,{hands:[[bx-.05,by+.061,bz],[bx-.14,by+.059,bz]],lean:.17});
+      // Open the folded lips on the board; hold the pocket still while
+      // the rice portion rises above the opening and is lowered into it.
+      beat(.35,{hands:[[bx+.006,by+.069,bz],[bx-.145,by+.067,bz]],piece:{wrap:.22}});
+      beat(.35,{hands:[onPiece([.062,.033,.01]),onPiece([-.065,.033,.013])],focus:board});
+      beat(.39,{piece:{position:[bx-.095,by+.15,bz]}});
+      beat(.42,{piece:{position:[bx-.095,by+.024,bz],wrap:.66},lean:.16});
+      beat(.37,{piece:{position:board,wrap:1},food:{pouchCarry:0},hands:[onPiece([.060,.040,.014]),onPiece([-.064,.041,.013])]});
+      beat(.25,{hands:[rest,rest]});return;
+    }
+    const steps=op==='tie'?[[.058,.082,-.058,.083],[.022,.077,-.026,.079],[.060,.083,-.059,.084]]:
+      op==='twist'?[[.085,.043,-.089,.047],[.063,.093,-.078,.023],[.087,.037,-.074,.095]]:
+      op==='roll'?[[.047,.06,-.049,.058],[.103,.04,-.111,.045],[.13,.044,-.123,.041]]:
+      op==='wrap'||op==='fold'?[[.121,.035,-.112,.035],[.052,.085,-.114,.04],[.055,.073,-.039,.092]]:
+      [[.09,.09,-.089,.047],[.039,.043,-.074,.052],[.078,.075,-.049,.048]];
+    for(const [i,[x,y,u,v]] of steps.entries())beat(.34,{station:'board',hands:[[bx+x,by+y,bz+.011],[bx+u,by+v,bz+.020]],
+      focus:board,lean:.13+(i===1?.045:0),effort:.28,piece:{wrap:op==='tie'?1:(i+1)/steps.length},...(op==='tie'?{food:{tied:(i+1)/steps.length}}:{})});
+    beat(.28,{hands:[rest,rest],effort:0});
+  }
+  const finalFlavors=(draft.seasonings??[]).map((s,i)=>({...s,index:draft.fillings.length+i})).filter(s=>s.stage==='finish');
+  if(finalFlavors.length){
+    phase('regional-season',finalFlavors.map(s=>P5_RESOURCES[s.id].name+' '+s.amount+'g').join('と')+'で味を調える');
+    for(const [j,s] of finalFlavors.entries()){
+      const dish=cookingDishPoint(s.index);
+      beat(.36,{station:'board',hands:dishHands(dish),food:{pinchIndex:s.index,pinch:1},focus:dish});
+      beat(.38,{hands:[onPiece([.024,.084,.006]),brace],focus:board});
+      beat(.24,{hands:[onPiece([-.023,.075,.008]),brace],food:{pinch:0,seasoned:(j+1)/finalFlavors.length}});
+    }
+    beat(.23,{hands:[rest,rest]});
+  }
+  for(const step of regionalStages){
+    const op=step.operation;
+    if(jelly && ['heat','pour','cool'].includes(op)||['shape','pound','mix','grill','boil','blanch','puree','shave'].includes(op))continue;
+    const label=({simmer:'煮込み鍋で汁を含ませ、器に取る',fry:'揚げ鍋に入れ、きつね色になったら油を切る',dry:'干し棚に並べ、風を通す',soak:'桶の清水でやわらかく戻す',
+      tie:draft.shape==='pouch'?'干瓢を回し、袋の口を結ぶ':'竹皮で包みを結ぶ',wrap:draft.shape==='pouch'?'油揚げを開いて白餅を詰める':'外側からそっと包み込む',
+      puree:'すり鉢で粒をつぶし、なめらかにする',stack:'薄く延ばした生地と餡を重ねる',twist:'紅白の生地を寄せ、手首を返してねじる',
+      shave:'刃を寝かせて薄く削る',boil:'鍋に火を入れて具に熱を通す',blanch:'下茹で鍋で火を通し、水を切る',steam:'蒸し直してしっとり仕上げる'})[op]??OPERATION_NAMES[op];
+    if(cellOperations.has(op))toolWork(op,label);
+    else formWork(op,label);
   }
   if(grilled) {
     phase('grill','炭火にのせ、返して両面を焼く');

@@ -1,3 +1,4 @@
+import {inInariForecourt} from './inari-forecourt.js';
 import { fireTrailDistance, inFireMeadow } from './higashiyama.js';
 import { POUNDING } from './festival.js';
 import { benchFrame, HERB_PATCH, WORKTOPS, RICE_BASKET, RICE_SHOP, COOKING_MAT, marketCooktop, worktopPoint } from './living-layout.js';
@@ -75,6 +76,7 @@ export function meadowExclusions(objects,residents=[]) {
   });
   // The shrine steps and strand have their own low lakeside planting.
   add(LAKE_ISLET.x,LAKE_ISLET.z,LAKE_ISLET.rx*1.3,(x,z)=>isletRadius(x,z)<1.03);
+  add(424,-415,27,inInariForecourt);
   add(COURT.x,COURT.z+11.5,29,reservedScenery);
   add(KIYOMIZU.x,KIYOMIZU.z-16,36,kiyomizuClearing);
   for(const s of RETREATS)add(s.x,s.z,15,reservedScenery);

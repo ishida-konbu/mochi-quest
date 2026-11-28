@@ -33,7 +33,7 @@ test('a raised foundation has one paid level from preview to completion and relo
   const s=check(finishConstruction(w,'stand',p,state,exit)).structure;
   close(s.y,quote.y);assert.equal(s.heightSteps,6);
   assert.equal(balance-w.wood,2+quote.foundationWood);
-  const copy=readLivingWorld(14,JSON.parse(JSON.stringify(w)));
+  const copy=readLivingWorld(15,JSON.parse(JSON.stringify(w)));
   assert.ok(copy && validBuildLand(copy));
   const lowered=check(moveStructureGroup(copy,[s.id],{heightSteps:-6}));
   assert.ok(lowered.woodDelta<0);close(lowered.structures[0].y,low.y);
@@ -142,7 +142,7 @@ test('an occupied stair is rerouted before construction, and the paid flight is 
   const recorded=check(finishConstruction(w,'stand',{...draft,entryBay:alternative.entryBay},{player},
     {x:20,z:90,y:terrainContactHeight(20,90),heading:0})).structure;
   assert.equal(recorded.entryBay,alternative.entryBay);
-  assert.ok(validBuildLand(readLivingWorld(14,JSON.parse(JSON.stringify(w)))));
+  assert.ok(validBuildLand(readLivingWorld(15,JSON.parse(JSON.stringify(w)))));
   const lid={x:recorded.x,z:recorded.z,y:recorded.y+.88,grounded:true};
   assert.equal(removeStructureGroup(w,[recorded.id],{state:{player:lid}}).ok,false);
 });
@@ -166,7 +166,7 @@ test('old hillside stairs meet the expanded cot along either side without the ba
 test('the bed on a furnished floor clears its wall, door posts and chest and supports the player on both sides',()=>{
   const {w,camp,floor}=yard();
   check(moveStructureGroup(w,[camp.id],{dx:floor.x-camp.x,dz:floor.z-camp.z}));
-  const restored=readLivingWorld(14,structuredClone(w));
+  const restored=readLivingWorld(15,structuredClone(w));
   const bed=restored.structures.find(s=>s.id===camp.id),m=campMattress(bed);
   const furniture=restored.structures.filter(s=>['chest','posts','wall'].includes(s.kind));
   const solid=buildContacts(furniture).filter(p=>p.bottom<bed.y+.40 && p.top>bed.y+.015);

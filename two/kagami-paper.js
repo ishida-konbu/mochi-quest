@@ -72,13 +72,20 @@ function washi() {
 
 function shihobeni() {
   const { relief, printed } = washi();
-  const n = 28, xyz = [], uv = [], index = [];
+  const n = 28, xyz = [], curled = [], uv = [], index = [];
   for (let j = 0; j <= n; j++) {
     for (let i = 0; i <= n; i++) {
       const u = 2*i/n-1, v = 2*j/n-1;
       const tip = Math.max(0, (Math.abs(u)+Math.abs(v)-1.13)/.87);
       const height = .012 + tip*tip*(.071+.024*u-.016*v);
-      xyz.push(.91*u, height, .91*v);
+      const x=.91*u,z=.91*v,radius=Math.hypot(x,z);
+      xyz.push(x,height,z);
+      // Bend the unsupported washi around the lower cake. The fibres
+      // follow a quarter-circle and keep their length up the rounded side.
+      const bendRadius=.20,edge=Math.max(0,radius-.68),bend=Math.min(edge/bendRadius,Math.PI/2);
+      const inset=edge-bendRadius*Math.sin(bend);
+      const radial=radius?1-inset/radius:1;
+      curled.push(x*radial,height+bendRadius*(1-Math.cos(bend))+Math.max(0,edge-bendRadius*Math.PI/2),z*radial);
       uv.push(i/n,j/n);
       if (i<n && j<n) {
         const a = j*(n+1)+i, b = a+n+1;
@@ -91,6 +98,11 @@ function shihobeni() {
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  const folded=new T.BufferGeometry();
+  folded.setAttribute('position',new T.Float32BufferAttribute(curled,3));
+  folded.setIndex(geometry.index);folded.computeVertexNormals();
+  geometry.morphAttributes.position=[folded.attributes.position];
+  geometry.morphAttributes.normal=[folded.attributes.normal];
   const sheet = new T.Mesh(geometry, new T.MeshStandardMaterial({
     map: printed, bumpMap: relief, bumpScale: .0045, roughness: .95, side: T.DoubleSide,
   }));

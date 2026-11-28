@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { createCraftModel } from './living-craft-art.js';
+import { createCraftModel, disposeCraftModel } from './living-craft-art.js';
 import { normalizeRecipe } from './living-craft.js';
 
 // Keep one GPU context while the player works through the recipe controls.
@@ -24,9 +24,6 @@ function orbitBounds(object) {
     }
   });
   return {radius,height};
-}
-function release(model) {
-  model.traverse(part=>{if(part.userData.craftGeometry) part.geometry.dispose();});
 }
 function draw() {
   if(!canvas?.isConnected || !model) return;
@@ -88,23 +85,23 @@ function setCanvas(target) {
 }
 function init() {
   renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
-  renderer.setClearColor(0xeee6d3,0);
+  renderer.setClearColor(0xeee6d3,0);renderer.localClippingEnabled=true;
   scene=new T.Scene();camera=new T.OrthographicCamera(-.45,.45,.25,-.25,.01,6);
   scene.add(new T.HemisphereLight(0xfff6e4,0x95846d,1.76));
   const light=new T.DirectionalLight(0xffeed5,2.20);light.position.set(-2,4,3);scene.add(light);
 }
-export function renderCraftPreview(target,draft) {
+export function renderCraftPreview(target,draft,options={}) {
   const recipe=normalizeRecipe(draft);
   if(!target || !recipe) return false;
   try {
     if(!renderer) init();
     setCanvas(target);
-    const next=JSON.stringify(recipe);
+    const next=JSON.stringify([recipe,options.sectioned??null]);
     if(key!==next){
       if(model) scene.remove(model);
       if(!cache.has(next)) {
-        if(cache.size>=4){ const old=cache.keys().next().value; release(cache.get(old));cache.delete(old); }
-        const sample=createCraftModel(recipe);
+        if(cache.size>=4){ const old=cache.keys().next().value; disposeCraftModel(cache.get(old));cache.delete(old); }
+        const sample=createCraftModel(recipe,options);
         sample.userData.orbitBounds=orbitBounds(sample);
         cache.set(next,sample);
       }
@@ -118,7 +115,7 @@ export function renderCraftPreview(target,draft) {
 }
 export function disposeCraftPreview() {
   clearTimeout(pending); observer?.disconnect(); events?.abort();
-  for(const object of cache.values()) release(object);
+  for(const object of cache.values()) disposeCraftModel(object);
   cache.clear(); renderer?.dispose(); renderer?.forceContextLoss();
   renderer=scene=camera=model=canvas=key=observer=events=null;
   yaw=0; heightAngle=.53;

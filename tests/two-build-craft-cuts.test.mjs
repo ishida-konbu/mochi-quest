@@ -496,3 +496,29 @@ test('the working palm stays clear of the eyes and mouth in the plane insert',as
     actor.dispose();
   }
 });
+
+test('regional finishing keeps the modeled mitts on the needle, rope, paper and clay tooling',async t=>{
+  await loadBuilderSkin(t);
+  const jobs=[['p5.kyo.r5.cover','stitch'],['p5.river.r1.work','twist'],['p5.kyo.r1.work','press'],['p5.sakai.r1.work','shape']];
+  for(const mode of ['normal','kagami']){
+    const player={mode,buffs:{}},actor=createCookingPerformer(new Group(),player);
+    for(const [kind,operation] of jobs){
+      const motion=craftMotion({kind},player,detail),cut=motion.cuts[0];
+      assert.equal(cut.operation,operation);
+      const bay=makeCraftBay(cut,motion.height,detail.legs);
+      assert.ok(bay.group.getObjectByName(BUILD_MODULES[kind].name));
+      assert.ok(bay.group.getObjectByName('仕上げ中の縁'));
+      assert.equal(bay.group.getObjectByName('二枚刃の台鉋'),undefined);
+      let touched=false;
+      for(let i=0;i<60;i++){
+        const frame=motion.sample(motion.duration*i/60);bay.update(frame);
+        const grips=actor.update(frame);
+        if(frame.grasp<.995)continue;
+        grips.forEach((actual,k)=>assert.ok(Math.hypot(...actual.map((n,j)=>n-frame.hands[k][j]))<.004,kind+' '+mode));
+        if(frame.position[1]<frame.workTop+.132)touched=true;
+      }
+      assert.ok(touched);bay.dispose();
+    }
+    actor.dispose();
+  }
+});

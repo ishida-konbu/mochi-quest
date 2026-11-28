@@ -10,9 +10,19 @@ import { normalizeRecipe, traditionFor } from './living-craft.js';
 
 const tau = Math.PI * 2;
 const tiles = { rice:0, bamboo:1, soft:3, coarse:4, roast:5, blush:9, herb:10, sesame:13 };
-const hues = { azuki:'#974c4d', soy:'#c59659', sakura:'#c9858e', herb:'#77964e', sesame:'#45443c' };
+import {isWalnutDressing,walnutDressing} from './p55-sasa-walnut.js';
+import { sectionServing } from './p5-cooking-section.js';
+import {spoonGlaze} from './p55-fruit-honey-glaze.js';
+import {hasDissolvedSugar,sugarGlaze} from './p55-dissolved-sugar.js';
+import {thinPastryId,makeThinPastry} from './p55-enrobed-pastry.js';
+import {makeFoxPocket} from './p55-fox-pocket.js';
+import { regionalFoodFinish } from './p5-cooking-finish.js';
+import { regionalSurface,isMoonStack,twistGrainPoint } from './p5-cooking-art.js';
+import { FOOD_COLOR } from './p5-cooking-patterns.js';
+import { performanceRecipe } from './p5-cooking.js';
+const hues = {...FOOD_COLOR, azuki:'#974c4d', soy:'#c59659', sakura:'#c9858e', herb:'#77964e', sesame:'#45443c' };
 const identity = [0,0,0], unit = [1,1,1];
-let pigment,roastPaint;
+let pigment,roastPaint,jellyPaint;
 function foodPaint() {
   if (!pigment) {
     const map=cookingAtlas('ingredients');
@@ -55,9 +65,11 @@ function patch(form, tile, columns, rows, sample, tint, textureUV) {
 }
 const signedPow = (n,p) => Math.sign(n)*Math.abs(n)**p;
 function doughProfile(r) {
-  const flat = r.shape==='flat' || r.shape==='flower';
-  const height = flat ? .093 : r.shape==='square' ? .128 : .156;
-  const rx = flat ? .194 : .163, rz = r.shape==='square' ? .118 : flat ? .149 : .143;
+  const flat = ['flat','flower','triangle','twist','oval','oblong'].includes(r.shape);
+  const dried=r.stages?.some(s=>s.operation==='dry');
+  const restored=dried && r.stages.some(s=>s.operation==='soak');
+  const height = (flat ? .093 : r.shape==='square' ? .128 : .156)*(dried?(restored?1.15:.73):1);
+  const rx = flat ? .194 : .163, rz = r.shape==='square' ? .118 : ['oblong','oval','twist'].includes(r.shape) ? .101 : flat ? .149 : .143;
   const exponent = r.shape==='square' ? .34 : 1;
   // Rice settles against its board while it cools; compress the bottom into
   // a small bearing surface without changing the top or the shoulder.
@@ -66,9 +78,9 @@ function doughProfile(r) {
   function point(a, v) {
     const latitude=Math.PI*(v-.5), c=Math.cos(a), s=Math.sin(a);
     const radial=Math.pow(Math.max(0,Math.cos(latitude)),.84);
-    const lobes=r.shape==='flower' ? .86+.135*Math.cos(5*a-.45) : 1;
+    const lobes=r.shape==='flower' ? .86+.135*Math.cos(5*a-.45) : r.shape==='triangle' ? .77+.19*Math.cos(3*a+.42) : 1;
     const asymmetry=1+.026*Math.sin(3*a+.7)+.012*Math.cos(7*a-1.1);
-    const rim=radial*lobes*asymmetry;
+    const rim=radial*lobes*asymmetry*(dried&&!restored?.93+.023*Math.cos(15*a+v*11):1);
     const x=rx*rim*signedPow(c,exponent), z=rz*rim*signedPow(s,exponent);
     const folds = r.shape==='flower' ? .014*(.5+.5*Math.cos(5*a-.45))*radial**1.5*Math.max(0,Math.sin(latitude)) : 0;
     const y=centreHeight(v)+folds+.0019*Math.cos(3*a)*radial**2;
@@ -85,7 +97,7 @@ function doughProfile(r) {
   return {point,rx,rz,height,topHeight,centreHeight};
 }
 function tintFor(recipe) {
-  const tint=new T.Color(recipe.base==='brownRice'?'#d6b18a':'#fff3dd');
+  const tint=new T.Color(recipe.base==='tideKuzu'?'#a6d3d3':recipe.base==='brownRice'?'#d6b18a':recipe.stages?.some(s=>s.operation==='fry')?'#dba15d':'#fff3dd');
   for (const f of recipe.fillings.filter(f=>f.placement==='mixed')) {
     const strength=f.id==='herb'?.88:f.id==='sakura'?.75:.33;
     const mixedWeight=f.id==='herb' ? .43+.50*Math.min(1,f.amount/32) : strength*(.20+f.amount/50);
@@ -122,9 +134,12 @@ function leafTip(form, pos, scale, angle, topHeight) {
 }
 function garnish(form, recipe, profile, sliced, start,end) {
   const {point} = profile;
-  const top = recipe.fillings.filter(f=>f.placement!=='inside');
+  const top = recipe.fillings.filter(f=>['top','mixed','bottom'].includes(f.placement));
   if (recipe.technique==='half') top.unshift({id:'rice', amount:30,placement:'mixed'});
   top.forEach(({id,amount,placement},index)=>{
+    if(id==='walnut'&&placement==='top'&&isWalnutDressing(recipe)){
+      walnutDressing(form,profile,patch,amount);return;
+    }
     const mixed=placement==='mixed';
     const flower=id==='sakura' && !mixed;
     const n=flower?Math.max(1,Math.round(amount/10)):id==='rice'?60:Math.max(3,Math.floor(amount*(id==='sesame'?1.1:.65)));
@@ -134,8 +149,10 @@ function garnish(form, recipe, profile, sliced, start,end) {
       // Sample the actual rounded shoulder. On a sectioned piece the exposed
       // plane and a few millimetres around its rim stay clear of protruding seeds.
       const rim=Math.sqrt((i+.4)/n)*(flower?.61:id==='herb' && !mixed?.73:.90);
-      const v=1-Math.asin(rim)/Math.PI;
-      const [x,y,z]=point(a,v), scale=.72+.28*(.5+.5*Math.sin(seed*31));
+      const v=placement==='bottom'?Math.asin(rim)/Math.PI:1-Math.asin(rim)/Math.PI;
+      const [x,y,z]=recipe.shape==='twist' && recipe.stages?.some(stage=>stage.operation==='twist')
+        ? twistGrainPoint(.10+.80*(i+.5)/n,a,mixed) : point(a,v);
+      const scale=.72+.28*(.5+.5*Math.sin(seed*31));
       if(sliced && Math.min(a-start,end-a)<.09) continue;
       if(flower) { cherry(form,[x,y+.001,z],scale,a,profile.topHeight); continue; }
       if(id==='herb' && !mixed) { leafTip(form,[x,y,z],scale,a+.4,profile.topHeight); continue; }
@@ -241,7 +258,9 @@ function toastSkin(form, profile) {
   }
 }
 function sculptSurface(form,recipe,profile,tint,start,end) {
-  const tile=recipe.finish==='grill'?'roast':recipe.technique==='half'?'coarse':'rice';
+  const dry=recipe.stages?.some(s=>s.operation==='dry')&&!recipe.stages.some(s=>s.operation==='soak');
+  if(dry)tint=tint.clone().lerp(new T.Color('#bfab87'),.44);
+  const tile=dry?'coarse':recipe.finish==='grill'?'roast':recipe.technique==='half'?'coarse':'rice';
   patch(form,tile,84,38,(u,v)=>profile.point(start+(end-start)*u,v),tint,
     (p,u,v)=>{
       const a=start+(end-start)*u;
@@ -253,17 +272,43 @@ function sculptSurface(form,recipe,profile,tint,start,end) {
       const [x,,z]=profile.point(a,.5);
       return [.5+radial*x/profile.rx,.5+radial*z/profile.rz];
     });
-  if (recipe.finish==='grill') toastSkin(form,profile);
+  if (recipe.finish==='grill'){
+    toastSkin(form,profile);
+    const seasoning=recipe.seasonings?.find(s=>s.stage==='finish'&&['marketMiso','marketSoySauce'].includes(s.id));
+    if(seasoning){
+      const miso=seasoning.id==='marketMiso',dye=new T.Color(miso?'#a56c3f':'#774123');
+      for(let i=0;i<form.p.length;i+=3){
+        const x=form.p[i]/profile.rx,y=form.p[i+1]/profile.height,z=form.p[i+2]/profile.rz;
+        const brush=.5+.5*Math.sin(37*z+2*Math.sin(x*5)),grain=.5+.5*Math.sin(x*65+z*41);
+        const w=(miso?.58+.25*grain:.73+.15*brush)*T.MathUtils.smoothstep(y,.15,.63)*Math.min(1,.5+seasoning.amount*.1);
+        form.c[i]=T.MathUtils.lerp(form.c[i],dye.r,w);
+        form.c[i+1]=T.MathUtils.lerp(form.c[i+1],dye.g,w);
+        form.c[i+2]=T.MathUtils.lerp(form.c[i+2],dye.b,w);
+      }
+    }
+  }
 }
 
 // Whole servings under the cook's hands share the atlas, profile, petal folds
 // and finish of the notebook study. Its explanatory cutaway belongs in the book.
-export function makeCookingServing(recipe) {
+export function makeCookingServing(recipe,{forming=false}={}) {
+  recipe=performanceRecipe(recipe);
   const profile=doughProfile(recipe), tint=tintFor(recipe);
   const form=new InkForm(tiles,4,4);
-  sculptSurface(form,{...recipe,finish:'steam'},profile,tint,0,tau);
-  const skin=new T.Mesh(form.geometry(),foodPaint());
-  skin.name='丸めた生地';
+  const fox=recipe.stages && traditionFor(recipe)?.number===15;
+  const thin=thinPastryId(recipe);
+  if(!fox&&!thin)sculptSurface(form,{...recipe,finish:'steam'},profile,tint,0,tau);
+  const decorated=recipe.stages && (recipe.shape==='twist'||recipe.fillings.some(f=>f.id==='friedTofu'&&f.placement==='outer')||recipe.stages.some(s=>s.operation==='stack'));
+  let skinPaint=recipe.stages ? regionalFoodFinish(foodPaint(),'dough') : foodPaint();
+  if(recipe.base==='tideKuzu'){
+    if(!jellyPaint){jellyPaint=foodPaint().clone();jellyPaint.transparent=true;jellyPaint.opacity=.48;jellyPaint.depthWrite=false;jellyPaint.roughness=.29;}
+    skinPaint=jellyPaint;
+  }
+  const skin=fox?makeFoxPocket(forming):thin?makeThinPastry(thin):new T.Mesh(form.geometry(),skinPaint);
+  if(isMoonStack(recipe))skin.scale.set(.18,.30,.18);
+  else if(decorated)skin.scale.set(.63,.72,.60);
+  if(recipe.shape==='twist')skin.scale.set(.78,.73,.37);
+  if(!fox&&!thin)skin.name='丸めた生地';
   if (recipe.finish==='grill') {
     const roasted=new InkForm(tiles,4,4);
     sculptSurface(roasted,recipe,profile,tint,0,tau);
@@ -272,13 +317,35 @@ export function makeCookingServing(recipe) {
     skin.geometry.morphAttributes.position=[skin.geometry.attributes.position];
     skin.geometry.morphAttributes.color=[new T.Float32BufferAttribute(roasted.c,3)];
     skin.updateMorphTargets();
+    skin.morphTargetInfluences[0]=1;
   }
   const grainForm=new InkForm(tiles,4,4);
-  garnish(grainForm,{...recipe,fillings:recipe.fillings.filter(f=>f.placement==='mixed')},profile,false,0,tau);
+  const stacked=recipe.stages?.some(step=>step.operation==='stack');
+  const grainProfile=stacked?{...profile,point:(a,v)=>{
+    // Inclusions break the exposed top skin of the finished rolled sheets.
+    // The earlier round kneading blank has a different bearing surface.
+    const r=Math.sin((1-v)*Math.PI),x=r*Math.cos(a),z=r*Math.sin(a);
+    return [.130*x,.124+.0026*(1-x*x)*(1-z*z),.107*z];
+  }}:profile;
+  if(!isMoonStack(recipe))garnish(grainForm,{...recipe,fillings:recipe.fillings.filter(f=>f.placement==='mixed')},grainProfile,false,0,tau);
+  if(recipe.base==='tideKuzu'){
+    const pearl=recipe.stages.some(s=>s.techniqueId==='ryugu.pearlCoat'||s.techniqueId==='ryugu.pearlSet');
+    if(pearl){
+      grainForm.oval([0,.069,0],[.067,.052,.060],'#ffefd8',[0,0,0],'soft');
+      if(hasDissolvedSugar(recipe))skin.material=sugarGlaze(jellyPaint);
+      else if(recipe.seasonings.some(s=>s.id==='ryuguPearlSugar')){
+        for(let i=0;i<42;i++){
+          const [x,y,z]=profile.point(i*2.39996,.55+.4*((i*.618)%1));
+          grainForm.oval([x*1.008,y+.001,z*1.008],[.0029,.0021,.0027],i%3?'#e8e7d5':'#fff9e8',[0,i,0],'rice');
+        }
+      }
+    }
+  }
   const topForm=new InkForm(tiles,4,4);
-  garnish(topForm,{...recipe,technique:'none',fillings:recipe.fillings.filter(f=>f.placement==='top')},profile,false,0,tau);
-  const leafForm=new InkForm(tiles,4,4);
+  garnish(topForm,{...recipe,technique:'none',fillings:recipe.fillings.filter(f=>f.placement==='top'||f.placement==='bottom')},profile,false,0,tau);
+  const leafForm=new InkForm(tiles,4,4), tieForm=new InkForm(tiles,4,4);
   if(recipe.technique==='wrap') wrapper(leafForm,profile);
+  if(recipe.stages)regionalSurface(leafForm,recipe,profile,patch,tieForm);
   function layer(paint,name) {
     const mesh=paint.ix.length ? new T.Mesh(paint.geometry(),foodPaint()) : new T.Group();
     mesh.name=name;
@@ -286,17 +353,49 @@ export function makeCookingServing(recipe) {
   }
   const grains=layer(grainForm,'粒と練り込みの具'), top=layer(topForm,'仕上げの具'), leaf=layer(leafForm,'笹の包み');
   const group=new T.Group();
-  group.add(skin,grains,top,leaf);
-  return {group,skin,grains,top,leaf,height:profile.height};
+  const tie=layer(tieForm,'口を絞る干瓢');
+  if(recipe.stages){
+    const glazed=recipe.seasonings.some(s=>['marketSoySauce','peachNectar','autumnHoney'].includes(s.id));
+    if(leaf.isMesh)leaf.material=regionalFoodFinish(foodPaint(),glazed?'soy':'wrap');
+    if(top.isMesh&&isWalnutDressing(recipe))top.material=regionalFoodFinish(foodPaint(),'syrup');
+    if(tie.isMesh)tie.material=regionalFoodFinish(foodPaint(),'wrap');
+  }
+  group.add(skin,grains,top,leaf,tie);
+  const glaze=spoonGlaze(recipe,profile);
+  if(glaze)group.add(glaze);
+  return {group,skin,grains,top,leaf,tie,glaze,halfPounded:recipe.technique==='half',height:skin.userData.workingHeight??profile.height};
 }
 
-export function createCraftModel(draft) {
+export function cookingVessel(recipe){
+  const grilled=recipe.stages?.some(s=>s.operation==='grill') || recipe.finish==='grill';
+  return regionalVessel(recipe.base==='tideKuzu'?13:grilled?3:5);
+}
+
+// The village vessels, paper and food atlases are shared with the game. Only
+// the temporary serving geometry and its cut-face materials belong to this model.
+export function disposeCraftModel(model){
+  model.traverse(part=>{
+    if(part.userData.craftGeometry)part.geometry.dispose();
+    if(part.userData.sectionMaterial)part.material.dispose();
+  });
+}
+export function createCraftModel(draft,{sectioned}={}) {
   const recipe=normalizeRecipe(draft);
   if(!recipe) return null;
   const tradition=traditionFor(recipe);
-  if(tradition) return createStoryFood(tradition.number);
+  if(tradition?.number && !sectioned) return createStoryFood(tradition.number);
+  if(recipe.stages||sectioned!==undefined){
+    const whole=makeCookingServing(recipe),grilled=recipe.finish==='grill'||recipe.stages?.some(s=>s.operation==='grill');
+    const g=new T.Group(),vessel=cookingVessel(recipe);
+    if(whole.skin.morphTargetInfluences)whole.skin.morphTargetInfluences[0]=1;
+    if(sectioned)sectionServing(whole,recipe);
+    whole.group.position.y=vessel.userData.floor+(grilled?.0006:.004);
+    whole.group.traverse(n=>{if(n.geometry)n.userData.craftGeometry=true;});
+    g.add(vessel,whole.group);
+    return g;
+  }
   const g=new T.Group();
-  const vessel=regionalVessel(recipe.finish==='grill'?3:5); g.add(vessel);
+  const vessel=cookingVessel(recipe); g.add(vessel);
   const form=new InkForm(tiles,4,4), profile=doughProfile(recipe), tint=tintFor(recipe);
   const inside=recipe.fillings.filter(f=>f.placement==='inside');
   const sliced=inside.length>0, start=sliced?2.25:0, end=sliced?tau+.62:tau;

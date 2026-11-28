@@ -62,14 +62,18 @@ function patch(f,strips,rings,point,tint,tile,texcoord) {
   g.dispose();
 }
 
-export function makeMallet() {
+export function makeMallet(style) {
   return implement('水を含ませた欅の横杵',f=>{
     // A turned cross-head with slightly crowned striking faces and a wedged tang.
     const rotation=[0,0,-Math.PI/2];
-    turn(f,[[.001,-.167],[.051,-.165],[.065,-.160]],origin,'#b99368','end',rotation,52);
-    turn(f,[[.065,-.160],[.071,-.150],[.074,-.105],[.071,-.018],[.072,.079],
-      [.067,.145],[.061,.159]],origin,'#c8a16e','wood',rotation,52);
-    turn(f,[[.061,.159],[.048,.163],[.001,.165]],origin,'#c4a277','end',rotation,52);
+    // The end faces retain their striking plane. Cut a pronounced shoulder
+    // and neck on heavier heads while keeping both handle grips unchanged.
+    const radius=style?.headRadius??1;
+    const profile=points=>points.map(([r,h])=>[r*radius,h]);
+    turn(f,profile([[.001,-.167],[.051,-.165],[.065,-.160]]),origin,'#b99368','end',rotation,52);
+    turn(f,profile([[.065,-.160],[.071,-.150],[.074,-.105],[.071*(style?.mortar==='pedestal'?.74:1),-.018],[.072,.079],
+      [.067,.145],[.061,.159]]),origin,style?.headTint??'#c8a16e','wood',rotation,52);
+    turn(f,profile([[.061,.159],[.048,.163],[.001,.165]]),origin,'#c4a277','end',rotation,52);
     turn(f,[[.001,-.073],[.025,-.073],[.028,.056],[.030,.097],[.027,.175],
       [.023,.37],[.024,.51],[.023,.63],[.021,.72],[.024,.78],
       [.026,MALLET_HANDLE_END-.02],[.023,MALLET_HANDLE_END-.003],[.001,MALLET_HANDLE_END]],
@@ -93,7 +97,7 @@ export function steamerHandleGeometry(){
   return g.rotateX(Math.PI/2).translate(0,STEAMER_HANDLE.height,0);
 }
 
-export function makeLid() {
+export function makeLid(style) {
   return implement('蒸籠の板蓋',f=>{
     turn(f,[[.0001,-.014],[.248,-.014],[.260,-.010],[.269,-.007],[.272,-.002],
       [.272,.011],[.266,.016],[.001,.016]],origin,'#c6a271','wood',[0,Math.PI/2,0],44,true);
@@ -101,6 +105,16 @@ export function makeLid() {
       const w=Math.sqrt(.263**2-x*x)-.003;
       f.stroke([[x,.0163,-w],[x+.001,.0163,-.33*w],[x-.001,.0163,w]],
         [.0008,.0013,.0007],'#91764f','wood',4,6);
+    }
+    if(style?.steamer==='split'){
+      // A bamboo lattice is set flush into the wooden rim; keep the
+      // central grip strip clear and both sides of the lid flat in its rest.
+      for(let i=1;i<=6;i++)for(const sign of [-1,1]){
+        const x=sign*i*.036,w=Math.sqrt(.249**2-x*x);
+        f.stroke([[x,.017,-w],[x,.018,0],[x,.017,w]],[.005,.006,.005],'#a89768','wood',4,6);
+      }
+    }else if(style?.steamer==='iron'){
+      turn(f,[[.248,.016],[.258,.0175],[.266,.011]],origin,'#74766b','iron');
     }
     const handle=steamerHandleGeometry();
     f.draw(handle,origin,unit,'#ad885b',origin,'wood');
@@ -202,13 +216,35 @@ export function makePrepDish() {
   });
 }
 
-const colours = {rice:'#fff1d1',brownRice:'#ceb38a',azuki:'#944f49',soy:'#bb905b',
+import { FOOD_COLOR, foodClass } from './p5-cooking-patterns.js';
+const colours = {...FOOD_COLOR,rice:'#fff1d1',brownRice:'#ceb38a',azuki:'#944f49',soy:'#bb905b',
   herb:'#72906a',sesame:'#514a3e',sakura:'#ca8b95',salt:'#f4ede2',sugar:'#e7d9b1'};
 
 export function ingredientStudy(id, amount, prepared) {
   return implement(id+'の下ごしらえ',f=>{
-    const tint=colours[id], seeds=id==='sesame'||id==='salt'||id==='sugar';
-    const leaf=id==='herb', flower=id==='sakura';
+    if(['marketSoySauce','marketMiso','peachNectar','autumnHoney','vinegar'].includes(id)){
+      const h=id==='marketMiso'?.012:.004;
+      f.oval([0,h*.55,0],[.040,h,.035],colours[id],origin,'rice');
+      f.stroke([[-.018,h*1.43,0],[-.012,h*1.57,.011],[.005,h*1.47,.016]],[.0005,.0011,.0004],
+        new T.Color(colours[id]).multiplyScalar(1.55),'rice',5,7);
+      return;
+    }
+    if(id==='friedTofu'){
+      // Two porous walls share the folded bottom. The pinched opening
+      // leaves the dark interior visible as the cook opens the pocket.
+      for(const side of [-1,1]){
+        patch(f,18,10,(u,v)=>{
+          const fold=.002*Math.sin(u*24+v*5),lip=Math.sin(Math.PI*u)**.68;
+          return [(u-.5)*.098,.004+.050*v+.002*Math.sin(u*19)*v,
+            side*(.003+(prepared?.022:.006)*v*lip+fold)];
+        },side===1?'#bd864f':'#a77345','clay');
+        f.stroke(Array.from({length:10},(_,i)=>{const u=i/9;return [(u-.5)*.098,.056+.002*Math.sin(u*19),side*(.003+(prepared?.022:.006)*Math.sin(Math.PI*u)**.68)];}),
+          .0022,'#d4a369','rice',5,12);
+      }
+      return;
+    }
+    const tint=colours[id], seeds=foodClass(id)==='seed'||id==='salt'||id==='sugar';
+    const leaf=foodClass(id)==='leaf'||foodClass(id)==='seaweed', flower=id==='sakura';
     const count=leaf || flower ? Math.min(5,1+Math.round(amount/8)) : Math.min(32,4+Math.round(amount*(seeds?1:.45)));
     for(let i=0;i<count;i++) {
       const a=i*2.39996+(prepared?.7:0), r=Math.sqrt((i+.25)/count);
@@ -233,7 +269,7 @@ export function ingredientStudy(id, amount, prepared) {
           const off=(v*2-1)*l*.35*Math.sin(Math.PI*u)**.8*(.55+.45*Math.abs(Math.cos(5*Math.PI*u)));
           return [x+l*(u-.45)*Math.cos(a)-off*Math.sin(a), y+.004*Math.sin(Math.PI*u)+Math.abs(off)*.15,
             z+l*(u-.45)*Math.sin(a)+off*Math.cos(a)];
-        },i%2?'#829568':'#6b885d','leaf');
+        },id==='herb'?(i%2?'#829568':'#6b885d'):tint,'leaf');
       } else if (seeds) {
         const size=id==='sesame'?.0044:.0024;
         f.oval([x,y-.002,z],[size,size*.51,size*(id==='sesame'?1.65:1.14)],tint,[0,a,.11],'rice');

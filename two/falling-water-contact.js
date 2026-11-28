@@ -38,10 +38,10 @@ export const interceptedJetGLSL = `
 // Collapse nearby rest vertices onto an actual skin vertex. Keeping the
 // original triangle connectivity preserves the cheeks, shoulders and bent
 // crown. The samples then receive the same shape keys and bones as the art.
-function contactSkin(body) {
+export function contactSkin(body,resolution=4.6) {
   const geo=body.geometry, pos=geo.attributes.position, groups=new Map(), samples=[], remap=[];
   for(let i=0;i<pos.count;i++) {
-    const x=pos.getX(i)*4.6,y=pos.getY(i)*4.6,z=pos.getZ(i)*4.6;
+    const x=pos.getX(i)*resolution,y=pos.getY(i)*resolution,z=pos.getZ(i)*resolution;
     const ix=Math.round(x),iy=Math.round(y),iz=Math.round(z), key=(ix+32)*4096+(iy+32)*64+iz+32;
     const d=(x-ix)**2+(y-iy)**2+(z-iz)**2;
     let g=groups.get(key);

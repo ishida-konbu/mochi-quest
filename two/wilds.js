@@ -1,3 +1,4 @@
+import {inInariForecourt} from './inari-forecourt.js';
 import { timberBatchMask,recordTreeSpan } from './timber-batches.js';
 import {inkTree} from './landmark-tree.js';
 import { inMountainStreamClearing } from './mountain-streams.js';
@@ -242,7 +243,7 @@ function scatteredHerbs(p, art) {
       const wide = (0.9 + rng() * 0.18) * size * width * herbAspect[cell];
       d.scale.set(wide, size * (0.88 + rng() * 0.2), wide);
       d.updateMatrix();
-      group.push({ m: d.matrix.clone(), cell, color: new THREE.Color(tint) });
+      if(!inInariForecourt(d.position.x,d.position.z))group.push({ m: d.matrix.clone(), cell, color: new THREE.Color(tint) });
     }
   };
   const stone = (x, z, s, yaw, shade) => {

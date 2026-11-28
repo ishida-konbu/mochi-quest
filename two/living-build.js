@@ -1,3 +1,13 @@
+import {isShopFloor,shopPosition,counter} from './p55-shop-counter.js';
+import {REGIONAL_MODULES as regional} from './p5-build-catalog.js';
+import {packagePlan} from './p5-build-plan.js';
+import {point} from './p5-build-survey.js';
+import {constructionBill,installBill} from './p5-build-account.js';
+import {regionalRemoval,removeRegional,regionalMove} from './p5-build-manage.js';
+import {P5_RESOURCES} from './p5-resources.js';
+import {regionalContacts} from './p5-sites.js';
+import {nearbyInstallation} from './p5-installation.js';
+import {groundSurvey} from './living-build-land.js';
 import { BUILD_MODULES, ATTACHMENTS, CAMP_RADIUS, MAX_CAMPS, MAX_STRUCTURES, MAX_WOOD, HEIGHT_STEP, bedOnFloor, chestOnFloor } from './living-build-state.js';
 import { buildDistance, surveySite, stumpCovered, timberTree } from './living-build-land.js';
 import { timberCut } from './homestead-timber-section.js';
@@ -6,7 +16,7 @@ import { bindFelledTrees } from './living-build-trees.js';
 import { DAY_MINUTES } from './world-clock.js';
 import { clearHandReach } from './living-sites.js';
 import { RESOURCES } from './living-resources.js';
-import { forgetMarketStand, marketRemovalReason, settleMarket } from './living-market.js';
+import { supportsTrade, forgetMarketStand, marketRemovalReason, settleMarket } from './living-market.js';
 import { replaceBuildContacts, terrainContactHeight, wrapDelta } from './terrain.js';
 export { HEIGHT_STEP, MAX_HEIGHT_STEPS } from './living-build-state.js';
 export { BUILD_MODULES, buildState, validBuildState } from './living-build-state.js';
@@ -18,6 +28,7 @@ export function syncBuildTerrain(world) {
   const cleared=(world?.felledTrees??[]).map(timberTree).filter(Boolean);
   bindFelledTrees(cleared.map(tree=>tree.id));
   const contacts=buildContacts(world?.structures??[]);
+  if(world)contacts.push(...regionalContacts(world));
   for(const tree of cleared) {
     if(stumpCovered(world,tree))continue;
     const cut=timberCut(tree);
@@ -39,7 +50,24 @@ export function validBuildLand(world,state) {
   if(!world.structures.length)return true;
   return withBuildTerrain(world,()=>{
     const surveyState={npcs:state?.npcs,objects:state?.objects,restoringBuild:true};
+    const lots=new Map();
     return world.structures.every(s=>{
+      if(regional[s.kind]){
+        if(s.project){
+          const def=regional[s.lotKind];
+          if(!def || !s.lotPose)return false;
+          const key=[s.project,s.lotKind,s.lotPose.x,s.lotPose.z,s.lotPose.yaw].join('/');
+          if(!lots.has(key))lots.set(key,{land:groundSurvey(world,s.lotKind,s.lotPose,surveyState,false),rows:packagePlan(def,s.planEdition??1)});
+          const {land,rows}=lots.get(key),row=rows[s.planIndex];
+          if(!land.ok || !row || row.kind!==s.kind || land.regionId!==s.regionId)return false;
+          const at=point(s.lotPose,row.x,row.z);
+          return Math.hypot(at.x-s.x,at.z-s.z)<.001 && Math.abs(s.y-land.y-(row.lift??0))<=.26 &&
+            Math.abs(Math.sin((s.yaw-s.lotPose.yaw-row.yaw)/2))<1e-7;
+        }
+        if(s.parentId)return true;
+        const measured=groundSurvey(world,s.kind,s,surveyState,false);
+        return measured.ok && measured.regionId===s.regionId && s.y>=measured.y-.26 && s.y-measured.y<=1.1;
+      }
       if(s.parentId)return true;
       const site=surveySite(world,s.kind,s,{excludeId:s.id,state:surveyState});
       if(!site.ok || site.regionId!==s.regionId || site.entryBay!==s.entryBay)return false;
@@ -64,6 +92,7 @@ const partsFor = kind => kind==='hut' ? ['floor','posts','wall','roof'] : [kind]
 export function constructionSite(world,kind,pose,options={}) {
   const site=surveySite(world,kind,pose,{...options,excludeId:undefined});
   if(!site.ok)return site;
+  if(regional[kind])return constructionBill(world,regional[kind],site);
   const def=BUILD_MODULES[kind], count=partsFor(kind).length;
   if(world.structures.length+count>MAX_STRUCTURES || world.nextStructureId>Number.MAX_SAFE_INTEGER-count)
     return fail('建てられる部材は全部で'+MAX_STRUCTURES+'点です。使わない部材を片付けてください。');
@@ -77,6 +106,7 @@ export function constructionSite(world,kind,pose,options={}) {
 export function placeStructure(world,kind,pose,options={}) {
   const site=constructionSite(world,kind,pose,options);
   if(!site.ok)return site;
+  if(regional[kind]){const result=installBill(world,regional[kind],site);changed(world);return result;}
   const def=BUILD_MODULES[kind],parts=partsFor(kind);
   const floorId='build-'+world.nextStructureId;
   const structures=parts.map((part,i)=>({
@@ -131,7 +161,7 @@ function onSelectedSupport(structures,player){
   return buildContacts(nearby).some(part=>{
     const dx=wrapDelta(player.x-part.x),dz=wrapDelta(player.z-part.z),c=Math.cos(part.yaw),sn=Math.sin(part.yaw);
     const u=Math.abs(dx*c-dz*sn),v=Math.abs(dx*sn+dz*c);
-    const top=part.kind==='roof'?part.top+part.rise*Math.max(0,1-v/(part.d/2)):part.top;
+    const top=part.roofSurface?part.roofSurface(dx*c-dz*sn,dx*sn+dz*c):part.kind==='roof'?part.top+part.rise*Math.max(0,1-v/(part.d/2)):part.top;
     return u<=part.w/2+.08 && v<=part.d/2+.08 && Math.abs(player.y-top)<.055 &&
       player.y>terrainContactHeight(player.x,player.z)+.06;
   });
@@ -165,6 +195,9 @@ function moveRank(s){return s.kind==='camp'?0:s.kind==='floor'?1:2;}
 
 export function surveyMoveGroup(world,ids,delta={},options={}){
   if(!checkedSelection(world,ids))return fail('移す建物を選んでください。');
+  if(world.structures.some(s=>ids.includes(s.id)&&regional[s.kind]))
+    return regionalMove(world,ids,delta,options,surveySite,groundSurvey,BUILD_MODULES);
+  if(world.structures.some(s=>regional[s.kind]&&(ids.includes(s.campId)||ids.includes(s.parentId))))return fail('地域部材とつながっています。地域部材を先に移してください。');
   const roots=getMoveRoots(world,ids),targets=groupTargets(world,roots,delta);
   if(!targets)return fail('場所と高さを確かめてください。');
   const proposed=()=>world.structures.filter(s=>targets.has(s.id)).map(s=>targets.get(s.id));
@@ -204,7 +237,7 @@ export function surveyMoveGroup(world,ids,delta={},options={}){
 export function moveStructureGroup(world,ids,delta,options){
   const result=surveyMoveGroup(world,ids,delta,options);
   if(!result.ok)return result;
-  if(result.structures.some(s=>s.kind==='stand'))settleMarket(world);
+  if(result.structures.some(supportsTrade))settleMarket(world);
   const moved=new Map(result.structures.map(s=>[s.id,s]));
   world.structures=world.structures.map(s=>moved.get(s.id)??s);
   world.wood-=result.woodDelta;
@@ -223,6 +256,16 @@ export function moveStructure(world,id,pose,options={}){
 
 export function surveyRemoveGroup(world,ids,options={}){
   if(!checkedSelection(world,ids))return fail('片付ける建物を選んでください。');
+  if(world.structures.some(s=>ids.includes(s.id)&&regional[s.kind])){
+    const result=regionalRemoval(world,ids,options);
+    if(result.ok)for(const s of result.structures.filter(supportsTrade)){
+      const reason=marketRemovalReason(world,s.id);
+      if(reason)return fail(reason);
+    }
+    return result;
+  }
+  if(world.structures.some(s=>regional[s.kind]&&(ids.includes(s.parentId)||ids.includes(s.campId))))return fail('先に設置した地域部材を外してください。');
+  if(ids.some(id=>Object.values(world.storedProducts?.[id]??{}).some(Boolean)))return fail('収納している完成品を取り出してください。');
   const chosen=new Set(ids);
   const structures=world.structures.filter(s=>chosen.has(s.id) || chosen.has(s.parentId));
   const removed=new Set(structures.map(s=>s.id));
@@ -248,7 +291,12 @@ export function surveyRemoveGroup(world,ids,options={}){
 export function removeStructureGroup(world,ids,options={}){
   const result=surveyRemoveGroup(world,ids,options);
   if(!result.ok)return result;
+  if(result.bom){
+    for(const s of result.structures.filter(supportsTrade))forgetMarketStand(world,s.id);
+    const receipt=removeRegional(world,result);changed(world);return receipt;
+  }
   const gone=new Set(result.structures.map(s=>s.id));
+  for(const id of gone)if(world.storedProducts)delete world.storedProducts[id];
   for(const s of result.structures)if(s.kind==='stand')forgetMarketStand(world,s.id);
   world.structures=world.structures.filter(s=>!gone.has(s.id));
   world.wood-=result.woodDelta;world.wallet-=result.coinsDelta;
@@ -268,32 +316,40 @@ function visibleEdge(p,s,edge) {
 }
 export function nearBuildStructure(world,p,kind) {
   if(!onFoot(p))return null;
-  let best=null, distance=Infinity;
+  const regionalBed=kind==='camp'?nearbyInstallation(world,p,'bed'):null;
+  let best=regionalBed?.site??null, distance=regionalBed?.distance??Infinity;
   for(const s of world.structures) {
-    if((kind ? s.kind!==kind : !['camp','chest','stand'].includes(s.kind)) || Math.abs(p.y-s.y)>1.05)continue;
-    const d=buildDistance(p,s),def=BUILD_MODULES[s.kind];
+    const shop=isShopFloor(s)&&supportsTrade(s),use=shop?'stand':s.kind;
+    if((kind ? use!==kind : !['camp','chest','stand'].includes(use)) || Math.abs(p.y-s.y)>1.05)continue;
+    const site=shop?shopPosition(s):s,d=buildDistance(p,site),def=shop?counter:BUILD_MODULES[s.kind];
     if(d>=distance || d>Math.hypot(def.width,def.depth)*.5+1.6)continue;
-    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),dx=wrapDelta(p.x-s.x),dz=wrapDelta(p.z-s.z);
+    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),dx=wrapDelta(p.x-site.x),dz=wrapDelta(p.z-site.z);
     const u=Math.abs(dx*c-dz*sn),v=Math.abs(dx*sn+dz*c);
     // Stop just before the actual edge along the line to the traveller. A
     // circumscribed circle can skip the cabin's rear wall on the narrow side.
     const edge=d ? .09+d/Math.max(2*u/def.width,2*v/def.depth) : 0;
-    if(d<=edge+1.6 && visibleEdge(p,s,edge)) {best=s;distance=d;}
+    if(d<=edge+1.6 && visibleEdge(p,site,edge)) {best=site;distance=d;}
   }
   return best;
 }
-export function buyTimber(world,site) {
-  if(!['market-grocer','terraces-farmer'].includes(site?.id))return fail('棚田の米売り場か蔵町の菜の露店で買えます。');
-  if(world.wallet<6 || world.wood+4>MAX_WOOD)return fail('木材四本を受け取る空きと六文を用意してください。');
-  world.wood+=4;world.wallet-=6;
-  return ok('木材四本を六文で買いました。');
+export function buyTimber(world,site,bundles=1) {
+  if(!['market-grocer','terraces-farmer'].includes(site?.id))return fail('棚田の米市の米屋か蔵町の市の菜の露店で買えます。');
+  if(!Number.isInteger(bundles)||bundles<1||bundles>40)return fail('木材の束数は1〜40束で選んでください。');
+  const qty=4*bundles,cost=6*bundles;
+  if(world.wallet<cost||world.wood>MAX_WOOD-qty)return fail('木材'+qty+'本を受け取る空きと'+cost+'文を用意してください。');
+  world.wood+=qty;world.wallet-=cost;
+  return ok(bundles===1?'木材四本を六文で買いました。':'木材'+qty+'本を'+cost+'文で買いました。');
 }
+const timberGoods={pine:'pineWood','red-pine':'pineWood','black-pine':'pineWood','cliff-pine':'pineWood',cedar:'cedarWood',bamboo:'bamboo',moso:'bamboo','shrine-bamboo':'bamboo',maple:'mapleWood',willow:'willowWood','lake-willow':'willowWood','silver-fir':'firWood',cypress:'cypressWood'};
 export function fellTree(world,id) {
-  if(!timberTree(id) || world.felledTrees.includes(id))return fail('この木はすでに伐り終えています。');
-  if(!Number.isSafeInteger(world.wood+6))return fail('これ以上の木材は記録できません。');
-  world.felledTrees=[...world.felledTrees,id];world.treeReadyAt={...world.treeReadyAt,[id]:Math.ceil(world.worldMinute)+DAY_MINUTES};world.wood+=6;
+  const tree=timberTree(id);
+  if(!tree || world.felledTrees.includes(id))return fail('この木はすでに伐り終えています。');
+  const good=world.timberChoice&&timberGoods[tree.kind];
+  if(good?(world.materials[good]??0)+6>P5_RESOURCES[good].limit:!Number.isSafeInteger(world.wood+6))return fail('これ以上の木材は記録できません。');
+  world.felledTrees=[...world.felledTrees,id];world.treeReadyAt={...world.treeReadyAt,[id]:Math.ceil(world.worldMinute)+DAY_MINUTES};
+  if(good)world.materials[good]=(world.materials[good]??0)+6;else world.wood+=6;
   changed(world);
-  return ok('木を伐り、木材を六本取りました。');
+  return ok('木を伐り、'+(good?P5_RESOURCES[good].name:'木材')+'を六本取りました。');
 }
 const regrowthChecks=new WeakMap();
 export function regrowTimber(world,player){

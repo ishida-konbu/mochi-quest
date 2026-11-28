@@ -38,7 +38,8 @@ test('the placement study shares its local mesh and clears out when its object r
   const builtPlots=scene.userData.homesteadPlots;
   view.setConstructionSite({...s,kind:'hut',x:9});
   view.update(0,{x:0,z:0});
-  assert.equal(scene.userData.homesteadPlots.length,2);
+  assert.equal(scene.userData.homesteadPlots.length,builtPlots.length+1);
+  assert.ok(scene.userData.homesteadPlots.some(plot=>plot.x===9 && plot.z===5));
   assert.equal(world.structures.length,1);
   view.setConstructionSite(null);
   view.update(0,{x:0,z:0});

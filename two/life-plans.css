@@ -1,0 +1,92 @@
+/* The builder's open pattern book and its illustrated sheets. */
+.blueprint-art {display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;pointer-events:none;}
+.blueprint-frame {background-repeat:no-repeat;}
+.build-editor[data-tool=catalog] {display:block;background:#484334 url("../assets/ui/paper.png") repeat;background-blend-mode:multiply;}
+.build-editor[data-tool=catalog] > :not(.blueprint-book) {display:none;}
+.blueprint-book {
+  --plan-ink:#352f24;--plan-red:#8c3825;--plan-faint:#baae91;
+  display:block;height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#9f8d6e #e6ddc9;
+  padding:12px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));box-sizing:border-box;
+  color:var(--plan-ink);font-family:var(--min,serif);
+}
+.blueprint-paper {
+  max-width:1140px;min-height:100%;margin:auto;box-sizing:border-box;padding:16px clamp(18px,4.5vw,72px) 42px;
+  border-inline:6px double #8d7f60;box-shadow:0 0 0 2px #2e2c23,0 0 22px #211e17a6;
+  background:#f4edd9 url("../assets/ui/paper.png") repeat;background-blend-mode:multiply;
+}
+.blueprint-book button,.blueprint-book input,.blueprint-book select {color:inherit;font:inherit;box-sizing:border-box;}
+.blueprint-book button {appearance:none;}
+.blueprint-nav {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.blueprint-nav button,.blueprint-paging button {min-height:40px;padding:4px 12px;border:1px solid #9e9277;border-radius:2px;background:#fffcf04d;font-weight:650;font-size:.84rem;}
+.blueprint-nav button:first-child {padding-left:0;border-color:transparent;background:none;}
+.blueprint-heading {position:relative;isolation:isolate;display:flex;align-items:center;gap:16px;min-height:126px;border-bottom:3px double #665e4c;padding-right:24%;}
+.blueprint-heading::after {content:"";position:absolute;z-index:-1;inset:4px 5px 3px auto;width:29%;
+  background:url("../assets/actors/rabbit-porter.webp") left bottom/auto 80% no-repeat,url("../assets/actors/frog-porter.webp") right 4px bottom/auto 66% no-repeat;
+  mix-blend-mode:multiply;pointer-events:none;}
+.blueprint-heading h2 {margin:0;font:800 clamp(36px,5vw,62px)/1.1 var(--min,serif);letter-spacing:.14em;}
+.blueprint-heading p {margin:9px 0 0;line-height:1.6;font-size:clamp(13px,1.7vw,16px);font-weight:550;}
+.blueprint-seal {transform:rotate(-4deg);border:2px solid var(--plan-red);outline:1px solid var(--plan-red);outline-offset:-4px;
+  border-radius:4px 2px 5px 2px;padding:6px 5px 5px;color:var(--plan-red);font-weight:800;font-size:16px;line-height:1.15;}
+.blueprint-controls {padding:16px 0 12px;border-bottom:1px solid var(--plan-faint);}
+.blueprint-groups {display:flex;flex-wrap:wrap;gap:6px;}
+.blueprint-tab {min-height:38px;padding:4px 13px;border:1px solid #b6aa8d;border-radius:2px;background:#faf4e370;font-weight:700!important;font-size:.88rem!important;}
+.blueprint-tab[aria-pressed=true] {background:#405548;color:#fff6dc;border-color:#344438;box-shadow:inset 0 0 0 2px #c9cfb650;}
+.blueprint-filters {display:flex;flex-wrap:wrap;align-items:end;gap:9px 16px;margin-top:12px;}
+.blueprint-filters label {display:flex;align-items:center;gap:5px;font-size:.82rem;font-weight:700;color:#554a39;}
+.blueprint-filters select,.blueprint-filters input {height:37px;border:1px solid #998c70;border-radius:2px;padding:3px 7px;background:#fffbecb8;min-width:0;}
+.blueprint-filters input {width:12em;}
+.blueprint-index {display:flex;gap:12px;align-items:baseline;margin:14px 0 10px;}
+.blueprint-index h3 {margin:0;font-size:1.12rem;letter-spacing:.09em;}
+.blueprint-index output,.blueprint-paging span {font:600 .83rem/1.4 var(--min,serif);color:#625744;font-variant-numeric:tabular-nums;}
+.blueprint-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(172px,100%),1fr));gap:12px;}
+.blueprint-card {
+  display:flex;flex-direction:column;align-items:stretch;text-align:left;min-width:0;padding:0 0 8px;
+  border:1px solid #baad8e;border-radius:3px 5px 2px 3px;background:#fffbebc7;overflow:hidden;
+  box-shadow:0 2px 0 #76634132;
+}
+.blueprint-card:hover,.blueprint-nav button:hover,.blueprint-paging button:hover,.blueprint-tab:hover {border-color:#6c644e;box-shadow:0 1px 3px #80684b80;}
+.blueprint-book :is(button,input,select):focus-visible {outline:3px solid var(--plan-red);outline-offset:1px;}
+.blueprint-mount {display:grid;place-items:center;width:100%;overflow:hidden;aspect-ratio:5/3;
+  background:radial-gradient(ellipse at 50% 64%,#d9cda971,transparent 66%),#e9e0c74d;
+  border-bottom:1px solid #ccbfa4;}
+.blueprint-card .blueprint-art {mix-blend-mode:multiply;}
+.blueprint-place,.blueprint-name,.blueprint-cost,.blueprint-go {display:block;padding-inline:11px;}
+.blueprint-place {margin-top:8px;color:#695840;font-size:.74rem;line-height:1.35;}
+.blueprint-name {margin-top:4px;font-weight:800;line-height:1.5;font-size:1.02rem;overflow-wrap:anywhere;}
+.blueprint-cost {font-size:.76rem;color:#544a38;line-height:1.45;padding-top:3px;overflow-wrap:anywhere;}
+.blueprint-go {margin-top:auto;padding-top:6px;color:#793721;font-size:.76rem;font-weight:700;text-align:right;}
+.blueprint-paging {display:flex;align-items:center;justify-content:center;gap:13px;margin-top:18px;}
+.build-current-image {align-self:center;width:min(180px,80%);max-height:140px;margin:0 auto;grid-column:1/-1;}
+.build-current-image .blueprint-art {mix-blend-mode:multiply;}
+@media(max-width:650px) {
+  .blueprint-book {padding:0;}
+  .blueprint-paper {border-inline-width:3px;padding:9px 12px max(28px,env(safe-area-inset-bottom));}
+  .blueprint-heading {gap:10px;min-height:101px;padding-right:24%;}
+  .blueprint-heading::after {width:26%;inset:3px 0 3px auto;background:url("../assets/actors/rabbit-porter.webp") right center/contain no-repeat;}
+  .blueprint-heading p {max-width:19em;margin-top:5px;}
+  .blueprint-seal {padding:5px 4px;font-size:13px;}
+  .blueprint-controls {padding:9px 0;}
+  .blueprint-groups {gap:4px;}
+  .blueprint-tab {padding-inline:7px;font-size:.79rem!important;min-height:35px;}
+  .blueprint-filters {gap:5px 9px;margin-top:7px;}
+  .blueprint-filters label {font-size:.75rem;}
+  .blueprint-filters select,.blueprint-filters input {height:34px;max-width:130px;}
+  .blueprint-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .blueprint-index {margin:10px 0 7px;}
+  .blueprint-name,.blueprint-cost,.blueprint-place,.blueprint-go {padding-inline:7px;}
+  .blueprint-name {font-size:.91rem;}
+  .build-current-image {display:none;}
+}
+@media(max-height:560px){.build-current-image{display:none;}}
+.build-ticket table th:first-child {width:36%;overflow-wrap:anywhere;}
+
+.blueprint-house {display:flex;flex-direction:column;min-width:0}
+.blueprint-house .blueprint-card {width:100%;flex:1}
+.blueprint-plan {min-height:40px;padding:4px 7px;border:1px solid #ad9e84;border-top:0;background:#eee5cf;color:#4a4937;font:inherit;font-size:.77rem}
+.house-plan-sheet {box-sizing:border-box;width:min(660px,94vw);max-height:90dvh;overflow:auto;border:1px solid #756b55;background:#f8f3e5;color:#343125;padding:16px 20px;box-shadow:0 6px 28px #30291955}
+.house-plan-sheet::backdrop {background:#322e249c}
+.house-plan-sheet button {float:right;min-height:40px;padding:4px 12px}
+.house-plan-sheet h2 {margin:0 4em 0 0;font-size:1.25rem}
+.house-plan-sheet p {margin:9px 0;line-height:1.55}
+.house-plan-sheet .plan-cover {font-size:.88rem;color:#645840}
+.house-plan-sheet canvas {display:block;width:100%;height:auto;border:1px solid #b2a68c}

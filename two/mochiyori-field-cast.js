@@ -22,8 +22,7 @@ const roles = {
   'clue/seats-for-crew':['ちよ',courier]
 };
 export function fieldCast(score, hostName) {
-  // A tasting is offered by the person you actually asked, even at the
-  // coast or the court while the regular cook is working elsewhere.
+  // In the field, the resident you asked serves the tasting.
   if(score.key.startsWith('food/'))return [hostName,courier];
   return roles[score.key] || score.cast;
 }

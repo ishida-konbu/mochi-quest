@@ -1,6 +1,7 @@
 import { Vector3 } from './vendor/three.module.min.js';
 import { createCookingStage } from './cooking-stage.js';
-import { createCookingScore } from './cooking-motion.js';
+import {createCaptionedCookingScore} from './cooking-instructions.js';
+export {createCaptionedCookingScore};
 import { createCookingPerformer } from './cooking-performer.js';
 import { fitCookingGrip } from './cooking-grip.js';
 import { createCookingProps } from './cooking-props.js';
@@ -55,20 +56,21 @@ export function createCookingPerformance({scene, camera, dialog, player, enter, 
     progress.style.transform = 'scaleX(' + Math.min(1,elapsed / score.duration) + ')';
   }
 
-  function start({site, draft, name, complete, back}) {
+  function start({site, draft, name, complete, back, observation=false, teacherName=''}) {
     if (run || !site || !dialog.open) return false;
     run = {complete, back, elapsed:0, last:null, cue:0, paused:false, closeUp:false, entered:false};
     try {
       const stage = run.stage = createCookingStage(scene,site);
       stage.group.updateWorldMatrix(true,false);
       stage.group.worldToLocal(startPoint.set(player.x,player.y,player.z));
-      run.score = createCookingScore(draft,stage.layout,{
+      run.score = createCaptionedCookingScore(draft,stage.layout,{
         start:startPoint.toArray(), heading:player.heading - stage.group.rotation.y, mode:player.mode, full:player.buffs?.full>0,
       });
       run.performer = createCookingPerformer(stage.group,player);
-      run.props = createCookingProps(draft,run.score.cookware);
+      run.props = createCookingProps(draft,run.score.cookware,site.cookware);
       stage.group.add(run.props.group);
-      overlay.querySelector('.cook-place').textContent = site.name;
+      overlay.querySelector('.cook-place').textContent = site.name+(observation?'　'+(teacherName?teacherName+'の':'')+'手本を見学':'');
+      control('back').textContent=observation?'見学を中断する':'配合に戻る';
       overlay.querySelector('#cook-title').textContent = name;
       pause.textContent = '一時停止';
       detail.textContent = '手元を拡大';

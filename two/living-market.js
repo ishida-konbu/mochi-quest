@@ -1,3 +1,7 @@
+import {isShopFloor} from './p55-shop-counter.js';
+import {REGIONAL} from './p5-catalog.js';
+import {regionalTradeSiteFor} from './p5-sites.js';
+import {recipeOrigins,regionalRecipeVisible} from './p5-cooking.js';
 // A stand holds portions of the original four-piece cooking lot. The lot's
 // cost always describes the whole tray, including after a gift or a split.
 import { ATTRIBUTE_NAMES, validCraftState } from './living-craft.js';
@@ -19,19 +23,26 @@ const profiles = {
   market: { name: '蔵町の市', place: '市の通り', anchor: { x: 17, z: -64 }, salt: 743,
     needs: ['beauty','aroma','sweet'], note: '朝から夕方にかけて市がにぎわいます。花形の餅や、香りのよい焼き餅が目を引きます。' }
 };
+for(const [i,region] of Object.values(REGIONAL).entries()){
+  if(region.secret||profiles[region.id])continue;
+  const site=regionalTradeSiteFor(region.id),needs=[...new Set([...region.demand,'travel','aroma','beauty'])].slice(0,3);
+  profiles[region.id]={name:region.name,place:site.name,anchor:site,salt:1831+131*i,
+    needs,note:site.name+'を訪れる人が、土地の好みに合う餅を選びます。',localDemand:region.demand};
+}
 const stockTotal = stock => stock.reduce((sum, item) => sum + item.quantity, 0);
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const whole = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const validPrice = price => whole(price, 1, PRICE_LIMIT);
 const fail = reason => ({ ok: false, reason });
-const supportsTrade = stand => stand?.kind === 'stand' && Object.hasOwn(profiles, stand.regionId);
+export const supportsTrade = stand => (stand?.kind==='stand'||isShopFloor(stand)) && Object.hasOwn(profiles,stand.regionId);
 
 export function createMarketState(minute = INITIAL_WORLD_MINUTE, seed = 1717) {
   return { market: { seed, lastBucket: Math.floor(minute / MARKET_INTERVAL), stands: {}, sales: [], shopPurchases: {} } };
 }
-export function marketLocation(stand) {
+export function marketLocation(stand,world) {
   const profile = profiles[stand.regionId];
-  const distance = Math.hypot(wrapWorld(stand.x - profile.anchor.x), wrapWorld(stand.z - profile.anchor.z));
+  const anchor=world && profile.localDemand ? regionalTradeSiteFor(stand.regionId,world) : profile.anchor;
+  const distance = Math.hypot(wrapWorld(stand.x - anchor.x), wrapWorld(stand.z - anchor.z));
   const visibility = Math.max(.27, 1 - distance / 150);
   return { ...profile, visibility, footfall: visibility > .72 ? '人通りが多い' : visibility > .42 ? 'ときどき人が通る' : '人通りが少ない' };
 }
@@ -47,7 +58,8 @@ export function purchaseWeight(location, batch, price, sold) {
   const match = (a[first] * .48 + a[second] * .34 + a[third] * .18) / 100;
   const priceFactor = Math.max(0, 1.65 - .65 * price / suggestedPrice(batch));
   const reputation = 1 + Math.min(sold, 40) / 200;
-  return Math.min(.97, (.28 + match) * priceFactor * location.visibility * reputation);
+  const preference=1+(location.localDemand??[]).slice(0,3).reduce((n,key)=>n+.15*a[key]/100,0);
+  return Math.min(.97, (.28 + match) * priceFactor * location.visibility * reputation * preference);
 }
 
 function getStand(world, id) {
@@ -61,6 +73,7 @@ export function listMochi(world, standId, batchId, quantity, price) {
   if (!getStand(world, standId)) return fail('販売棚を選んでください。');
   const batch = world.batches.find(b => b.id === batchId);
   if (!batch || !whole(quantity, 1, batch.quantity)) return fail('手元にある餅の数を確かめてください。');
+  if (!regionalRecipeVisible(world,world.recipes.find(r=>r.id===batch.recipeId)?.draft,getStand(world,standId).regionId))return fail('この餅は現地でお召し上がりください。');
   if (!validPrice(price)) return fail('値札は一個につき1〜99文で付けてください。');
   settleMarket(world);
   const account = world.market.stands[standId] ?? newAccount();
@@ -124,7 +137,11 @@ export function marketTraffic(regionId, bucket) {
   }
   if (regionId === 'terraces') return hour >= 6 && hour < 18 ? (hour >= 11 && hour < 14 ? 2 : Number(slot % 2 === 0)) : 0;
   if (regionId === 'market') return hour >= 7 && hour < 19 ? (hour >= 9 && hour < 16 ? 3 : 1) : 0;
-  return 0;
+  if(!Object.hasOwn(profiles,regionId))return 0;
+  const night=regionId==='moon',port=['sakai','tsuruga','coast','dawn'].includes(regionId);
+  if(night)return hour>=17||hour<6?1+Number(slot%4===0):Number(slot%5===0);
+  const start=port?5:7,end=regionId==='spring'||regionId==='kyo'?21:18;
+  return hour>=start&&hour<end?1+Number(slot%4===0||port&&hour<9):0;
 }
 function draw(seed, regionId, bucket, visitor, drawIndex) {
   let h = (seed ^ profiles[regionId].salt) >>> 0;
@@ -136,7 +153,7 @@ function buyOne(world, stands, bucket, visitor) {
   const regionId = stands[0].regionId, offers = [];
   let sum = 0, best = 0;
   for (const stand of stands) {
-    const account = world.market.stands[stand.id], location=marketLocation(stand);
+    const account = world.market.stands[stand.id], location=marketLocation(stand,world);
     for (const item of account.stock) {
       const weight = purchaseWeight(location, item, item.unitPrice, account.sold);
       if (!weight || !Number.isSafeInteger(account.revenue + item.unitPrice) ||
@@ -206,6 +223,9 @@ export function validMarketState(world) {
     return true;
   }
   for (const item of world.batches) if (!remember(item)) return false;
+  for(const [home,lots] of Object.entries(world.localBatches??{})){
+    if(!Array.isArray(lots)||!lots.every(lot=>lot&&recipeOrigins(world.recipes.find(r=>r.id===lot.recipeId)?.draft).includes(home)&&remember(lot)))return false;
+  }
   for (const chest of world.structures.filter(s => s.kind === 'chest')) {
     if (!Array.isArray(chest.batches) || !chest.batches.every(remember)) return false;
   }
@@ -215,7 +235,7 @@ export function validMarketState(world) {
         account.stock.length > SHELF_CAPACITY) return false;
     const ids = new Set();
     for (const item of account.stock) {
-      if (!item || !validPrice(item.unitPrice) || ids.has(item.id) || !remember(item)) return false;
+      if (!item || !regionalRecipeVisible(world,world.recipes.find(r=>r.id===item.recipeId)?.draft,getStand(world,id).regionId) || !validPrice(item.unitPrice) || ids.has(item.id) || !remember(item)) return false;
       ids.add(item.id);
     }
     if (stockTotal(account.stock) > SHELF_CAPACITY) return false;

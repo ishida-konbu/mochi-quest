@@ -1,3 +1,5 @@
+import {createRegionalPeople} from './p5-people-art.js';
+import {createRegionalScenery} from './p5-yard-art.js';
 import { COOKING_MAT, DANGO_STALL, WORKTOPS, marketCooktop, worktopPoint } from './living-layout.js';
 import { timberBatchMask,recordTreeSpan } from './timber-batches.js';
 import { createHomesteadWorld } from './homestead-world.js';
@@ -2027,12 +2029,18 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   water.uniforms.climate=atmosphere.climate;
   water.uniforms.sunWest=atmosphere.sunWest;
   const leaves = driftingLeaves(scene,boughs);
+  const localScenery=createRegionalScenery(scene);
+  let regionalWorld,regionalPeople;
   const homestead = createHomesteadWorld(scene,terrain.refreshCanopy,plots=>{
     pruneUnderstory(plots);pruneRice(plots);
   });
   return {
-    setLivingWorld:homestead.setLivingWorld,
+    regionalDuty:()=>regionalPeople?.duty,
+    regionalActor:id=>regionalPeople?.actor(id),
+    regionalNpcPenetration:(...args)=>regionalPeople?.penetration(...args)??0,
+    setLivingWorld(w,book){regionalWorld=w;regionalPeople??=createRegionalPeople(scene,book);homestead.setLivingWorld(w);},
     setConstructionSite:homestead.setConstructionSite,
+    updateBathFruits:homestead.updateBathFruits,
     setOccupiedBed:homestead.setOccupiedBed,
     getBedRoof:homestead.getBedRoof,
     setBuildingPreview:homestead.setBuildingPreview,
@@ -2071,7 +2079,9 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         updateOcean(voyageTime,player);
         updatePalace(time,player,camera,voyageTime);
         updateForest(camera, player, profile);
-        homestead.update(time,camera.position);
+        homestead.update(time,camera.position,player);
+        localScenery.update(regionalWorld,player);
+        if(regionalWorld)regionalPeople.update(regionalWorld,player,time);
         for (const b of batches) {
           const dx=wrapDelta(b.x-camera.position.x), dz=wrapDelta(b.z-camera.position.z);
           const x=Math.round((camera.position.x+dx-b.x)/(2*BOUND))*2*BOUND;

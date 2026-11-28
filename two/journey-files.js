@@ -11,10 +11,10 @@ function download(text, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function showJourneyFiles(body, {game, settings, original, backup, previousRecord, warning, replace, back, createGame}) {
+export function showJourneyFiles(body, {game, settings, original, backup, previousRecord, migration, warning, replace, back, createGame}) {
   body.innerHTML = '<p>この端末の旅をファイルに写しておけます。ほかの端末で続きを遊ぶときは、そのファイルを読み込んでください。</p>' +
     '<p role="status"></p><div class="actions"><button class="choice" data-export>今の旅を書き出す</button>' +
-    '<button class="choice" data-original>保存元の記録を書き出す</button><button class="choice" data-backup>引き継ぎ・リセット前の控え</button><button class="choice" data-previous>前回の自動保存を書き出す</button></div>' +
+    '<button class="choice" data-original>保存元の記録を書き出す</button><button class="choice" data-backup>引き継ぎ・リセット前の控え</button><button class="choice" data-migration>版14から移行する前の記録</button><button class="choice" data-previous>前回の自動保存を書き出す</button></div>' +
     '<p><label>旅の記録を読み込む <input type="file" accept=".json,application/json"></label></p>' +
     '<button class="choice" data-back>手引きに戻る</button>';
   const status = body.querySelector('[role=status]');
@@ -22,7 +22,7 @@ export function showJourneyFiles(body, {game, settings, original, backup, previo
   const prefs = () => settings();
   const packet = journey => ({format:1, exportedAt:new Date().toISOString(), journey, settings:prefs()});
   body.querySelector('[data-export]').onclick = () => download(JSON.stringify(packet(game.save())), 'もち旅の記録.json');
-  for (const [selector, raw, filename] of [['original', original, 'もち旅の保存元.json'], ['backup', backup, 'もち旅の控え.json'], ['previous', previousRecord, 'もち旅の自動保存.json']]) {
+  for (const [selector, raw, filename] of [['original', original, 'もち旅の保存元.json'], ['backup', backup, 'もち旅の控え.json'], ['migration', migration, 'もち旅の版14移行前.json'], ['previous', previousRecord, 'もち旅の自動保存.json']]) {
     const button = body.querySelector('[data-' + selector + ']');
     button.hidden = raw == null;
     button.onclick = () => download(raw, filename);

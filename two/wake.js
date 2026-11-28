@@ -92,7 +92,8 @@ export function createWake(scene) {
       last=-Infinity;
     }
     const x=bath?.x??p.x,z=bath?.z??p.z;
-    const level=waterSurfaceAt(x,z,t,p.y),waves=level===WATER_Y;
+    const privateY=p.privateWaterLevel??(p.privateBathId?p.bathWaterY:null);
+    const level=privateY??waterSurfaceAt(x,z,t,p.y),waves=privateY==null&&level===WATER_Y;
     // Airborne feet cross the water before locomotion settles on the
     // swimming floor. This also keeps a fast dive to one displaced crown.
     const touching=p.inWater || !p.grounded && !p.skiff && p.y<level-.025 &&
@@ -102,7 +103,7 @@ export function createWake(scene) {
     const giant=p.buffs?.full>0?1.25:1;
     if(!discontinuity && wet && (!previousWet || resurfaced)){
       const plunge=Math.max(0,-previousVy,-(p.vy||0));
-      const depth=waterDepth(x,z,t,p.y),volume=.66+.34*Math.min(1,depth/.82);
+      const depth=privateY==null?waterDepth(x,z,t,p.y):Math.max(0,privateY-p.y),volume=.66+.34*Math.min(1,depth/.82);
       const energy=volume*Math.min(1.55,.12+plunge*.075+(p.speed||0)*.040+(resurfaced?.30:0));
       splash.hit(t,x,z,level,waves,p.vx||0,p.vz||0,energy,giant);
       lastStep=t;

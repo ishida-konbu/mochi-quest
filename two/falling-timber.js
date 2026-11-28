@@ -43,13 +43,23 @@ const timberWash=`
                mix(timberHash(id+vec2(0,1)),timberHash(id+1.),f.x),f.y);
   }
 `;
-function cutShader(material,original,plane,fade,incision,opens){
+function cutShader(material,original,plane,fade,incision,opens,basins){
   material.onBeforeCompile=(shader,renderer)=>{
     original.onBeforeCompile(shader,renderer);
     shader.uniforms.timberPresence=fade;
     shader.uniforms.timberHeight={value:fade.height??1};
     shader.uniforms.timberPlane={value:plane};
     shader.uniforms.timberMouth=incision;
+    const n=basins?.value.length??0;
+    if(n){
+      shader.uniforms.stumpBasins=basins;
+      shader.fragmentShader='uniform vec3 stumpBasins['+n+'];\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        for(int i=0;i<${n};i++){
+          vec2 delta=timberPoint.xz-stumpBasins[i].xy;
+          if(dot(delta,delta)<stumpBasins[i].z)discard;
+        }`);
+    }
     shader.vertexShader='uniform mat4 timberPlane; varying vec3 timberPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       vec4 timberVertex=vec4(transformed,1.);
       #ifdef USE_INSTANCING
@@ -70,9 +80,9 @@ function cutShader(material,original,plane,fade,incision,opens){
         if(.67*height+.26*wash+.07*fibres>=timberPresence)discard;
       }`);
   };
-  material.customProgramCacheKey=()=>original.customProgramCacheKey()+'/timber-mouth/'+opens;
+  material.customProgramCacheKey=()=>original.customProgramCacheKey()+'/timber-mouth/'+opens+'/'+(basins?.value.length??0);
 }
-function copyWood(scene,tree,group,hinge,fade,disposable,stalks,stem,bearing,incision){
+function copyWood(scene,tree,group,hinge,fade,disposable,stalks,stem,bearing,incision,basins){
   const source=tree.source,base=new T.Object3D(),matrix=new T.Matrix4(),tint=new T.Color();
   const shift=new T.Matrix4().makeTranslation(-hinge.x,-hinge.y,-hinge.z);
   const local=new T.Matrix4().makeRotationY(-bearing).multiply(new T.Matrix4().makeTranslation(-stem.x,-stem.y,-stem.z));
@@ -81,10 +91,10 @@ function copyWood(scene,tree,group,hinge,fade,disposable,stalks,stem,bearing,inc
     const sourceMat=node.material,m=sourceMat.clone(),plane=local.clone().multiply(node.matrixWorld);
     const opens=!(stalks.size && parent!==stalks.get(stem.culm)?.group);
     m.defaultAttributeValues=sourceMat.defaultAttributeValues;
-    cutShader(m,sourceMat,plane,fade,incision,opens);
+    cutShader(m,sourceMat,plane,fade,incision,opens,basins);
     const part=count?new T.InstancedMesh(geometry,m,count):new T.Mesh(geometry,m);
     const rawDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:m.side});
-    const depth=rawDepth.clone();cutShader(depth,rawDepth,plane,fade,incision,opens);part.customDepthMaterial=depth;
+    const depth=rawDepth.clone();cutShader(depth,rawDepth,plane,fade,incision,opens,basins);part.customDepthMaterial=depth;
     part.matrix.multiplyMatrices(shift,node.matrixWorld);part.matrixAutoUpdate=false;
     part.castShadow=part.receiveShadow=true;part.frustumCulled=false;
     parent.add(part);disposable.push(m,depth,rawDepth);if(count)disposable.push(part);
@@ -177,13 +187,46 @@ function timberProbes(tree,hinge,stalks){
   }
   return [...cells.values()];
 }
+// A drooping limb can cross the cutting plane twice. Its low tip belongs to
+// the fallen crown. Walk the wood that remains connected below the cut,
+// welding UV seams by position and connecting only through surviving points.
+function rootedTriangles(geometry,transform,heights,cutRadius){
+  const positions=geometry.attributes.position,points=[],v=new T.Vector3();
+  for(let i=0;i<positions.count;i++)
+    points.push(v.fromBufferAttribute(positions,i).applyMatrix4(transform).clone());
+  const index=geometry.index,faces=[],parents=[],seams=new Map(),seeds=[];
+  function leader(i){
+    while(i!==parents[i]){parents[i]=parents[parents[i]];i=parents[i];}
+    return i;
+  }
+  function join(point,face){
+    const key=[point.x,point.y,point.z].map(n=>Math.round(n*10000)).join(',');
+    if(seams.has(key))parents[leader(face)]=leader(seams.get(key));
+    else seams.set(key,face);
+    if(Math.hypot(point.x,point.z)<=cutRadius)seeds.push(face);
+  }
+  const cross=new T.Vector3();
+  for(let i=0;i<(index?.count??positions.count);i+=3){
+    const ids=[0,1,2].map(j=>index?index.getX(i+j):i+j);
+    if(ids.every(id=>heights[id]>.006))continue;
+    const face=faces.length;faces.push(i);parents.push(face);
+    for(let j=0;j<3;j++){
+      const a=ids[j],b=ids[(j+1)%3],ay=heights[a]-.006,by=heights[b]-.006;
+      if(ay<=0)join(points[a],face);
+      if((ay<0)!==(by<0))
+        join(cross.lerpVectors(points[a],points[b],ay/(ay-by)),face);
+    }
+  }
+  const roots=new Set(seeds.map(leader));
+  return new Set(faces.filter((_,face)=>roots.has(leader(face))));
+}
 // Build the resident stump from the planted bark. Masked landmark batches
 // retain their original slices, so loading a journey reconstructs the same
 // taper, lean, paint and growth-ring contour as the instant it separated.
 export function rootedTimber(scene,tree){
   const cut=tree.cut??timberCut(tree),hinge=new T.Vector3(cut.x,cut.y,cut.z);
-  const extracted=new T.Group(),saved=[],root=new T.Group(),owned=[];
-  copyWood(scene,tree,extracted,hinge,{value:1},saved,new Map(),cut,0,{value:new T.Vector4(0,0,0,-1)});
+  const extracted=new T.Group(),saved=[],root=new T.Group(),owned=[],basins={value:[]};
+  copyWood(scene,tree,extracted,hinge,{value:1},saved,new Map(),cut,0,{value:new T.Vector4(0,0,0,-1)},basins);
   const world=new T.Matrix4(),instance=new T.Matrix4(),v=new T.Vector3();
   const foot=tree.source?.form!==undefined?timberWood(tree.source)?.culmFeet:null;
   for(const mesh of extracted.children){
@@ -199,10 +242,11 @@ export function rootedTimber(scene,tree){
         // On a hillside the five planted corners are lowered in the shader.
         if(mark?.getX(i)>0 && foot)y[i]=-Infinity;
       }
+      const attached=cut.culms?null:rootedTriangles(g,world,y,cut.radius*1.45+.08);
       const ranges=[],end=g.index?.count??p.count;
       for(let i=0;i<end;i+=3){
         const a=g.index?g.index.getX(i):i,b=g.index?g.index.getX(i+1):i+1,c=g.index?g.index.getX(i+2):i+2;
-        if(Math.min(y[a],y[b],y[c])>.006)continue;
+        if(Math.min(y[a],y[b],y[c])>.006 || (attached && !attached.has(i)))continue;
         if(ranges.at(-1)?.[1]===i)ranges.at(-1)[1]+=3;else ranges.push([i,i+3]);
       }
       if(!ranges.length)continue;
@@ -229,6 +273,13 @@ export function rootedTimber(scene,tree){
     const face=stumpFace(root,stem,tree);
     face.position.set(stem.x-cut.x,0,stem.z-cut.z);root.add(face);owned.push(face.geometry);
   }
+  // The planted trunk stays at its surveyed cut. Clip only the portions of
+  // low roots or branches that project through a neighbouring masonry bowl.
+  root.userData.setBasinClearance=sites=>{
+    const near=sites.filter(s=>Math.hypot(s.x-cut.x,s.z-cut.z)<=tree.h+s.radius);
+    if(near.length!==basins.value.length)for(const material of keep)material.needsUpdate=true;
+    basins.value=near.map(s=>new T.Vector3(s.x-cut.x,s.z-cut.z,s.radius**2));
+  };
   root.userData.releaseStump=()=>{for(const res of owned)res.dispose();};
   return root;
 }

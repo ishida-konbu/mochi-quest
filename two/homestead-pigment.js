@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import { cookingAtlas } from './cooking-atlases.js';
 
+import {regionalFinishShader,regionalNormals} from './p55-carpentry-finishes.js';
 let maps, finish;
 // The shrine and the player's carpentry use the same photographs and normal
 // relief. Both material programs sample one GPU copy of each atlas.
@@ -38,6 +39,18 @@ export function homesteadFinish() {
         vec2 point = (cell+vec2(.025)+.95*fract(uv))*vec2(.25,.5);
         return textureGrad(fibreSheet,point,dFdx(uv)*vec2(.2375,.475),dFdy(uv)*vec2(.2375,.475)).rgb;
       }
+      ${regionalFinishShader}
+      // Three laid strands and their crossing surface fibres run on a bias.
+      float ropePhase(vec2 uv) {
+        return dot(uv,vec2(36.,66.))+.35*sin(uv.x*13.+uv.y*4.);
+      }
+      float paperFloc(vec2 uv) {
+        // Short bast fibres overlap at two oblique angles in a patchy pulp.
+        vec2 skew=vec2(uv.x+.31*uv.y,uv.y-.27*uv.x);
+        float tuft=joinNoise(skew*vec2(9.,96.));
+        float crossing=joinNoise(vec2(uv.x-.77*uv.y,uv.y+.67*uv.x)*vec2(16.,122.));
+        return .57*tuft+.43*crossing;
+      }
       float grainMark(vec2 uv,vec2 ctr,float tilt) {
         vec2 p=uv-ctr;
         p=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p;
@@ -46,9 +59,27 @@ export function homesteadFinish() {
       }
     ` + shader.fragmentShader
       .replace('#include <map_fragment>', `
-        if (craftFinish < 3.5) {
+        if (craftFinish > 15.5) {
+          diffuseColor.rgb *= regionalColor(map,craftFinish,vMapUv);
+        } else if (craftFinish < 3.5) {
           vec3 woodOrStone = joinerySheet(map,vMapUv).rgb;
           diffuseColor.rgb *= mix(woodOrStone,vec3(dot(woodOrStone,vec3(.26,.55,.19))),.16);
+        } else if (craftFinish<4.5) {
+          float strand=ropePhase(vMapUv);
+          float cord=filteredLine(strand);
+          float fuzz=filteredLine(5.*strand+vMapUv.x*54.+.6*sin(vMapUv.y*23.));
+          diffuseColor.rgb*=.86+.13*cord+.064*fuzz+.065*joinNoise(vMapUv*24.);
+        } else if (craftFinish<5.5) {
+          float floc=paperFloc(vMapUv);
+          diffuseColor.rgb*=.81+.18*floc+.08*joinNoise(vMapUv*5.)+.04*smoothstep(.56,.8,floc);
+        } else if (craftFinish>12.5) {
+          vec2 uv=vMapUv;
+          float wool=1.-step(13.5,craftFinish),silk=step(13.5,craftFinish)*(1.-step(14.5,craftFinish));
+          float base=dot(fibreTile(uv*vec2(1.3,2.),vec2(0.)),vec3(.27,.55,.18));
+          vec2 yarn=uv*vec2(74.,65.);
+          float detail=cos(6.283*yarn.x)*sin(6.283*yarn.y)*(1.-smoothstep(.2,.8,max(fwidth(yarn.x),fwidth(yarn.y))));
+          float nap=sin(uv.y*56.+sin(uv.x*32.));
+          diffuseColor.rgb*=.78+.28*base+.07*detail+.045*wool*nap+.035*silk*cos(uv.x*18.-uv.y*31.);
         } else if (craftFinish>11.5) {
           // Waxed culm skin has a soft longitudinal sheen and narrow fibres.
           float rib=vMapUv.y*85.+.13*sin(vMapUv.x*11.);
@@ -109,7 +140,13 @@ export function homesteadFinish() {
         }
       `)
       .replace('#include <normal_fragment_maps>', `
-        if (craftFinish < 3.5 || (craftFinish>9.5 && craftFinish<10.5)) {
+        ${regionalNormals}
+        else if(craftFinish>3.5 && craftFinish<4.5){
+          float phase=ropePhase(vNormalMapUv);
+          float slope=filteredLine(phase-1.5708)*.24;
+          normal=normalize(tbn*normalize(vec3(slope*.48,slope*.88,1.)));
+        }
+        else if (craftFinish < 3.5 || (craftFinish>9.5 && craftFinish<10.5)) {
           vec3 relief = joinerySheet(normalMap,vNormalMapUv).xyz*2.-1.;
           relief.xy *= .72;
           normal = normalize(tbn*relief);
@@ -117,10 +154,20 @@ export function homesteadFinish() {
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         if (craftFinish > 2.5 && craftFinish < 3.5) roughnessFactor = .60;
-        if (craftFinish > 11.5) roughnessFactor = .60;
+        if (craftFinish > 3.5 && craftFinish < 4.5) roughnessFactor=.79+.12*joinNoise(vMapUv*12.);
+        if (craftFinish > 4.5 && craftFinish < 5.5) roughnessFactor=.92+.05*paperFloc(vMapUv);
+        if (craftFinish > 11.5 && craftFinish < 12.5) roughnessFactor = .60;
+        if (craftFinish > 15.5) roughnessFactor = regionalRoughness(craftFinish,vMapUv);
+        else if (craftFinish > 12.5) roughnessFactor = craftFinish < 13.5 ? .99 : craftFinish < 14.5 ? .46 : .88;
       `)
+      .replace('#include <opaque_fragment>', `if(abs(craftFinish-29.)<.1) {
+        float facing=1.-abs(dot(normalize(vViewPosition),normal));
+        outgoingLight*=mix(vec3(1.),vec3(.88,1.045,1.07),facing*facing);
+      }
+      #include <opaque_fragment>`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        if (craftFinish > 2.5 && craftFinish < 3.5) metalnessFactor = .25;
+        if(abs(craftFinish-18.) < .1) metalnessFactor = .79;
+        else if (craftFinish > 2.5 && craftFinish < 3.5) metalnessFactor = .25;
       `);
   };
   return finish;

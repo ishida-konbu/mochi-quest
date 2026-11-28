@@ -1,18 +1,22 @@
 import * as THREE from './vendor/three.module.min.js';
 import { COOKING_MAT, MALLET_HANDLE_END, WORKTOPS, groundCookware, marketCooktop, worktopPoint } from './living-layout.js';
+import { PALACE_BED, palaceSolid } from './ryugu-layout.js';
 import { MARKET_STALLS, terrainContactHeight } from './terrain.js';
+import { visibleWorkArea } from './build-craft-scene.js';
 
 export function cookingLayout(site) {
-  const market=site.id==='market-mortar';
-  const table=market ? marketCooktop(MARKET_STALLS[4]) : WORKTOPS[site.id];
+  const regional=site.kitchen??site.table;
+  const market=site.id==='market-mortar'||Boolean(regional);
+  const table=regional??(site.id==='market-mortar'?marketCooktop(MARKET_STALLS[4]):WORKTOPS[site.id]);
   if (!table) return null;
-  const y=terrainContactHeight(table.x,table.z)+COOKING_MAT.thickness;
-  const stations=groundCookware(table,y,terrainContactHeight);
+  const ground=typeof site.floorY==='function'?site.floorY:Number.isFinite(table.floorY??table.y)?()=>table.floorY??table.y:terrainContactHeight;
+  const y=ground(table.x,table.z)+COOKING_MAT.thickness;
+  const stations=groundCookware(table,y,ground);
   function floor(u,v){
-    const {left,right,front,back,thickness}=COOKING_MAT;
+    const {left,right,front,back,thickness}=stations.mat;
     const woven=u>=left && u<=right && v>=back && v<=front;
     const {x,z}=worktopPoint(table,u,v);
-    return terrainContactHeight(x,z)+(woven?thickness:0)-y;
+    return ground(x,z)+(woven?thickness:0)-y;
   }
   return {...table,y,id:site.id,market,floor,groundCookware:stations};
 }
@@ -27,8 +31,9 @@ export function createCookingStage(scene,site) {
   scene.add(group);
   group.updateMatrixWorld(true);
 
-  const parked=new Map();
+  const parked=new Map(), fittings=[];
   scene.traverse(object=>{
+    if(object.userData.parkDuringCooking===site.id){fittings.push([object,object.visible]);object.visible=false;}
     const mat=object.material;
     if (mat?.userData?.cookingTools===site.id && !parked.has(mat)) {
       parked.set(mat,mat.visible);
@@ -46,7 +51,8 @@ export function createCookingStage(scene,site) {
   let frontX,frontZ;
   let yardScore,yardIncludesEntry;
   const end=new THREE.Vector3();
-  let distance=0,priorDetail=null,priorAspect=null;
+  let distance=0,priorDetail=null,priorAspect=null,roomYaw=null;
+  let privateSight,privateView,priorFixed,priorPhase,lastSightCheck=-Infinity;
   const forecasts=new Map();
   let forecastScore;
   function positionCamera(camera,frame,{detail=false,reducedMotion=false,dt=0,cut:snap=false}={}) {
@@ -125,7 +131,12 @@ export function createCookingStage(scene,site) {
     // Look into the inside corner from across the bench and the hearth.
     // Both working faces stay in view while the cook turns between them.
     out.set(frontX,detail?.82:.57,frontZ);
-    const fov=detail?38:42,tan=Math.tan(fov*Math.PI/360);
+    const inPalace=site.region==='ryugu';
+    // Keep the lens on the occupied storey. In portrait the full mat needs
+    // a long sightline: open the field and sight along the gallery under
+    // the upstairs floor, rather than looking through that sealed deck.
+    const fov=inPalace?(detail?48:58):(detail?38:42),tan=Math.tan(fov*Math.PI/360);
+    if(inPalace)out.y=detail?.31:.18;
     if(cut || forecastScore!==frame.sampleAt)forecasts.clear();
     forecastScore=frame.sampleAt;
     if(!fixedView && forecastScore){
@@ -133,7 +144,7 @@ export function createCookingStage(scene,site) {
       for(const index of forecasts.keys())if(index<first || index>last)forecasts.delete(index);
       for(let i=first;i<=last;i++)if(!forecasts.has(i))forecasts.set(i,forecastScore(i*spacing));
     }
-    function fitView(){
+    function fitView(fullDistance=false){
       out.normalize();right.set(out.z,0,-out.x).normalize();up.crossVectors(out,right);
       let fit=detail?1.66:2.36,required=0;
       const include=(x,y,z,padding=.12)=>{
@@ -192,10 +203,68 @@ export function createCookingStage(scene,site) {
         required=current;
       }
       fit=Math.max(fit,portrait && !detail ? 3.22 : 0);
-      if(cut || !distance)return fit;
+      if(fullDistance || cut || !distance)return fit;
       const settle=fit>distance?3.1:1.30;
       const travel=(fit-distance)*(1-Math.exp(-Math.max(0,dt)*settle));
       return Math.max(required,distance+clamp(travel,-2.6*dt,4.2*dt));
+    }
+    if(site.privateKitchen && !inPalace){
+      // In a close-up the target and distance move with the hands and the rice.
+      // Recheck that moving sightline. Keep its angle while the work remains visible.
+      const movingLens=detail && (priorPhase!==frame.phase || frame.time-lastSightCheck>=.25);
+      if(!privateView || cut || priorFixed!==fixedView || movingLens){
+        const preferred=Math.atan2(frontX,frontZ),pitch=out.y;
+        const raised=(point,height)=>new THREE.Vector3(point[0],point[1]+height,point[2]);
+        const targets=detail
+          ? [raised(frame.focus,.10),...frame.hands.map(hand=>raised(hand,.04)),
+             ...(piece?[raised(piece.position,.05)]:[])]
+          : [raised(frame.hero,1),raised(frame.focus,.10),...frame.hands.map(hand=>raised(hand,0)),
+             raised(mortar,.58),raised(stove,.46),raised(bowlRest,.08),raised(frame.worktops[0],.10)];
+        for(const point of targets)group.localToWorld(point);
+        const currentTarget=target.clone();
+        if(fixedView)target.copy(desired);
+        privateSight??=visibleWorkArea(scene,group,layout,undefined,18,true);
+        function scoreView(yaw,height){
+          out.set(Math.sin(yaw),height,Math.cos(yaw));
+          const d=fitView(!detail);
+          group.localToWorld(eye.copy(out).multiplyScalar(d).add(target));
+          return targets.filter(point=>privateSight(point,eye)).length;
+        }
+        let best=privateView && !cut && priorFixed===fixedView ? scoreView(privateView.yaw,privateView.height) : -1;
+        if(best<targets.length){
+          for(const height of [pitch,1.05]) {
+            for(const angle of [0,.48,-.48,.93,-.93,1.5,-1.5,2.2,-2.2,Math.PI]){
+              const yaw=preferred+angle,clear=scoreView(yaw,height);
+              if(clear>best){best=clear;privateView={yaw,height};}
+              if(clear===targets.length)break;
+            }
+            if(best===targets.length)break;
+          }
+        }
+        target.copy(currentTarget);
+        priorFixed=fixedView;priorPhase=frame.phase;lastSightCheck=frame.time;
+      }
+      out.set(Math.sin(privateView.yaw),privateView.height,Math.cos(privateView.yaw));
+    }else if(inPalace){
+      const pitch=out.y,preferred=Math.atan2(frontX,frontZ);
+      if(roomYaw===null || cut){
+        const order=[0,.28,-.28,.57,-.57,.9,-.9,1.3,-1.3,1.7,-1.7,Math.PI];
+        let best=-Infinity;
+        for(const delta of order){
+          const yaw=preferred+delta;
+          out.set(Math.sin(yaw),pitch,Math.cos(yaw));
+          const d=fitView(),probe=new THREE.Vector3();
+          let clearance=d;
+          for(let along=.50;along<=d+.18;along+=.14){
+            group.localToWorld(probe.copy(out).multiplyScalar(along).add(target));
+            if(palaceSolid(probe.x,probe.z,probe.y-.10,PALACE_BED,.22,.12)){clearance=along-.30;break;}
+          }
+          const score=clearance/d-.10*Math.abs(delta);
+          if(score>best){best=score;roomYaw=yaw;}
+          if(clearance===d)break;
+        }
+      }
+      out.set(Math.sin(roomYaw),pitch,Math.cos(roomYaw));
     }
     distance=fitView();
     priorDetail=detail;priorAspect=camera.aspect;
@@ -209,6 +278,7 @@ export function createCookingStage(scene,site) {
     dispose() {
       for(const [mat,visible] of parked) mat.visible=visible;
       parked.clear();
+      for(const [object,visible] of fittings)object.visible=visible;
       group.removeFromParent();
     },
   };

@@ -1,15 +1,23 @@
 // The unfinished frame is assembled from the very members the permanent
 // structure will use. It is scenery until the final placement transaction.
 import {Group,Mesh,Box3,Vector3,Raycaster} from './vendor/three.module.min.js';
+import {regionalGeometry} from './p5-build-art.js';
+import {packagePlan} from './p5-build-plan.js';
 import {assemblyParts} from './homestead-assembly-parts.js';
 import {homesteadFinish} from './homestead-pigment.js';
 import {BUILD_MODULES} from './living-build-state.js';
 
 export function makeJoinerySite(parent,site){
-  const group=new Group(),material=homesteadFinish(),parts=assemblyParts(site.kind,site.terrain,site);
+  const d=BUILD_MODULES[site.kind],group=new Group(),material=homesteadFinish();
+  const regionalPart=row=>{
+    const def=BUILD_MODULES[row.kind],geometry=regionalGeometry(row.kind,row);geometry.computeBoundingBox();
+    return {geometry,label:def.name,bounds:{min:geometry.boundingBox.min.toArray()},row};
+  };
+  const parts=d.part==='package'?packagePlan(d).map(regionalPart):d.part?[regionalPart({kind:site.kind,x:0,z:0,yaw:0})]:assemblyParts(site.kind,site.terrain,site);
   group.name='組みかけの建物';parent.add(group);
   const members=parts.map(part=>{
     const m=new Mesh(part.geometry,material);m.name=part.label;
+    if(part.row){m.position.set(part.row.x,0,part.row.z);m.rotation.y=part.row.yaw;}
     m.castShadow=m.receiveShadow=true;group.add(m);return m;
   });
   const lower=parts.reduce((y,p)=>Math.min(y,p.bounds.min[1]),0);
@@ -19,7 +27,8 @@ export function makeJoinerySite(parent,site){
   const floor=site.parentId && site.structures?.find(s=>s.id===site.parentId);
   if(floor){
     for(const s of site.structures.filter(s=>s===floor || s.parentId===floor.id)){
-      for(const part of assemblyParts(s.kind,s.terrain)){
+      const contextParts=BUILD_MODULES[s.kind]?.part?[regionalPart({kind:s.kind,x:0,z:0,yaw:0})]:assemblyParts(s.kind,s.terrain);
+      for(const part of contextParts){
         const m=new Mesh(part.geometry,material);
         m.position.set(s.x-site.x,s.y-site.y,s.z-site.z);
         m.position.applyAxisAngle(new Vector3(0,1,0),-(site.yaw||0));

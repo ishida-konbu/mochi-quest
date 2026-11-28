@@ -15,16 +15,16 @@ export function benchLocal([x,y,z]){
 export function benchFrame(kitchen){
   return {...worktopPoint(kitchen,benchX,benchZ),yaw:kitchen.yaw+BENCH_YAW};
 }
-export const DANGO_STALL=[6,-78.2,1.35];
+export const DANGO_STALL=[5,-74.7,1.75];
 export const MARKET_STOCK_Z=-1.14;
 export const MARKET_STOCK_TOP=.91;
 export const MARKET_GRILL_TOP=.64;
 export const WORKTOPS = Object.freeze({
-  'river-mortar': { x: 5.8, z: 65.3, yaw: Math.PI, width: 1.55, depth: .645 },
-  'terraces-mortar': { x: 150.4, z: 95.5, yaw: .12, width: 1.55, depth: .645 },
+  'river-mortar': { x: 5.8, z: 67.5, yaw: Math.PI-.10, width: 1.55, depth: .645 },
+  'terraces-mortar': { x: 150.4, z: 94, yaw: .12, width: 1.55, depth: .645 },
 });
 export const HERB_PATCH = {x: -6.8, z: 67.9};
-export const RICE_BASKET = {x: 164.2, z: 97.1};
+export const RICE_BASKET = {x: 140.7, z: 90.6};
 export const RICE_SHOP = {x: 146.5, z: 90.6};
 export const MALLET_HANDLE_END = .94;
 // The original slim grip lies along the middle plank of the lid.
@@ -66,28 +66,31 @@ export function groundCookware(table,tableY=0,ground){
   const mortarFoot=Array.from({length:12},(_,i)=>[.303*Math.sin(Math.PI*i/6),.303*Math.cos(Math.PI*i/6)]);
   const stoveFoot=[[-.305,-.295],[-.305,.295],[.305,.295],[.305,-.295]];
   const [mx,,mz]=MALLET_RACK;
-  return {mortar:vessel(-3.28,-.04,mortarFoot),stove:vessel(-2.16,.26,stoveFoot),mortarFoot,stoveFoot,matHeight,
+  return {mat:table?.mat??COOKING_MAT,mortar:vessel(-3.28,-.04,mortarFoot),stove:vessel(-2.16,.26,stoveFoot),mortarFoot,stoveFoot,matHeight,
     malletRack:[mx,matHeight(mx,mz)+MALLET_RACK[1],mz],malletYaw:-.48,
     bowlRest:[-4.22,matHeight(-4.22,.54)+.335,.54]};
 }
 
-export function addCookwareSolids(table, floor, put, ground) {
+export function addCookwareSolids(table, floor, put, ground, equipment,style) {
   function solid(u,v,rx,rz,bottom,top,kind) {
     const {x,z}=worktopPoint(table,u,v);
     put(x,z,rx,rz,table.yaw,floor+top,kind,true,0,floor+bottom);
   }
   const {mortar,stove,malletRack,malletYaw,bowlRest,matHeight}=groundCookware(table,floor,ground);
   const [mx,my,mz]=mortar,[sx,sy,sz]=stove,[bx,by,bz]=bowlRest;
-  solid(mx,mz,.365,.365,my-.12,my+.545,'oval');
-  solid(sx,sz,.305,.295,sy-.12,sy+.036,'box');
-  solid(sx,sz,.263,.263,sy+.036,sy+.46,'oval');
-  solid(bx,bz,.185,.185,matHeight(bx,bz),by,'oval');
-  for(const dz of [0,.39]){
+  if(equipment?.mortar!==false)solid(mx,mz,.365,.365,my-.12,my+.545,'oval');
+  if(equipment?.stove!==false)solid(sx,sz,.305*(style?.spread??1),.295*(style?.spread??1),sy-.12,sy+.036,'box');
+  if(equipment?.stove!==false){
+    if(style)solid(sx,sz,.25*style.spread,.224*style.spread,sy+.036,sy+.179,style.firebox==='clay'?'oval':'box');
+    solid(sx,sz,style?.269:.263,style?.269:.263,sy+.036,sy+.46,'oval');
+  }
+  if(equipment?.bench!==false)solid(bx,bz,.185,.185,matHeight(bx,bz),by,'oval');
+  if(equipment?.mortar!==false)for(const dz of [0,.39]){
     const [x,y,z]=malletRack;
     const u=x+Math.sin(malletYaw)*dz,v=z+Math.cos(malletYaw)*dz;
     solid(u,v,.10,.10,matHeight(u,v),y-.04,'box');
   }
-  const m=COOKING_MAT;
+  const m=table.mat??COOKING_MAT;
   solid((m.left+m.right)/2,(m.back+m.front)/2,(m.right-m.left)/2,(m.front-m.back)/2,-Infinity,0,'rushMat');
 }
 

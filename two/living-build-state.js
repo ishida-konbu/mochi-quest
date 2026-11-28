@@ -2,8 +2,12 @@ import { RESOURCES } from './living-resources.js';
 import { validCraftState } from './living-craft.js';
 import { WORLD_BOUND } from './geography.js';
 
+import {REGIONAL_MODULES} from './p5-build-catalog.js';
+import {REGIONAL} from './p5-catalog.js';
+
 const module = (name,wood,coins,width,depth) => Object.freeze({name,wood,coins,width,depth});
 export const BUILD_MODULES = Object.freeze({
+  ...REGIONAL_MODULES,
   camp: module('旅の野営地',2,0,2,2),
   hut: module('板張りの小屋',10,4,3.7,3.3),
   floor: module('板床',3,0,3.2,2.8),
@@ -15,9 +19,9 @@ export const BUILD_MODULES = Object.freeze({
   stand: module('無人の餅売り棚',2,6,1.78,1.08),
 });
 export const HEIGHT_STEP=.2, MAX_HEIGHT_STEPS=12;
-export const CAMP_RADIUS = 24, MAX_STRUCTURES = 48, MAX_CAMPS = 3, MAX_WOOD = Number.MAX_SAFE_INTEGER;
-export const MARKET_REGIONS = ['river','terraces','market'];
-export const CAMP_REGIONS = [...MARKET_REGIONS,'coast','spring','snow','moon','autumn','dawn','shrine'];
+export const CAMP_RADIUS = 24, MAX_STRUCTURES = 512, MAX_CAMPS = 3, MAX_WOOD = Number.MAX_SAFE_INTEGER;
+export const MARKET_REGIONS = Object.keys(REGIONAL).filter(id=>!REGIONAL[id].secret);
+export const CAMP_REGIONS = [...MARKET_REGIONS,'peach','ryugu'];
 export const ATTACHMENTS = ['posts','wall','roof'];
 export function chestOnFloor(floor) {
   const c=Math.cos(floor.yaw), s=Math.sin(floor.yaw);
@@ -70,6 +74,7 @@ export function validBuildState(world) {
         ![s.x,s.y,s.z,s.yaw].every(Number.isFinite) || Math.abs(s.x)>=WORLD_BOUND || Math.abs(s.z)>=WORLD_BOUND ||
         Math.abs(s.y)>1000 || Math.abs(s.yaw)>Math.PI*2 || !['plain','slope','bank','snow'].includes(s.terrain) ||
         !(s.kind==='stand'?MARKET_REGIONS:CAMP_REGIONS).includes(s.regionId)) return false;
+    if(REGIONAL_MODULES[s.kind]){byId.set(s.id,s);continue;}
     if (s.heightSteps!==undefined && (s.parentId || s.foundationWood===undefined || !amount(s.heightSteps,0,MAX_HEIGHT_STEPS)))return false;
     if (s.entryBay!==undefined) {
       const kinds=s.heightSteps?['floor','camp','stand','chest']:['floor','camp'];
@@ -84,6 +89,7 @@ export function validBuildState(world) {
   }
   if(camps>MAX_CAMPS)return false;
   for(const s of world.structures) {
+    if(REGIONAL_MODULES[s.kind])continue;
     if (s.kind==='camp' || s.kind==='stand') {
       if(s.campId)return false;
       if(s.parentId){

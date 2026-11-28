@@ -24,7 +24,7 @@ test('the founding bed moves inside its own hut, travels with the deck and retai
   assert.ok(!setBeddingGrade(w,c.id,5).ok);
   assert.ok(!surveySite(w,'camp',deck).ok);
   assert.ok(moveStructureGroup(w,[deck.id],{dx:.5,dz:.1,heightSteps:-1,yaw:.08}).ok);
-  const restored=readLivingWorld(14,structuredClone(w));
+  const restored=readLivingWorld(15,structuredClone(w));
   assert.ok(restored && validBuildLand(restored));
   const indoors=restored.structures.find(s=>s.id===c.id),base=restored.structures.find(s=>s.id===deck.id);
   assert.equal(indoors.parentId,deck.id);assert.equal(indoors.beddingGrade,3);
@@ -43,9 +43,9 @@ test('imported furniture accepts engine rounding on a turned floor and rejects a
   for(const kind of ['camp','chest']){
     const exported=structuredClone(w),part=exported.structures.find(s=>s.kind===kind);
     part.x+=4*Number.EPSILON*Math.abs(part.x);
-    assert.ok(readLivingWorld(14,exported));
+    assert.ok(readLivingWorld(15,exported));
     part.x+=.00001;
-    assert.equal(readLivingWorld(14,exported),null);
+    assert.equal(readLivingWorld(15,exported),null);
   }
 });
 test('hut doors, graded covers and the night clock preserve the walk up, lie down, tuck and wake sequence',()=>{
@@ -144,9 +144,29 @@ test('the actual travelling skin keeps its volume through the tuck, sleep and ri
     const seat={...sleepSeat(layout===true,full),y:.13},motion=sleepMotion([seat,seat],0,0);
     const root=new T.Group(),mat=campMattress(layout),actor=createSleeper(root,{mode,buffs:{full}},mat);
     const quilt=campCover(3,true,mat),tip=new T.Vector3();let standing=0,held=0;
+    let referenceEdges;
+    const a=new T.Vector3(),b=new T.Vector3();
     for(const time of [0,1.42,1.95,2.25,2.55,2.86,3.12,3.40,3.75,4.33,6.05,8.65,9.68,10.4,10.66,11.38,13.2]){
       const f=motion.sample(time),surf=actor.update(f,.06);root.updateMatrixWorld(true);
       const body=root.getObjectByName('Nikkori');
+      if(layout===true){
+        // Volume alone misses a thin triangular spike between the palm and
+        // cheek. Measure the actual skinned edges against the traveller at rest.
+        const indices=body.geometry.index.array;
+        if(!referenceEdges){
+          referenceEdges=[];
+          for(let i=0;i<indices.length;i+=3)for(let j=0;j<3;j++){
+            const u=indices[i+j],v=indices[i+(j+1)%3];
+            if(u>=v)continue;
+            const length=body.getVertexPosition(u,a).distanceTo(body.getVertexPosition(v,b));
+            if(length>.025)referenceEdges.push([u,v,length]);
+          }
+        }
+        for(const [u,v,length] of referenceEdges){
+          const posed=body.getVertexPosition(u,a).distanceTo(body.getVertexPosition(v,b));
+          assert.ok(posed<4*length,mode+' spiked a skin edge at '+time);
+        }
+      }
       const reclined=f.recline>.98;
       const onMat=reclined || layout===true;
       const volume=skinVolume(body,layout,onMat)+(mode==='kagami'?skinVolume(root.getObjectByName('鏡餅・福重ね').children[0],layout,onMat):0);

@@ -29,18 +29,35 @@ export function buildGroundHit(ray,above=0,height=terrainContactHeight) {
   return null;
 }
 
-function boxCorners(mesh){
-  const g=mesh.geometry;
-  if(!g.boundingBox)g.computeBoundingBox();
-  const {min,max}=g.boundingBox,points=[];
+// Full plans are Groups. Cache their extent in their own coordinate system
+// so drag selection and the corner guides follow the rotated survey plot.
+const compoundBounds=new WeakMap();
+export function buildBoxCorners(mesh){
+  let bounds=mesh.geometry?.boundingBox;
+  if(mesh.geometry&&!bounds){mesh.geometry.computeBoundingBox();bounds=mesh.geometry.boundingBox;}
+  if(!bounds){
+    bounds=compoundBounds.get(mesh);
+    if(!bounds){
+      bounds=new T.Box3();
+      const inverse=mesh.matrixWorld.clone().invert(),relative=new T.Matrix4(),partBounds=new T.Box3();
+      mesh.traverse(child=>{
+        const g=child.geometry;if(!g||child===mesh.userData.foundation)return;
+        if(!g.boundingBox)g.computeBoundingBox();
+        relative.multiplyMatrices(inverse,child.matrixWorld);
+        bounds.union(partBounds.copy(g.boundingBox).applyMatrix4(relative));
+      });
+      compoundBounds.set(mesh,bounds);
+    }
+  }
+  const {min,max}=bounds,points=[];
   for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
     points.push(new T.Vector3(x,y,z).applyMatrix4(mesh.matrixWorld));
   }
   return points;
 }
 function objectCorners(mesh){
-  const corners=boxCorners(mesh);
-  if(mesh.userData.foundation)corners.push(...boxCorners(mesh.userData.foundation));
+  const corners=buildBoxCorners(mesh);
+  if(mesh.userData.foundation)corners.push(...buildBoxCorners(mesh.userData.foundation));
   return corners;
 }
 const cross=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
@@ -109,8 +126,9 @@ export function createBuildEditorViewport({scene,camera,canvas,world,draw}){
   }
   function dimensions(){
     const a=layout.canvas,b=layout.surface,tan=Math.tan(camera.fov*Math.PI/360);
-    const width=b.width<500 ? 7.8 : 10.6;
-    return zoom*Math.max(width/(2*tan*camera.aspect*b.width/a.width),6.1/(2*tan*b.height/a.height));
+    const width=Math.max(b.width<500?7.8:10.6,session.span??0);
+    const height=Math.max(6.1,(session.span??0)*.78);
+    return zoom*Math.max(width/(2*tan*camera.aspect*b.width/a.width),height/(2*tan*b.height/a.height));
   }
   function eyePosition(angle){
     const d=dimensions(),run=d*Math.cos(pitch),x=target.x+Math.sin(angle)*run,z=target.z+Math.cos(angle)*run;
@@ -162,7 +180,7 @@ export function createBuildEditorViewport({scene,camera,canvas,world,draw}){
     for(const mesh of active){
       mesh.updateWorldMatrix(true,true);
       frameBounds.expandByObject(mesh);
-      const corners=boxCorners(mesh);
+      const corners=buildBoxCorners(mesh);
       feet.push(mesh.position);
       // Mark the exact authored footprint instead of a shared north-aligned box.
       for(const [a,b] of [[0,1],[0,4],[4,5],[1,5],[2,3],[2,6],[6,7],[3,7],[0,2],[1,3],[4,6],[5,7]]){
@@ -365,7 +383,7 @@ export function createBuildEditorViewport({scene,camera,canvas,world,draw}){
     if(!session)return;
     selected=state.selectedIds??[];range=Boolean(state.range);showGrid=Boolean(state.grid);
     const sites=state.ghosts??[];
-    world.setBuildEditorHidden(sites.map(s=>s.id).filter(Boolean));
+    world.setBuildEditorHidden([...sites.map(s=>s.id).filter(Boolean),...(state.hiddenIds??[])]);
     ghosts=world.setBuildingPreviews(sites);
     if(!layout)return;
     localGuides();

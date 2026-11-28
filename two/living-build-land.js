@@ -1,7 +1,12 @@
+import {frameBounds} from './p55-free-frame.js';
+import {REGIONAL_MODULES} from './p5-build-catalog.js';
+import {measureRegional,bathApronAt} from './p5-build-survey.js';
+import {localVisible} from './p5-lessons.js';
+import {regionalSiteOverlap,ryuguWorkShore} from './p5-sites.js';
 import { BOUND, REGIONS, TIMBER_TREES, timberWood, BUILDINGS, nearRoad, terrainContactHeight, waterSurfaceAt, staticVolumeAt, terrainMeshHeight, treeGround, regionAt, wrapDelta } from './terrain.js';
 import { BUILD_MODULES, CAMP_REGIONS, MARKET_REGIONS, CAMP_RADIUS, ATTACHMENTS, HEIGHT_STEP, MAX_HEIGHT_STEPS, bedOnFloor, chestOnFloor } from './living-build-state.js';
 import { LIVING_SITES } from './living-sites.js';
-import { STORY_SITES } from './story-sites.js';
+import { STORY_SITES, storyLandParcels } from './story-sites.js';
 import { WAYSIDE_SITES } from './wayside-hut-layout.js';
 import { portReserved } from './seaport-layout.js';
 import { reservedScenery } from './retreat-layout.js';
@@ -96,14 +101,15 @@ function inRectangle(p,q,w,d,pad=0) {
 }
 export function stumpCovered(world,tree) {
   return world.structures.some(s=>{
-    if(s.parentId || buildDistance(tree,s)>(s.heightSteps?14:4))return false;
-    if(inRectangle(tree,s,BUILD_MODULES[s.kind].width,BUILD_MODULES[s.kind].depth,.08))return true;
+    if(s.parentId || buildDistance(tree,s)>(s.frame||s.heightSteps?14:4))return false;
+    const bounds=frameBounds(BUILD_MODULES[s.kind],s);
+    if(inRectangle(tree,s,bounds.width,bounds.depth,.08))return true;
     return outsideTreads(s,entryFlight(s.kind,s)).some(r=>inRectangle(tree,r,r.w,r.d,.08));
   });
 }
 function footprint(s,kind) {
   const def=BUILD_MODULES[kind==='floor'?'hut':kind];
-  return {...s,w:def.width,d:def.depth};
+  const bounds=frameBounds(def,s);return {...s,w:bounds.width,d:bounds.depth};
 }
 function overlap(a,b) {
   const dx=a.x-b.x,dz=a.z-b.z,ang=a.yaw-b.yaw,co=Math.abs(Math.cos(ang)),sn=Math.abs(Math.sin(ang));
@@ -126,8 +132,9 @@ export function routeBlocked(state,p,r) {
   }
   return false;
 }
-function protectedPlot(p,r,region){
-  return STORY_SITES.some(s=>buildDistance(p,s)<10+r) || WAYSIDE_SITES.some(s=>buildDistance(p,s)<8+r) ||
+function protectedPlot(p,r,region,restoring){
+  return storyLandParcels.some(s=>buildDistance(p,s)<10+r) ||
+    (!restoring && STORY_SITES.some(s=>buildDistance(p,s)<5+r)) || WAYSIDE_SITES.some(s=>buildDistance(p,s)<8+r) ||
     LIVING_SITES.some(s=>buildDistance(p,s)<4+r) || buildDistance(region,p)<12+r ||
     (region.id==='shrine' && buildDistance(region,p)<35+r) ||
     (region.id==='autumn' && inRectangle(p,{x:279,z:-123},32,15,r)) ||
@@ -136,20 +143,23 @@ function protectedPlot(p,r,region){
 function clearRaisedTread(world,site,t,state){
   const p=localPoint(site,t.x,t.z),r=Math.hypot(t.w,t.d)/2,region=REGIONS[regionAt(p.x,p.z)];
   if(Math.abs(p.x)+r>=BOUND || Math.abs(p.z)+r>=BOUND || nearRoad(p.x,p.z,r+3.5) ||
-     !CAMP_REGIONS.includes(region.id) || protectedPlot(p,r,region) || portReserved(p.x,p.z) ||
+     !CAMP_REGIONS.includes(region.id) || protectedPlot(p,r,region,state?.restoringBuild) || portReserved(p.x,p.z) ||
      reservedScenery(p.x,p.z) || routeBlocked(state,p,r))return false;
   const y=terrainContactHeight(p.x,p.z);
   return y-waterSurfaceAt(p.x,p.z)>=.30 && !staticVolumeAt(p.x,p.z,y+.03,r,site.y+t.top-y+1.7,true) &&
     !nearbyTrees(p,r+2).some(t=>buildDistance(p,t)<=r+Math.min(2,t.h*.19) && !world.felledTrees.includes(timberId(t)));
 }
-function groundSurvey(world,kind,p,state,legacyFoundation) {
-  const def=BUILD_MODULES[kind==='floor'?'hut':kind], r=.5*Math.hypot(def.width,def.depth);
+export function groundSurvey(world,kind,p,state,legacyFoundation) {
+  const def=frameBounds(BUILD_MODULES[kind==='floor'?'hut':kind],p), r=.5*Math.hypot(def.width,def.depth);
   const region=REGIONS[regionAt(p.x,p.z)];
+  if(!state?.restoringBuild && (regionalSiteOverlap(p.x,p.z,r,world) || world.plots?.some(plot=>buildDistance(plot,p)<r+1.7)))return failure('市の店先や畑、職人の仕事場を空けてください。');
+  if(['peach','ryugu'].includes(region.id) && !localVisible(world,region.id,region.id))return failure('この土地ではまだ普請の許しを得ていません。');
+  if(region.id==='ryugu'&&!ryuguWorkShore(p.x,p.z,r))return failure('普請は許しを受けた浜の乾いた土地で行います。');
   if(!CAMP_REGIONS.includes(region.id))return failure('この土地では野営や出店の許しがありません。桜川・棚田・蔵町の郊外などで探してください。');
-  if(kind==='stand' && !MARKET_REGIONS.includes(region.id))return failure('餅の売り棚は桜川・棚田・蔵町に立てられます。');
+  if(kind==='stand' && !MARKET_REGIONS.includes(region.id))return failure('餅の売り棚は交易を行う十五景の郊外に立てられます。');
   if(Math.abs(p.x)+r>=BOUND || Math.abs(p.z)+r>=BOUND)return failure('ここは海図の境です。島の内側を選んでください。');
   if(nearRoad(p.x,p.z,r+3.5))return failure('ここは街道と荷車の通り道です。道端からもう少し離れてください。');
-  if(protectedPlot(p,r,region))
+  if(protectedPlot(p,r,region,state?.restoringBuild))
     return failure('ここは村の仕事場や旅人の立ち寄る場所です。外の空き地を探してください。');
   if(routeBlocked(state,p,r))return failure('住人や動物が使う場所です。歩く道を空けてください。');
   for(const tree of nearbyTrees(p,r+3)) {
@@ -177,7 +187,7 @@ function groundSurvey(world,kind,p,state,legacyFoundation) {
     lo=Math.min(lo,pier.groundY);hi=Math.max(hi,pier.groundY);
   }
   const relief=hi-lo, lift=(p.heightSteps??0)*HEIGHT_STEP, y=hi+(bank?.09:.015)+lift;
-  if(samples.some(q=>staticVolumeAt(q.x,q.z,q.y+.05,.38,3.7+lift+(legacyFoundation?0:hi-q.y),true)))
+  if(samples.some(q=>staticVolumeAt(q.x,q.z,q.y+.05,.38,(p.frame?p.frame.height+p.frame.rise+.26:3.7)+lift+(legacyFoundation?0:hi-q.y),true)))
     return failure('岩や建物、木の枝がかかっています。何もない地面を探してください。');
   const terrain=region.id==='snow'?'snow':bank?'bank':relief>.18?'slope':'plain';
   return {ok:true,...p,y,regionId:region.id,terrain,relief,
@@ -185,6 +195,7 @@ function groundSurvey(world,kind,p,state,legacyFoundation) {
 }
 export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChest=true,reservedRoots=[],carriedCamp}={}) {
   if(!Object.hasOwn(BUILD_MODULES,kind) || !pose || ![pose.x,pose.z,pose.yaw??0].every(Number.isFinite))return failure('地面を選んでください。');
+  if(REGIONAL_MODULES[kind])return measureRegional(world,REGIONAL_MODULES[kind],pose,{state},groundSurvey,BUILD_MODULES);
   const source=sourceRecord ?? (excludeId && world.structures.find(s=>s.id===excludeId));
   const heightSteps=pose.heightSteps??source?.heightSteps??0;
   if(!Number.isSafeInteger(heightSteps) || heightSteps<0 || heightSteps>MAX_HEIGHT_STEPS)return failure('基礎の高さは地面から0〜2.4 mで調整できます。');
@@ -239,6 +250,7 @@ export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChe
     const other=footprint(s,s.kind);
     const flight=entryFlight(s.kind,s);
     neighbours.push(other,...outsideTreads(s,flight));
+    const apron=bathApronAt(REGIONAL_MODULES[s.kind],s);if(apron)neighbours.push(apron);
   }
   if(neighbours.some(rect=>overlap(root,rect)))return failure('別の設備と重なります。少し離して置いてください。');
   const flights=entryFlights(kind,site);

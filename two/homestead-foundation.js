@@ -98,7 +98,7 @@ export function entryFlight(kind,site){
 }
 
 export function foundationMembers(kind,site){
-  if(!site || site.parentId || !Object.hasOwn(stock,kind))return [];
+  if(!site || site.parentId || site.frame || !Object.hasOwn(stock,kind))return [];
   const piers=foundationPiers(kind,site);
   // Existing saves predate the quote. Recreate visible timber from ground
   // contacts, also when a previously charged support has been reused uphill.

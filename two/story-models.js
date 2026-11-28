@@ -176,8 +176,10 @@ function fauna(root,type,phase){
 }
 export function createStoryCharacter(character,{festivalGuest=false}={}){
   const root=new T.Group();root.name=character.name;
-  const type=kinds[character.species], number=(character.id.match(/\d+/g)||[0,0]).map(Number);
-  const index=number[0]*7+number[1],phase=index*.752;
+  const type=kinds[character.species],number=character.id.match(/\d+/g);
+  const index=number?.length>=2?Number(number[0])*7+Number(number[1]):
+    Array.from(character.id).reduce((seed,letter)=>(seed*31+letter.codePointAt(0))%997,0);
+  const phase=index*.752;
   let pose;
   if(['bream','octopus','seaTurtle'].includes(type)){
     if(festivalGuest && type!=='seaTurtle'){

@@ -23,9 +23,9 @@ export const LIVING_SITES=Object.freeze([
   workshop('river-mortar','river','桜川の共同臼','共同臼で餅を作る'),
   site('river-yomogi','river','gather','渡し場のよもぎ原',HERB_PATCH,'よもぎを摘む'),
   workshop('terraces-mortar','terraces','棚田の共同臼','共同臼で餅を作る'),
-  site('terraces-farmer','terraces','shop','稲架の米売り場',{x:RICE_SHOP.x,z:RICE_SHOP.z+1.12},'棚田の米を買う'),
-  site('terraces-share','terraces','gather','棚田の分け米籠',{x:RICE_BASKET.x,z:RICE_BASKET.z+1.05},'分け米をいただく'),
-  site('market-grocer','market','shop','蔵町の菜の露店',stall(0),'餅の材料を買う'),
+  site('terraces-farmer','terraces','shop','棚田の米市の米屋',{x:RICE_SHOP.x,z:RICE_SHOP.z+1.12},'棚田の米を買う'),
+  site('terraces-share','terraces','gather','棚田の米市の分け米籠',{x:RICE_BASKET.x,z:RICE_BASKET.z+1.05},'分け米をいただく'),
+  site('market-grocer','market','shop','蔵町の市の菜の露店',stall(0),'餅の材料を買う'),
   site('market-share','market','gather','茶の露店の振る舞い豆',stall(5),'炒り大豆を分けてもらう'),
   workshop('market-mortar','market','蔵町の団子屋','団子屋で餅を作る'),
 ]);

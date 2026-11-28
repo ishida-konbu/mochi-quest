@@ -6,6 +6,8 @@ import { InkForm, surface } from './ryugu-ink.js';
 import { brushWash, surfaceGrain } from './scroll-sculpt.js';
 import { residentRobeSurface } from './resident-art.js';
 import { tablePlan, hullStrake, waveBracket } from './story-table-plan.js';
+import {makeThinPastry} from './p55-enrobed-pastry.js';
+import {makeFoxPocket} from './p55-fox-pocket.js';
 import { regionalVessel, dressRegionalTable } from './story-tableware.js';
 
 const tau = 2 * Math.PI, { sin, cos, abs, sqrt } = Math;
@@ -259,15 +261,6 @@ function steamedLayer(f,index,col,tile){
   },col,tile);
   grid(f,72,12,(u,v)=>{const a=tau*u,[x,z]=contour(a);return [x*v*.981,low+hh+.003+.0012*(1-v*v)+edge(a)*v,z*v*.981];},col,tile);
 }
-function tuckedPeach(f){
-  // The seam is formed by the dough itself; the hairline of pink lies in its furrow.
-  grid(f,64,30,(u,v)=>{
-    const a=tau*u,h=Math.PI*v,c=cos(a),s=sin(a),r=sin(h)**.86;
-    const fork=.010*Math.exp(-22*c*c)*Math.max(0,-cos(h))**1.3;
-    return [.149*r*c*(1+.028*s),.100*(1-Math.sign(cos(h))*abs(cos(h))**.78)-fork,.131*r*s];
-  },'#fff6e4','peachJam');
-  stroke(f,[[.008,.170,-.082],[.002,.188,-.031],[-.002,.190,.016],[-.011,.180,.073],[-.008,.160,.095]],[.0005,.0011,.0021,.0019,.0003],'#cc8c79');
-}
 function halfPounded(f){
   // Pressure compresses the lower grains. The loose long kernels turn tangentially around the top.
   dough(f,.127,.080,.111,'#fff7e1');
@@ -308,6 +301,8 @@ function furledBamboo(f){
   stroke(f,[[-.022,.123,0],[-.065,.164,.028],[-.091,.151,.040],[-.025,.125,.009],[.008,.147,-.043],[.042,.125,-.073]],[.004,.006,.004,.006,.005,.001],straw);
 }
 function food(parent,scene){
+  if(scene===4||scene===12){parent.add(makeThinPastry(scene===4?'spring.yusteam':'peach.thinWrap'));return;}
+  if(scene===15){parent.add(makeFoxPocket());return;}
   const skin=modelFood(parent,cakeNames[scene],scene,f=>{
     switch(scene){
       case 1:
@@ -322,8 +317,6 @@ function food(parent,scene){
         }
         for(let j=0;j<6;j++){const x=-.114+j*.044,y=.032+.022*((j*7)%4);f.oval([x,y,.113],[.016,.010,.0035],j%2?'#ad773b':'#d9b16e',[0,0,j*.59],'rice');}
         break;
-      case 4:
-        dough(f,.183,.043,.114,'#fff6dc');break;
       case 5: halfPounded(f);break;
       case 6: f.wrapTile='kombu';wrappedRice(f,.354,.120,.044,.29,'#9ca481','#ffffe2');break;
       case 7:
@@ -350,14 +343,12 @@ function food(parent,scene){
       case 11:
         for(let i=0;i<5;i++)steamedLayer(f,i,[white,'#bdcd9c','#f7e9c8','#b2c994',white][i],i%2?'matcha':'steamed');
         break;
-      case 12:tuckedPeach(f);break;
       case 13: dough(f,.142,.100,.135,'#d9eff9');break;
       case 14: {
         dough(f,.172,.084,.159,'#e6e2d2');grain(f,48,.159,.149,.084,'#726858');
         for(let i=0;i<8;i++){const a=tau*i/8;stroke(f,[[.016*cos(a),.168,.016*sin(a)],[.086*cos(a+.05),.163,.082*sin(a+.05)],[.148*cos(a),.145,.133*sin(a)]],[.0009,.0045,.0012],'#8c8170');}
         break;
       }
-      case 15: dough(f,.217,.049,.179,'#ffdf9d',1,'triangle');grain(f,16,.090,.077,.049,'#b08a56');break;
       case 16: f.wrapTile='kombu';wrappedRice(f,.43,.080,.054,.73,'#adad7b','#fffae3');break;
       case 17:
         dough(f,.174,.038,.151,'#efdda6');
@@ -1078,7 +1069,7 @@ export function createStoryFood(n){
 function stillWithPlate(g,n){
   const vessel=regionalVessel(n);g.add(vessel);
   const pastry=cake(n);
-  if(n===1)collect(pastry,'桜餅に敷いた舟形の葉',f=>leaf(f,0,0,0,.49,.137,-.33),0,-.010,0);
+  if(n===1)collect(pastry,'桜餅に敷いた舟形の葉',f=>leaf(f,0,0,0,.49,.137,-.33),0,-.010,0).userData.craftGeometry=true;
   add(g,pastry,0,vessel.userData.floor+(n===1?.012:.002),0,.19,1);
 }
 function driedDough(g){
@@ -1629,6 +1620,10 @@ export function createStoryStillLife(sceneNumber,chapterNumber=0,place){
     }
     return g;
   }
+  if(place==='market'){
+    serving(g,n,0,.03,y,2,1.1);
+    return g;
+  }
   const exhibits=arrangement(n,chapterNumber);
   if(!exhibits.length){
     for(let i=0;i<17;i++)serving(g,i+1,((i%6)-2.5)*.407,(Math.floor(i/6)-1)*.31,y,1,.50);
@@ -1653,7 +1648,7 @@ export function createStoryStillLife(sceneNumber,chapterNumber=0,place){
     add(g,main,-.56,y,-.035,-.08,1.20);
     add(g,createStoryEvidence(exhibits[1]),.17,y,.195,-.16,.91);
     if(exhibits[2])add(g,createStoryEvidence(exhibits[2]),.77,y,-.028,-.27,.88);
-    else serving(g,n,.85,-.065,y,2,1);
+    else if(place!=='court')serving(g,n,.85,-.065,y,2,1);
   }
   return g;
 }

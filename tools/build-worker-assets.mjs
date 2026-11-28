@@ -1,5 +1,6 @@
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -8,11 +9,12 @@ import { WORKER_ORIGIN } from '../two/journey-transfer.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist');
 const stage = await mkdtemp(join(root, '.worker-build-'));
-const files = [
+const unchangedMusic = new Set();
+const files = new Set([
   'index.html', 'library.css', 'kagami-preview.html',
   'one/index.html', 'style.css', 'main.js', 'actors.js', 'atlas.js', 'game.js', 'landscape.js', 'sound.js', 'ui.js',
-  'two/index.html', 'two/game.css', 'two/loading-v3.css', 'two/vendor/THREE-LICENSE.txt', 'audio/CREDITS.txt', 'audio/music/available.json',
-];
+  'two/index.html', 'two/loading-v3.css', 'two/vendor/THREE-LICENSE.txt', 'audio/CREDITS.txt', 'audio/music/available.json',
+]);
 
 // Only game assets and browser modules belong on the public origin.
 async function collect(directory, suffixes, nested) {
@@ -21,7 +23,7 @@ async function collect(directory, suffixes, nested) {
     const path = join(directory, entry.name);
     if (path === join('audio', 'music')) continue;
     if (nested && entry.isDirectory()) await collect(path, suffixes, true);
-    if (entry.isFile() && suffixes.some(suffix => entry.name.endsWith(suffix))) files.push(path);
+    if (entry.isFile() && suffixes.some(suffix => entry.name.endsWith(suffix))) files.add(path);
   }
 }
 
@@ -43,7 +45,7 @@ async function bundleJourney() {
   const [bundle] = result.outputFiles;
   const filename = basename(bundle.path);
   await writeFile(bundle.path, bundle.contents);
-  files.push(join('two', filename));
+  files.add(join('two', filename));
 
   const page = join(stage, 'two/index.html');
   const html = await readFile(page, 'utf8');
@@ -60,6 +62,8 @@ async function stageMusic([file, { sha256, bytes }]) {
     throw new Error('Invalid audio/music/available.json entry: ' + file);
   }
   const path = join('audio', 'music', file);
+  const target = join(stage, path);
+  const matches = data => data.length === bytes && createHash('sha256').update(data).digest('hex') === sha256;
   let data;
   try {
     data = await readFile(join(root, path));
@@ -71,23 +75,29 @@ async function stageMusic([file, { sha256, bytes }]) {
     if (!response.ok) throw new Error('Could not recover ' + file + ' from the live game: HTTP ' + response.status);
     data = Buffer.from(await response.arrayBuffer());
   }
-  if (data.length !== bytes || createHash('sha256').update(data).digest('hex') !== sha256) {
+  if (!matches(data)) {
     throw new Error('Game music does not match its release digest: ' + file);
   }
-  await writeFile(join(stage, path), data);
-  files.push(path);
+  // Repeated local previews can share the verified recordings already in dist.
+  const existing = await readFile(join(output,path)).catch(error=>{
+    if(error.code==='ENOENT')return null;
+    throw error;
+  });
+  if(existing && matches(existing))unchangedMusic.add(path);
+  else await writeFile(target,data);
+  files.add(path);
 }
 
 try {
   await collect('assets', ['.webp', '.png', '.svg'], true);
   await collect('audio', ['.mp3'], true);
-  await collect('two', ['.js'], false);
+  await collect('two', ['.js', '.css'], false);
   await collect('two/vendor', ['.js'], false);
   await collect('two/assets', ['.webp', '.glb', '.hdr'], true);
   for (const file of files) {
     const target = join(stage, file);
     await mkdir(dirname(target), { recursive: true });
-    await copyFile(join(root, file), target);
+    await copyFile(join(root, file), target, constants.COPYFILE_FICLONE);
   }
   await bundleJourney();
   const music = Object.entries(JSON.parse(await readFile(join(stage, 'audio/music/available.json'), 'utf8')));
@@ -99,20 +109,20 @@ try {
   // Rename individual files into place so a preview or concurrent build can
   // keep using the same asset directory without an empty-directory window.
   for (const file of files) {
+    if(unchangedMusic.has(file))continue;
     const destination = join(output, file);
     await mkdir(dirname(destination), { recursive: true });
     await rename(join(stage, file), destination);
   }
-  const allowed = new Set(files);
   async function prune(directory) {
     for (const entry of await readdir(join(output, directory), { withFileTypes: true })) {
       const relative = join(directory, entry.name);
       if (entry.isDirectory()) await prune(relative);
-      else if (!allowed.has(relative)) await rm(join(output, relative), { force: true });
+      else if (!files.has(relative)) await rm(join(output, relative), { force: true });
     }
   }
   await prune('');
-  console.log(`Built ${files.length} public files in dist/`);
+  console.log(`Built ${files.size} public files in dist/`);
 } finally {
   await rm(stage, { recursive: true, force: true });
 }

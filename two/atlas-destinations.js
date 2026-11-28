@@ -4,6 +4,10 @@ import { REST_SITES } from './rest-sites.js';
 import { REGIONS, SNOW_SPRING, regionAt } from './terrain.js';
 import { WAYSIDE_SITES } from './wayside-hut-layout.js';
 import { KIYOMIZU } from './kiyomizu-layout.js';
+import { marketsForWorld } from './p5-sites.js';
+import { localVisible } from './p5-people.js';
+import { canTrade } from './p5-trade.js';
+import { secretRegion } from './p5-resources.js';
 import { COURT } from './retreat-layout.js';
 import { HIGASHIYAMA, KITAYAMA } from './higashiyama.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
@@ -43,8 +47,17 @@ export function atlasDestinations(state) {
   for (const [id,site,name,glyph,category] of landmarks) {
     places.push({id:'landmark-'+id,x:site.x,z:site.z,kind:'landmark',region:nearest(site).id,name,glyph,category});
   }
+  const world=state.livingWorld??{},here=state.holdingsRegion??state.regionId;
+  const markets=marketsForWorld(world);
+  for(const shop of markets){
+    if(!canTrade(world,shop.region)||!localVisible(world,shop.region,here))continue;
+    const {id,name,x,y,z,kind,region}=shop;
+    places.push({id,name,x,y,z,kind,region,glyph:'市',category:'市',
+      ...(secretRegion(region)?{localScopes:[region]}:{})});
+  }
   const livingTypes = { workshop:['臼','公共工房'], shop:['市','食材の店'], gather:['採','採集'] };
   for (const site of LIVING_SITES) {
+    if(markets.some(shop=>shop.id===site.id))continue;
     const [glyph,category] = livingTypes[site.kind];
     places.push({...site,glyph,category});
   }

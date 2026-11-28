@@ -65,3 +65,25 @@ test('new and old map goals reopen at surveyed positions, and a custom pin retai
     assert.equal(restoreMapGoal({ kind: 'point', x, z: 0 }, destinations), null);
   }
 });
+
+test('the atlas only names a hidden market after local trade and disclosure allow it', () => {
+  const state={objects:[],livingWorld:{contacts:{}},holdingsRegion:'river'};
+  const markets=()=>atlasDestinations(state).filter(place=>place.category==='市');
+  assert.equal(markets().length,15);
+  for(const region of ['peach','ryugu']){
+    const contact={discovered:true,localIntroduced:true,tradePermission:false,exportPermission:false,publicDisclosurePermission:false};
+    state.livingWorld.contacts[region]=contact;
+    state.holdingsRegion=region;
+    const destination=()=>markets().find(place=>place.region===region);
+    assert.equal(destination(),undefined);
+    contact.tradePermission=true;
+    assert.deepEqual(destination().localScopes,[region]);
+    state.holdingsRegion='river';
+    assert.equal(destination(),undefined);
+    contact.exportPermission=true;
+    assert.equal(destination(),undefined);
+    contact.publicDisclosurePermission=true;
+    assert.equal(destination().kind,'shop');
+  }
+  assert.equal(markets().length,17);
+});

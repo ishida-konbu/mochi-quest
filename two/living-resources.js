@@ -1,3 +1,5 @@
+import { P5_RESOURCES } from './p5-resources.js';
+
 // Prices are for one bundle, quantities are grams, and the wallet is in mon.
 const foods = [
   ['rice', '白もち米', 100, 8, '#e9debd'],
@@ -11,8 +13,8 @@ const foods = [
   ['salt', '塩', 20, 2, '#e3e1cb'],
   ['bambooLeaf', '笹の葉', 20, 3, '#6b8257'],
 ];
-export const RESOURCES = Object.freeze(Object.fromEntries(foods.map(([id,name,amount,price,color]) =>
-  [id, Object.freeze({id,name,amount,price,color,unit:'g',limit:20000})])));
+export const RESOURCES = Object.freeze({...Object.fromEntries(Object.entries(P5_RESOURCES).filter(([,r])=>r.unit==='g')), ...Object.fromEntries(foods.map(([id,name,amount,price,color]) =>
+  [id, Object.freeze({id,name,amount,price,color,unit:'g',limit:20000})]))});
 export const GATHER_NODES = Object.freeze({
   'river-yomogi': {resource:'herb', amount:30, regrow:90},
   'terraces-share': {resource:'rice', amount:100, regrow:180},

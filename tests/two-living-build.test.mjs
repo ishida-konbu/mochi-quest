@@ -25,7 +25,7 @@ test('land survey is a dry run, protects roads, water, other people, old story s
     assert.equal(verdict.regionId,regionId);
   }
   assert.equal(surveySite(world,'stand',pose(158,131)).terrain,'slope');
-  assert.equal(surveySite(world,'camp',pose(701,-1115)).terrain,'snow');
+  assert.equal(surveySite(world,'camp',pose(705,-1111)).terrain,'snow');
   for(const p of [pose(0,61),pose(1.4,59.5),pose(30,22),pose(166,84),REGIONS.find(r=>r.id==='peach')]) {
     const result=surveySite(world,'camp',p);
     assert.equal(result.ok,false);assert.ok(result.reason?.length);

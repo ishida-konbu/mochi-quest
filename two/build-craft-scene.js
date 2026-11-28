@@ -60,10 +60,10 @@ export function visibleWorkArea(scene,rig,bench,canStand=()=>true,reach=12,baseO
     return true;
   };
 }
-function closeWorkroom(field){
+function closeWorkroom(field,making){
   const scene=new Scene();
   const sky=field.fog?.color??(field.background?.isColor?field.background:new Color('#c7d9db'));
-  scene.background=sky.clone();scene.fog=new FogExp2(sky,.070);
+  scene.background=sky.clone();scene.fog=new FogExp2(sky, making ? .014 : .070);
   scene.add(new HemisphereLight('#fff6db','#a69a78',2));
   const sun=new DirectionalLight('#ffefd2',2.1);sun.position.set(-3,5,4);scene.add(sun);
   const floor=new Mesh(new PlaneGeometry(64,64),new MeshLambertMaterial({color:'#d8cbbb'}));
@@ -98,7 +98,8 @@ export function makeCraftScene(scene,camera,player,site,canStand=()=>true,take=0
       siteFrame.advance(i,order.length);
       const stage=siteFrame.extents(),previous=choices.at(-1)?.style;
       const tool=motion.cuts[i].tool,planing=tool==='plane';
-      const candidates=planing?['master','eye']: [desired,'eye','master','low','wide','face'];
+      const candidates = site.making ? ['hands','eye','master']
+        : planing ? ['master','eye'] : [desired,'eye','master','low','wide','face'];
       const alternatives=candidates.filter(k=>k!==previous);
       let lens=null;
       for(const style of new Set([...alternatives,...candidates])){
@@ -119,7 +120,7 @@ export function makeCraftScene(scene,camera,player,site,canStand=()=>true,take=0
   function prepare(useDetail){
     bench=useDetail?{x:0,y:0,z:0,yaw:0,detail:true,feet:[0,0],legs:[0,0,0,0]}:field;
     group.position.set(bench.x,bench.y,bench.z);group.rotation.y=bench.yaw;
-    if(useDetail)detail??=closeWorkroom(scene);
+    if(useDetail)detail??=closeWorkroom(scene,site.making);
     (useDetail?detail.scene:scene).add(group);
     for(const b of bays){b.group.removeFromParent();b.dispose();}
     motion=craftMotion(site,player,bench);
@@ -156,7 +157,7 @@ export function makeCraftScene(scene,camera,player,site,canStand=()=>true,take=0
     update(t){
       const f=motion.sample(t);
       const main=lenses[f.index];
-      const cutToHands=motion.cuts[f.index].duration*(f.tool==='plane'?.54:.17);
+      const cutToHands=motion.cuts[f.index].duration*(f.operation?.23:f.tool==='plane'?.54:.17);
       applyLens(f.index,main?.insert && f.t>=cutToHands?main.insert:main);
       for(let i=0;i<bays.length;i++)bays[i].group.visible=i===f.index;
       bays[f.index].update(f);performer.update(f);

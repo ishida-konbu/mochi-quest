@@ -1914,8 +1914,8 @@ dialog[data-living] #dialog-content { padding:0 clamp(14px,4vw,28px) 20px; color
 .living-meta,.living-tabs,.living-use,.living-waypoints {display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
 .living-meta { padding:9px 0; font:600 12px/1.4 var(--min); }
 .living-meta strong { margin-left:auto; color:#73422c; }
-.living-tabs {flex-wrap:nowrap;gap:0;border-block:1px solid #a1987e;}
-.living-tabs .choice { flex:1; min-width:0; border:0; border-radius:0; font:700 14px/1.3 var(--min); padding:11px 2px; background:transparent; box-shadow:none; }
+.living-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border-block:1px solid #a1987e;}
+.living-tabs .choice { flex:1; min-width:0; border:0; border-radius:0; font:700 14px/1.3 var(--min); padding:7px 3px; white-space:normal; background:transparent; box-shadow:none; }
 .living-tabs .choice[aria-pressed="true"] {background:#485b4e;color:#fff7df;}
 .living-area {font-size:14px;line-height:1.6;}
 .living-area h3 {margin:0 0 7px;font:700 18px/1.4 var(--min);color:#383c31;}
@@ -2134,3 +2134,10 @@ dialog[data-builder] .sheet {display:none;}
 .build-ticket th:first-child {width:max(63px,30%);white-space:nowrap;}
 .build-ticket td {overflow-wrap:anywhere;}
 .camp-sleep-time {display:block;font-size:12px;font-variant-numeric:tabular-nums;text-align:center;}
+
+.build-frame-options,.build-frame-level{margin:.4rem 0;font-size:.9em}
+.build-frame-options summary{cursor:pointer;font-weight:bold}
+.build-frame-options label{display:flex;gap:.4em;align-items:center;justify-content:space-between;margin:.25em 0}
+.build-frame-options select,.build-frame-level select{font:inherit;max-width:100%}
+.build-frame-options p{margin:.5em 0}
+.build-frame-options[hidden],.build-frame-level[hidden]{display:none}

@@ -1,4 +1,7 @@
+import {createWorkbenchView} from './workbench-view.js';
+import {createHouseWalkingCamera} from './house-walking-camera.js';
 import { createCookingPerformance } from './cooking-performance.js';
+import { createRegionalTastingView } from './p5-tasting.js';
 import { createExplorationFelling } from './exploration-felling.js';
 import { createCampSleepView } from './camp-sleep-view.js';
 import { createConstructionView } from './living-construction-view.js';
@@ -19,13 +22,14 @@ import { prepareWorld } from './world.js';
 import { DEFAULT_SCENERY_QUALITY, sceneryQualityPreference } from './scenery-quality.js';
 import { finishInSlices, watchArrivalPaint } from './preparation.js';
 import { setRiverStones } from './scanned-stone.js';
+import {privateBathCameraLift} from './p5-bath-profile.js';
 import { bathPosture,seatedFeet } from './bath-gestures.js';
 import { createBathReflection } from './spring-water.js';
 import { scrollCoverage } from './scroll-paper.js';
 import { createInkPass } from './ink.js';
 import { createActors, getExpression } from './actors.js';
 import { loadRiceModel } from './mochi-model.js';
-import { PAGES_ORIGIN, PAGES_GUIDE, WORKER_ORIGIN, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY as settingsKey,
+import { PAGES_ORIGIN, PAGES_GUIDE, WORKER_ORIGIN, SAVE_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY as settingsKey,
   travelCameraPreference, transferURL, decodeTransfer, storeTransfer, replaceJourney } from './journey-transfer.js';
 import { createGame, canUseModeOnMount } from './game.js';
 import { createStoryWorld } from './mochiyori-world.js';
@@ -51,6 +55,7 @@ import { createAudio, normalizeVolumes } from '../sound.js';
 import { createAudioSettings } from './audio-settings.js';
 import { createMiniMap } from './mini-map.js';
 import { atlasDestinations } from './atlas-destinations.js';
+import { localVisible } from './p5-people.js';
 import { guideBearing, mapPoint, restoreMapGoal, savedMapGoal } from './wayfinding.js';
 import { MODES, EMOTES, HELP, glyph, paintGlyphs, drawFace } from './interface.js';
 import { loadMapPaper, drawMap } from './map.js';
@@ -149,6 +154,7 @@ audio.setVolumes(volumes);
 let yaw = Number.isFinite(savedSettings.yaw) ? savedSettings.yaw : 0;
 const travelCamera = createTravelCamera();
 let chopOrbit = null, watchCut=false, cutWeight=0;
+const houseWalkingCamera=createHouseWalkingCamera();
 let pitch = 0.23,
   distance = 6.55,
   priorCamera = null,
@@ -248,7 +254,7 @@ function save() {
   if (mappedStructures!==state.livingWorld.structures) {
     mapDestinations=atlasDestinations(state);
     mappedStructures=state.livingWorld.structures;
-    if(goal?.kind==='homestead') goal=mapDestinations.find(d=>d.id===goal.id) ?? null;
+    if(goal?.kind==='homestead' || goal?.kind==='shop') goal=mapDestinations.find(d=>d.id===goal.id) ?? null;
   }
   if (!active || unreadable || !writer || !journeyStorage || restarting) return;
   try {
@@ -299,7 +305,7 @@ function dispatchEvents() {
     if (e.type === 'living') {
       const site = LIVING_SITES.find(s => s.id === e.siteId);
       if (e.section) openDialog('living',e.section==='build'?'materials':e.section);
-      else if (site) openDialog('living',site.kind === 'workshop' ? 'craft' : 'supplies');
+      else if (site) openDialog('living',site.kind === 'workshop' ? 'craft' : 'provisions');
     }
     if (e.type === 'say') {
       $('speech').hidden = false;
@@ -316,7 +322,7 @@ function dispatchEvents() {
 }
 function nearbyAction() {
   const original = game.nearest();
-  if (p.skiff) return original;
+  if (p.skiff || p.privateBathId) return original;
   const encounter = storyWorld?.nearest(p);
   return encounter && (!original || encounter.distance < original.distance + .3) ? encounter : original;
 }
@@ -445,7 +451,7 @@ const notebook = createBookView({
 const cooking = createCookingPerformance({
   scene, camera, dialog, player:p,
   enter() {
-    clearInput();
+    houseWalkingCamera.restore();clearInput();
     actors.hero.visible = false;
     sun.target.position.set(p.x,p.y,p.z);
     audio.setPaused(false);
@@ -480,7 +486,7 @@ const outdoorWork={
     if (game.storyCollisions.penetration(x,z,y,height,radius)>0) return false;
     return !state.nearbyNpcs.some(n=>Math.abs(n.y-y)<2 && Math.hypot(wrapDelta(n.x-x),wrapDelta(n.z-z))<radius+.75);
   },
-  enter(){ clearInput();actors.hero.visible=false; },
+  enter(){ houseWalkingCamera.restore();clearInput();actors.hero.visible=false; },
   draw(){
     world.update(state.time,p,camera,state.time,state.bellStrike,state.inariWeather);
     meadow(state.time,p,camera);drawScene();
@@ -508,7 +514,7 @@ const chopping=createExplorationFelling({
 const sleepingViewer=Object.create(p,{worldMinute:{value:0,writable:true}});
 const sleepingWorld=Object.create(state,{player:{value:sleepingViewer}});
 const sleeping=createCampSleepView({scene,camera,player:p,dialog,getRoof:bed=>world.getBedRoof(bed),canStand:outdoorWork.canStand,
-  enter(bed){clearInput();actors.hero.visible=false;world.setOccupiedBed(bed.id);},
+  enter(bed){houseWalkingCamera.restore();clearInput();actors.hero.visible=false;world.setOccupiedBed(bed.id);},
   draw(visualMinute,dt=0){
     sleepingViewer.worldMinute=visualMinute;
     game.stepCookingScenery(dt);
@@ -552,12 +558,13 @@ const makeBuildViewport=()=>createBuildEditorViewport({scene,camera,canvas,world
 }});
 const editor=createBuildEditor({dialog,game,makeViewport:makeBuildViewport,bearing:()=>yaw,save,
   guideTree(tree){guideTo({...tree,name:'伐る木'});},
+  openBook(){livingBook.open();},
   openMaterials(){livingBook.open('materials');},
   construct(site,commit,done) {
     return construction.start(site,exit=>{
       dissolveView();
       const result=commit(exit);
-      if(result.ok){
+      if(result.ok && !site.making){
         yaw=Math.atan2(-Math.sin(exit.heading),-Math.cos(exit.heading));
         persistSettings();
       }
@@ -565,9 +572,63 @@ const editor=createBuildEditor({dialog,game,makeViewport:makeBuildViewport,beari
     },done);
   },
 });
+const tasting=createRegionalTastingView({
+  scene,camera,dialog,actorFor:id=>world?.regionalActor(id),
+  enter(){houseWalkingCamera.restore();clearInput();actors.hero.visible=false;audio.setPaused(false);},
+  draw(pose){
+    world.update(state.time,p,camera,state.time,state.bellStrike,state.inariWeather);
+    pose();drawScene();
+  },
+  leave(){
+    actors.hero.visible=true;previous=0;camera.clearViewOffset();
+    camera.fov=camera.aspect<1 ? 65 : 57;
+    camera.updateProjectionMatrix();updateCamera(0,true);
+    world.update(state.time,p,camera,state.time,state.bellStrike,state.inariWeather);
+    if(!contextLost)drawScene();
+  },
+});
+const previewViewer=Object.create(p);
+let savedClipping=false, savedHeroVisibility=true;
+const workbench=createWorkbenchView({
+  scene,camera,canvas,dialog,
+  enter(){
+    clearInput();
+    savedHeroVisibility=actors.hero.visible;
+    actors.hero.visible=false;
+    savedClipping=renderer.localClippingEnabled;
+    renderer.localClippingEnabled=true;
+  },
+  draw(site,spot){
+    if(contextLost)return;
+    Object.assign(previewViewer,{x:spot.x,y:spot.y,z:spot.z});
+    sun.target.position.copy(spot);
+    applyClimateLights(hemisphere,sun,bounce,previewViewer);
+    world.update(state.time,previewViewer,camera,state.time,state.bellStrike,state.inariWeather);
+    meadow(state.time,previewViewer,camera);
+    ink.draw(scene,0,scrollCoverage(spot.x,spot.z),state.time);
+  },
+  leave(){
+    actors.hero.visible=savedHeroVisibility;
+    renderer.localClippingEnabled=savedClipping;
+    camera.clearViewOffset();
+    sun.target.position.set(p.x,p.y,p.z);
+    applyClimateLights(hemisphere,sun,bounce,p);
+    camera.fov=camera.aspect<1?65:57;camera.updateProjectionMatrix();
+    previous=0;updateCamera(0,true);
+    world.update(state.time,p,camera,state.time,state.bellStrike,state.inariWeather);
+    meadow(state.time,p,camera);if(!contextLost)drawScene();
+  },
+});
 const livingBook = createLivingBook({
   dialog, body:$('dialog-content'), heading:$('dialog-title'), game, save, editor,
-  cook:cooking.start,
+  workbench,cook:options=>{workbench.clear();return cooking.start(options);},performTaste:tasting.start,
+  renderParcels:area=>notebook.inventory(area),
+  enterBath(id){
+    if(game.nearest()?.target?.installation?.record.id!==id)return;
+    dialog.close();
+    game.act('interact',yaw+.77);
+    dispatchEvents();
+  },
   sleep(bed,hour,back){
     const startMinute=state.livingWorld.worldMinute,targetMinute=waitTargetMinute(startMinute,hour);
     sleeping.start(bed,{startMinute,targetMinute,
@@ -582,7 +643,9 @@ const livingBook = createLivingBook({
 });
 function guideTo(site){
   const destination=mapDestinations.find(d=>d.id===site.id)??{...mapPoint(site.x,site.z),name:site.name};
-  applyAtlasGoal(destination);
+  const scopedSite = site.privateKitchen || site.origin || !site.id || site.id.startsWith('p5.');
+  const scopes = scopedSite ? [site.region,site.origin].filter(id=>['peach','ryugu'].includes(id)) : [];
+  applyAtlasGoal(scopes.length ? {...destination,localScopes:scopes,neutralRoute:site.neutralRoute||site.kind==='workshop'} : destination);
   lastFocus=canvas;
   dialog.close();
   message(site.name+'に道しるべを付けました。');
@@ -600,6 +663,7 @@ function action(name) {
   updateHUD();
 }
 const audioSettings = createAudioSettings({
+  visitedRegion:id=>state.visited.includes(id),
   volumes,
   sceneryQuality,
   onSceneryQualityChange(value) {
@@ -875,17 +939,22 @@ document.addEventListener('keydown', (e) => {
   if (!bindings.has(e.code)) return;
   if(chopping.active && e.code!=='KeyQ' && e.code!=='KeyR'){e.preventDefault();return;}
   if (dialog.open) {
-    if (cooking.active || sleeping.active || construction.active) return;
+    if (cooking.active || sleeping.active || construction.active || tasting.active) return;
     if(editor.active && e.code==='KeyB' && !e.repeat){e.preventDefault();dialog.close();return;}
     if (dialogKind === 'living' && e.code === 'KeyL' && !e.repeat && !e.target.closest('input,textarea,select')) {
       e.preventDefault();
       dialog.close();
       return;
     }
-    if (dialogKind === 'story' && e.code === 'KeyI' && !e.repeat && !performancePlayer.active) {
+    if (e.code === 'KeyI' && !e.repeat && !performancePlayer.active &&
+        !e.target.closest('input,textarea,select') && ['story','living'].includes(dialogKind)) {
       e.preventDefault();
-      if ($('dialog-title').textContent === '旅の風呂敷') dialog.close();
-      else notebook.inventory();
+      if (dialogKind === 'living' && dialog.dataset.living === 'supplies') dialog.close();
+      else {
+        if (dialogKind === 'story') notebook.close();
+        dialogKind = 'living';
+        livingBook.open('supplies');
+      }
       return;
     }
     if (
@@ -914,7 +983,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyB' && !photoMode) { openDialog('living','build'); return; }
   if (e.code === 'KeyL' && !photoMode) { openDialog('living'); return; }
-  if (e.code === 'KeyI' && !photoMode) { openDialog('inventory'); return; }
+  if (e.code === 'KeyI' && !photoMode) { openDialog('living','supplies'); return; }
   if (e.code === 'KeyJ' && !photoMode) { openDialog('story'); return; }
   if (e.code === 'KeyM') {
     openDialog('map');
@@ -946,6 +1015,7 @@ window.addEventListener('blur', () => {
 });
 document.addEventListener('visibilitychange', () => {
   cooking.resetClock();
+  tasting.resetClock();
   sleeping.resetClock();
   construction.resetClock();
   audio.setPaused(quietWorld());
@@ -1003,12 +1073,18 @@ function updateCamera(dt, snap = false) {
   const rise = photoMode ? 0 : Math.min(p.h, 3.6) * 0.41;
   const resting = photoMode ? restingEyeHeightOffset[p.activity] || 0 : 0;
   const bath=p.bathPose, settle=bath?.settle || 0;
+  const houseFloor=!photoMode&&!framed&&!p.activity&&!p.mount&&!p.skiff&&!bath&&world
+    ? houseWalkingCamera.floorAt(state.livingWorld.structures,p) : null;
+  const bathingFloor=!photoMode&&!framed&&bath&&p.privateBathId&&world
+    ? houseWalkingCamera.floorAt(state.livingWorld.structures,p) : null;
+  if(!houseFloor&&!bathingFloor)houseWalkingCamera.restore();
   const standingEye=p.y + ride + .9*full + p.airStretch*full*(photoMode ? .72 : .51) - rise - resting;
   const seated=bathPosture(bath?.action);
   const bathEye=seated?seatedFeet(p,bath)+seated.eye*full:(p.bathWaterY??p.y)+.32*full;
   // Keep the travel camera on the visitor's footing. Orbiting the moving
   // berth sweeps the camera arm across low rims and roof posts during a soak.
-  if (photoMode && bath) heroAt.set(bath.x, THREE.MathUtils.lerp(standingEye,bathEye,settle), bath.z);
+  const boardRise=(bath?.transitFeet??p.y)-p.y;
+  if (photoMode && bath) heroAt.set(bath.x,THREE.MathUtils.lerp(standingEye+boardRise,bathEye,settle),bath.z);
   else heroAt.set(p.x, standingEye, p.z);
   // Ease in beside the working edge for the three bites. Keep the normal
   // camera's collision checks; the automatic framing releases on manual look.
@@ -1038,6 +1114,21 @@ function updateCamera(dt, snap = false) {
   }
   if (snap || Math.abs(heroAt.x - focus.x) > BOUND || Math.abs(heroAt.z - focus.z) > BOUND) focus.copy(heroAt);
   else focus.lerp(heroAt, 1 - Math.exp(-dt * 13));
+  if(houseFloor){
+    // Look over the occupied room. The front wall lifts away just as a
+    // section drawing does, while the goods and the far wall stay visible.
+    const reach=Math.max(2.5,Math.min(distance,houseFloor.estate?6.5:camera.aspect<.85?5.5:4.8));
+    const lift=clamp(pitch+.24,.31,.94),cs=Math.cos(lift);
+    aim.set(focus.x,focus.y-.10,focus.z);
+    eye.set(aim.x+Math.sin(yaw)*reach*cs,aim.y+reach*Math.sin(lift),aim.z+Math.cos(yaw)*reach*cs);
+    eye.y=Math.max(eye.y,landscapeFloor(eye.x,eye.z)+.24);
+    for(let i=1,steps=Math.ceil(reach/.19);i<=steps;i++){
+      const t=i/steps,x=aim.x+(eye.x-aim.x)*t,y=aim.y+(eye.y-aim.y)*t,z=aim.z+(eye.z-aim.z)*t;
+      if(staticVolumeAt(x,z,y-.10,.11,.20,true)){eye.lerp(aim,1-(i-1)/steps);break;}
+    }
+    houseWalkingCamera.reveal(houseFloor,eye,aim,()=>world.getBuildEditorObjects());
+    camera.position.copy(eye);camera.lookAt(aim);camera.updateMatrixWorld();return;
+  }
   const azimuth = framed ? conversationShot.yaw : yaw;
   const sx = Math.sin(azimuth),
     sz = Math.cos(azimuth),
@@ -1046,7 +1137,10 @@ function updateCamera(dt, snap = false) {
     d = framed ? conversationShot.distance : THREE.MathUtils.lerp(travelDistance,
       Math.min(travelDistance,(camera.aspect<.82?4.6:3.60)*Math.sqrt(full)),nearCut);
   // At the horizon, hold the eye above ground and tilt up to follow an animal overhead.
-  const orbitPitch = framed ? conversationShot.pitch : photoMode ? pitch : THREE.MathUtils.lerp(Math.max(0,pitch),clamp(pitch,.12,.37),nearCut);
+  // At a private tub the face turns upward during the float. Lift the travel
+  // camera smoothly through that gesture, then return to the visitor's angle.
+  const travelPitch=Math.max(0,pitch)+(p.privateBathId ? privateBathCameraLift(bath,pitch) : 0);
+  const orbitPitch = framed ? conversationShot.pitch : photoMode ? pitch : THREE.MathUtils.lerp(travelPitch,clamp(pitch,.12,.37),nearCut);
   const shoulder = framed ? 0 : scenery*Math.min(1,camera.aspect)*Math.min(1,d/5)*(1-nearCut);
   const dx = sx * Math.cos(orbitPitch) * d + sz*1.58*shoulder,
     dz = sz * Math.cos(orbitPitch) * d - sx*1.58*shoulder;
@@ -1106,7 +1200,7 @@ function updateCamera(dt, snap = false) {
     if (bath) {
       aim.x += bath.x - p.x;
       aim.z += bath.z - p.z;
-      aim.y += (bathEye - standingEye) * settle;
+      aim.y += (bathEye - standingEye) * settle + boardRise*(1-settle);
     }
     // Give the page to the animal directly ahead. An off-centre mochi keeps
     // the letter trajectory visible between the hero and its recipient.
@@ -1115,6 +1209,7 @@ function updateCamera(dt, snap = false) {
     aim.z -= (sx*.4*shoulder+sz*lookAhead)*(1-settle);
     aim.y += (.53+.25*scenery)*(1-settle)*(1-nearCut)+(camera.aspect<.83 ? .27*settle : 0);
   } else if (photoMode) aim.y -= .13;
+  if(bathingFloor)houseWalkingCamera.reveal(bathingFloor,eye,aim,()=>world.getBuildEditorObjects());
   camera.lookAt(aim);
   if (!photoMode && !framed && pitch < 0) camera.rotateX(-pitch*(1-settle)*(1-nearCut));
   camera.updateMatrixWorld();
@@ -1124,6 +1219,10 @@ const shortScore = new Intl.NumberFormat('ja-JP', { notation:'compact', maximumF
 const palaceRooms=['','竜宮城・一階','竜宮城・二階','竜宮城・三階湯殿'];
 let lastScore = -1;
 function updateHUD() {
+  if(goal?.localScopes?.some(scope => state.holdingsRegion!==scope && !localVisible(state.livingWorld,scope,state.holdingsRegion))){
+    // Retain the traveller's own bearing across water, with the ordinary map-pin label.
+    goal=goal.neutralRoute?mapPoint(goal.x,goal.z):null;
+  }
   $('region').textContent = palaceRooms[palaceStoreyAt(p.x,p.z,p.y)] || state.region;
   $('region').parentElement.hidden = !!state.onLake;
   $('delivered-count').textContent = (state.delivered?.size || 0) + ' / ' + (state.recipientTotal ?? state.npcs.length);
@@ -1187,7 +1286,6 @@ function updateHUD() {
   }
   $('living-wallet').textContent = state.livingWorld.wallet + '文';
   $('time-band').textContent = worldClockLabel(state.livingWorld.worldMinute).split('　')[1].split(' ')[0];
-  $('parcel-count').textContent = carried.length + '品';
   const chapter = game.notebook.current();
   $('story-volume').textContent = chapter ? chapterLabel(game.notebook.index+1) + (game.notebook.index ? '　·　もち寄り帖' : '　·　旅控え') : '結び　·　もち寄り帖';
   $('story-title').textContent = chapter?.title || '祭のあとの一服';
@@ -1231,7 +1329,7 @@ function redrawMiniMap(targetSite) {
 function openDialog(kind, section) {
   if (!playable || dialog.open || chopping.active) return;
   speech.stop();
-  const folio = kind === 'story' || kind === 'inventory';
+  const folio = kind === 'story';
   if (folio || kind === 'living') unlock();
   clearInput();
   save();
@@ -1241,12 +1339,14 @@ function openDialog(kind, section) {
   $('dialog-title').textContent = kind === 'map' ? '十七景の地図' : kind === 'journal' ? '三条通知の配達帳' : '旅の手引き';
   dialog.showModal();
   if (kind === 'living') { livingBook.open(section); return; }
-  if (folio) { (kind === 'inventory' ? notebook.inventory : notebook.open)(); return; }
+  if (folio) { notebook.open(); return; }
   if (kind === 'map') mapDialog();
   else if (kind === 'journal') journalDialog();
   else helpDialog('歩き方');
 }
 function mapDialog() {
+  // Local trade and permission to name a hidden market can change during a visit.
+  mapDestinations=atlasDestinations(state);
   const story = pinnedStorySite();
   openAtlas($('dialog-content'), {
     state, yaw, destinations:mapDestinations, initialRegion:story?.region || trackedAnimal?.habitat || state.regionId,
@@ -1339,7 +1439,8 @@ function helpDialog(tab) {
     b.onclick = () => helpDialog(name);
     body.querySelector('.guide-tabs').append(b);
   }
-  for (const [k, v] of HELP[tab]) {
+  for (const [k, v, region] of HELP[tab]) {
+    if(region && !state.visited.includes(region))continue;
     const row = document.createElement('div');
     row.innerHTML = '<dt>' + k + '</dt><dd>' + v + '</dd>';
     body.querySelector('dl').append(row);
@@ -1369,13 +1470,14 @@ function helpDialog(tab) {
 }
 function fileDialog() {
   $('dialog-title').textContent = '旅の記録';
-  let backup = null, previousRecord = null;
+  let backup = null, previousRecord = null, migration = null;
   try {
     backup = localStorage.getItem(BACKUP_KEY);
     previousRecord = localStorage.getItem(PREVIOUS_KEY);
+    migration = localStorage.getItem(SAVE_KEY+'.migration-v14');
   } catch { /* Export still works. */ }
   showJourneyFiles($('dialog-content'), {
-    game, settings:journeySettings, original:journeyStorage?.original, backup, previousRecord, warning:saveWarning, createGame,
+    game, settings:journeySettings, original:journeyStorage?.original, backup, previousRecord, migration, warning:saveWarning, createGame,
     back() { $('dialog-title').textContent = '旅の手引き'; helpDialog('歩き方'); },
     replace(incoming) {
       if (!canSaveJourney()) throw new Error();
@@ -1388,19 +1490,18 @@ function fileDialog() {
 $('save-notice').onclick = () => { openDialog('guide'); fileDialog(); };
 $('map').onclick = $('mini-button').onclick = () => openDialog('map');
 $('journal').onclick = () => openDialog('journal');
-$('build-mode').onclick = () => openDialog('living','build');
 $('living-book').onclick = () => openDialog('living');
-$('parcel-bag').onclick = () => openDialog('inventory');
 $('guide').onclick = () => openDialog('guide');
 $('story-book').onclick = () => openDialog('story');
 $('dismiss').onclick = () => dialog.close();
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog && !cooking.active && !sleeping.active && !construction.active) dialog.close();
+  if (e.target === dialog && !cooking.active && !sleeping.active && !construction.active && !tasting.active) dialog.close();
 });
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
   previous = 0;
   if (cooking.active) cooking.close();
+  if (tasting.active) tasting.close();
   if (sleeping.active) sleeping.close();
   if (construction.active) construction.close();
   if (dialogKind === 'living') livingBook.close();
@@ -1434,6 +1535,7 @@ function resize(force = false) {
   if (construction.active) construction.resize();
   if (sleeping.active) sleeping.resize();
   if (editor.active) editor.resize();
+  if (workbench.active) workbench.resize();
 }
 function settingsForLighting() {
   scene.add(hemisphere);
@@ -1451,6 +1553,7 @@ function settingsForLighting() {
   scene.add(bounce, sun, sun.target);
 }
 function drawScene() {
+  world.updateBathFruits(actors?.riceBody);
   bathReflection(p, photoMode ? photoTime : state.time, camera);
   const focusDistance = photoMode ? Math.max(0.3, camera.position.distanceTo(aim) - 0.55) : 0;
   ink.draw(scene, focusDistance, scrollCoverage(p.x,p.z), photoMode ? photoTime : state.time);
@@ -1467,6 +1570,7 @@ function frame(now) {
     if (sleeping.active && !document.hidden && !contextLost) sleeping.frame(now);
     if (construction.active && !document.hidden && !contextLost) construction.frame(now);
     if (cooking.active && !document.hidden && !contextLost) cooking.frame(now);
+    if (tasting.active && !document.hidden && !contextLost) tasting.frame(now);
     if (performancePlayer.active && !document.hidden && !contextLost) performancePlayer.frame(now);
     previous = 0;
     return;
@@ -1617,6 +1721,7 @@ function onContextLost(event) {
   event.preventDefault();
   contextLost = true;
   cooking.resetClock();
+  tasting.resetClock();
   sleeping.resetClock();
   construction.resetClock();
   clearInput();
@@ -1664,9 +1769,10 @@ async function boot() {
     const arrivalAssets = Promise.all([loadRiceModel(), loadMapPaper(), setRiverStones(scene, state.objects)]);
     const preparingWorld = prepareWorld(scene, camera, sceneryQuality);
     [world] = await Promise.all([finishInSlices(preparingWorld, preparation.signal), arrivalAssets]);
-    world.setLivingWorld(state.livingWorld);
+    world.setLivingWorld(state.livingWorld,game.notebook);
+    state.regionalNpcPenetration=world.regionalNpcPenetration;
     world.setSceneryQuality(sceneryQuality);
-    storyWorld = createStoryWorld(scene, game.notebook, game.storyCollisions, () => actors?.hero, site => dialogue.pickupAt(site));
+    storyWorld = createStoryWorld(scene, game.notebook, game.storyCollisions, () => actors?.hero, site => dialogue.pickupAt(site),world.regionalDuty);
     storyWorld.update(state.time, p);
     meadow = createMeadow(scene, state.objects, coarse, state.npcs);
     wake = createWake(scene);
