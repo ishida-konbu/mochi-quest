@@ -842,13 +842,13 @@ canvas.onwheel = (e) => {
   if(chopping.active){watchCut=false;chopOrbit=null;}
   if(!speech.active)conversationShot=null;
   if (speech.active && conversationShot) {
-    conversationShot.distance = clamp(conversationShot.distance * Math.exp(clamp(e.deltaY,-200,200)*.0015), 2.1, 9);
+    conversationShot.distance = clamp(conversationShot.distance * Math.exp(clamp(e.deltaY,-200,200)*.0015), 2.1, 16);
     return;
   }
   distance = clamp(
     distance * Math.exp(clamp(e.deltaY, -200, 200) * 0.0015),
     photoMode ? 2.25 : 4.0,
-    photoMode ? 6 : 12.5,
+    photoMode ? 10 : 24,
   );
 };
 const joystick = $('stick');
