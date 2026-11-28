@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="./life-bag.css" />
     <link rel="stylesheet" href="./life-kitchen.css" />
     <link rel="stylesheet" href="./life-plans.css" />
-    <link rel="stylesheet" href="./loading-v3.css?v=loading-v3" />
+    <link rel="stylesheet" href="./loading-v3.css?v=ink-v5" />
     <script type="importmap">
       {
         "imports": {
@@ -518,6 +518,8 @@
         <div class="mq-folio" aria-hidden="true">MOCHI QUEST 2 <b>/</b> PROLOGUE</div>
         <div class="mq-title">
           <img class="mq-logo" src="./assets/loading/logo-v3.webp" width="1100" height="605" alt="餅百景 Mochi Quest 2" fetchpriority="high" draggable="false">
+          <img class="mq-ink-bleed" src="./assets/loading/logo-v3.webp" alt="" aria-hidden="true" draggable="false">
+          <img class="mq-ink-fringe" src="./assets/loading/logo-v3.webp" alt="" aria-hidden="true" draggable="false">
         </div>
         <div class="mq-scene" aria-hidden="true">
           <div class="mq-scenery"></div>
@@ -612,7 +614,7 @@
         <div id="dialog-content"></div>
       </div>
     </dialog>
-    <script src="./loading-v3.js?v=loading-v3"></script>
+    <script src="./loading-v3.js?v=ink-v5"></script>
     <script type="module">
       const loading = document.getElementById('loading');
       for (const child of loading.parentElement.children) child.inert = child !== loading;
@@ -620,6 +622,8 @@
         if (window.pendingMochiJourney) history.replaceState(history.state, '', window.pendingMochiJourney);
         location.reload();
       };
+      // Give the already-downloading loader a paint opportunity before evaluating the game.
+      await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))]);
       import('./main.js?v=round-dough-1').catch(error => {
         console.error('Mochi Quest 2', error);
         document.getElementById('loading-copy').textContent = error.name === 'WebGLUnavailableError'

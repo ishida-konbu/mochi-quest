@@ -46,6 +46,14 @@
   // Preserve the game's existing show/hide and error-retry lifecycle; no engine hooks are needed for indeterminate progress.
   const observer=new MutationObserver(syncVisibility);observer.observe(root,{attributes:true,attributeFilter:['hidden']});observer.observe(actions,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',syncVisibility);
   if(embedded&&location.origin!=='null'){window.addEventListener('message',event=>{if(event.source!==parent||event.origin!==location.origin)return;const d=event.data;if(!d||typeof d!=='object')return;if(d.type==='mochi-loader:progress')setProgress(d.value,d.status);else if(d.type==='mochi-loader:status')setStatus(d.status);else if(d.type==='mochi-loader:tips')setTips(d.items);else if(d.type==='mochi-loader:finish')finish();else if(d.type==='mochi-loader:reset')reset();});}
+  const logo=root.querySelector('.mq-logo');
+  function revealInk(){
+    if(root.hidden||(!demo&&reduced.matches))return;
+    root.classList.add('mq-ink-opening');
+    setTimeout(()=>root.classList.remove('mq-ink-opening'),1400);
+  }
+  if(logo?.complete&&logo.naturalWidth)revealInk();
+  else logo?.addEventListener('load',revealInk,{once:true});
   nextTip();syncVisibility();
   if(demo){
     root.querySelector('.mq-preview').hidden=false;

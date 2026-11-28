@@ -18,3 +18,11 @@ test('startup overlay preserves the game lifecycle and ships all its assets', ()
   assert.equal(assets.size, 10);
   for (const asset of assets) assert.ok(existsSync(new URL('../two/' + asset, import.meta.url)), asset);
 });
+
+test('ink reveal uses one-shot layers and retains the original logo',()=>{
+ const html=read('two/index.html'),css=read('two/loading-v3.css'),js=read('two/loading-v3.js');
+ assert.match(html,/mq-ink-bleed/);assert.match(html,/mq-ink-fringe/);
+ assert.match(css,/@keyframes mq-capillary-core/);assert.match(css,/@keyframes mq-capillary-wet/);assert.match(css,/@keyframes mq-capillary-fringe/);
+ assert.match(js,/classList\.remove\('mq-ink-opening'\)/);
+ assert.match(html,/requestAnimationFrame\(\(\) => requestAnimationFrame\(resolve\)\)/);
+});
