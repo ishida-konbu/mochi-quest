@@ -1,5 +1,5 @@
 import { Group } from './vendor/three.module.min.js';
-import { createStoryCharacter, poseStoryCharacter } from './story-models.js';
+import { createRegionalCharacter, poseRegionalCharacter } from './p5-artisan-art.js';
 import { canOccupy, wrapDelta } from './terrain.js';
 import { NPCS } from './p5-catalog.js';
 import { COOKING_MAT } from './living-layout.js';
@@ -88,7 +88,7 @@ export function createRegionalPeople(scene,notebook) {
         const mark=resident.mark;
         if (!mark) {if(resident.model)resident.model.visible=false;continue;}
         if (!resident.model) {
-          resident.model=createStoryCharacter(npc);
+          resident.model=createRegionalCharacter(npc);
           resident.model.userData.regionalNpcId=npc.id;
           group.add(resident.model);
           actors.set(npc.id,resident.model);
@@ -114,7 +114,7 @@ export function createRegionalPeople(scene,notebook) {
         model.position.set(x,y,z);
         resident.at=next;
         figures.push({ kind:'person', model, species:npc.species, name:npc.name, yaw:heading });
-        poseStoryCharacter(model,time+index*.65,state.available,{speed:speed>.0001 ? .45 : 0, effort:state.available ? .12 : 0});
+        poseRegionalCharacter(model,time+index*.65,state.available,{speed:speed>.0001 ? .45 : 0, effort:state.available ? .12 : 0});
       }
     }
     duty.key=[...duty.ids].join(',');

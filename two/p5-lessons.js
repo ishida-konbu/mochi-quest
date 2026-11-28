@@ -1,5 +1,6 @@
 import { LESSONS, NPCS, REGIONAL, lessonId } from './p5-catalog.js';
 import { localVisible, regionalRoutine, rememberRegionalLesson, validContacts, validNpcState } from './p5-people.js';
+import { artisanReportLine } from './p5-artisan-conversations.js';
 
 export { localVisible };
 export const createLessonsState = () => ({ apprenticeship:{ completed:{}, learnedIds:{}, accepted:{} }, contacts:{}, npcState:{} });
@@ -138,14 +139,11 @@ export function reportLesson(world,id,site) {
     return failure('工房で試作や見学を終えてから、指南役にお知らせください。');
   }
   delete a.accepted[id];
-  if (session.rehearsal) return success('復習が終わりました。');
+  if (session.rehearsal) return success(artisanReportLine(NPCS[lesson.issuerNpcId],lesson,true));
   a.completed[id] = Math.floor(world.worldMinute);
   a.learnedIds[lesson.unlockId] = id;
   rememberRegionalLesson(world,lesson);
-  if (lesson.subject.id === 'inari.tofuPouch') {
-    return success('稲守「口がきちんと結べましたね。これなら煮汁がしみても、形を保てます。次からはご自身の台所でも作れますよ。」');
-  }
-  return success(NPCS[lesson.issuerNpcId].name+'「作り方は暮らし帖に残しておきます。次はご自身で試してみてください。」');
+  return success(artisanReportLine(NPCS[lesson.issuerNpcId],lesson));
 }
 
 export function validLessonsState(world) {

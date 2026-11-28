@@ -8,6 +8,7 @@ import { nearestRegionalSite, regionalSiteFor } from './p5-sites.js';
 import { worldClockLabel } from './world-clock.js';
 import { REGIONAL_MODULES } from './p5-build-catalog.js';
 import { makingPreview } from './p5-making-preview.js';
+import { artisanGreeting, artisanKnownLessons } from './p5-artisan-conversations.js';
 
 const selection = new WeakMap();
 const parts = ['敷地の安定した土台','床の端の柱受け','柱に沿う仕切り溝','出入り口の通り道'];
@@ -81,7 +82,8 @@ export function renderLessons(shared, nearbySite = null) {
     const busy = () => busyInStory(game.notebook,lesson.issuerNpcId);
     const instructor = NPCS[lesson.issuerNpcId];
     const routine = regionalRoutine(instructor,world.worldMinute,busy());
-    const lessonLine = `${instructor.name}（${instructor.occupation}）「${lesson.dialog}」`;
+    appendArtisan(shared,view,instructor,site,routine);
+    const lessonLine = `${instructor.name}「${lesson.dialog}」`;
     if (routine.slot === 'story') view.append(el('p',`${instructor.name}は別の仕事に出ています。受付に稽古の手順を預けています。`,'living-note'));
     view.append(el('p',lessonLine));
     view.append(el('p','教習場所　'+site.name,'living-note'));
@@ -113,7 +115,7 @@ export function renderLessons(shared, nearbySite = null) {
     } else if (status === 'ready') {
       const next = LESSONS[lessonId(lesson.regionId,lesson.rank+1,lesson.track)];
       const follow = next ? '　次の稽古は「'+next.subject.title+'」です。' : '';
-      view.append(button('指南役に報告する',() => submit(near => reportLesson(world,lesson.id,near),follow)));
+      view.append(button(instructor.name+'に報告する',() => submit(near => reportLesson(world,lesson.id,near),follow)));
     } else if (status === 'observing' || status === 'practicing') {
       const event = nextLessonStep(world,lesson.id);
       appendStep(shared,view,lesson,event,status,submit,r => display(r,lesson.id));
@@ -132,6 +134,8 @@ export function renderLessons(shared, nearbySite = null) {
       return Object.hasOwn(world.apprenticeship.accepted,id) || Object.hasOwn(world.apprenticeship.completed,id);
     })) continue;
     const group=section(title,area);
+    const mentor = NPCS[chosen.teachers[track][0]];
+    if (local) appendArtisan(shared,group,mentor,site,regionalRoutine(mentor,world.worldMinute));
     for (const {rank} of chosen.tiers) {
       const lesson=LESSONS[lessonId(chosen.id,rank,track)];
       const status=lessonStatus(world,lesson,region);
@@ -148,6 +152,23 @@ export function renderLessons(shared, nearbySite = null) {
     }
   }
   if (local) appendGifts(shared,site);
+}
+
+function appendArtisan({el,world}, parent, npc, site, routine) {
+  if (!npc.track) return;
+  const card = el('div',undefined,'artisan-profile');
+  card.dataset.artisan = npc.id;
+  card.append(el('h4',npc.name+'（'+npc.kana+'）　'+npc.occupation),el('p',npc.introduction));
+  if (routine.available) card.append(el('p',npc.name+'「'+artisanGreeting(world,npc)+'」','artisan-voice'));
+  else card.append(el('p',appointment(routine),'living-note'));
+  const detail = el('details',undefined,'living-details');
+  detail.append(el('summary',npc.name+'の仕事と日々'));
+  detail.append(el('p',npc.teachingStyle),el('p',npc.dailyDetail));
+  detail.append(el('p',`仕事場　${site.name} ／ 手ほどき ${routine.start}:00–${routine.end}:00`,'living-note'));
+  const memories = artisanKnownLessons(world,npc).length;
+  if (memories) detail.append(el('p',`${npc.name}と納めた手ほどき　${memories}段`,'living-note'));
+  card.append(detail);
+  parent.append(card);
 }
 
 function appointment(routine) {

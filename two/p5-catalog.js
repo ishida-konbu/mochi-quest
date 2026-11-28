@@ -1,18 +1,10 @@
 import { CAST, SCENES } from './mochiyori-story.js';
 import { regionalRows } from './p5-catalog-data.js';
+import { ARTISANS, ARTISAN_ASSIGNMENTS } from './p5-artisans.js';
 
 export const TRACK_NAMES = Object.freeze({ food: '餅', build: '建築', make: '製作' });
 export const BUILD_KEYS = Object.freeze(['post','wall','floor','roof','door','furniture','bedding','decoration','bath','kitchen','package']);
-const newcomers = [
-  ['market-builder','market','源蔵','蛙','蔵大工'],
-  ['kyo-master','kyo','景継','鹿','都の宗匠'],
-  ['todaiji-carpenter','todaiji','栄梁','猿','堂大工'],
-  ['inari-priest','inari','稲守','狐','神主'],
-  ['inari-builder','inari','朱吉','狐','朱塗大工'],
-  ['sakai-builder','sakai','鍛蔵','猪','町大工'],
-].map(([slug,region,name,species,occupation]) => ({ id:'p5.npc.'+slug, region, name, species, occupation }));
-
-export const NPCS = Object.freeze(Object.fromEntries([...CAST,...newcomers].map(npc => [npc.id,Object.freeze(npc)])));
+export const NPCS = Object.freeze(Object.fromEntries([...CAST,...Object.values(ARTISANS)].map(npc => [npc.id,Object.freeze(npc)])));
 const buyers = [
   'character_01_01','character_02_02','character_03_04','character_04_01','character_05_01','character_06_03',
   'character_07_03','character_08_02','character_09_01','character_10_03','character_11_02','character_12_03',
@@ -39,8 +31,8 @@ const splitNote = text => {
 
 function makeRegion(scene, index) {
   const source = regionalRows[scene.region];
-  const teachers = Object.freeze(Object.fromEntries(Object.entries(source.teachers)
-    .map(([track,assignment]) => [track,Object.freeze(Array.isArray(assignment) ? assignment : Array(5).fill(assignment))])));
+  const teachers = Object.freeze(Object.fromEntries(Object.entries(ARTISAN_ASSIGNMENTS[scene.region])
+    .map(([track,npcId]) => [track,Object.freeze(Array(5).fill(npcId))])));
   const tiers = source.tiers.map(([foodData,buildData,lessonData],i) => {
     const [id,foodNote,capability,bom,foodTitle,foodDialog] = foodData;
     const [buildTitle,buildDialog,makeNote,makeTitle,makeDialog] = lessonData;

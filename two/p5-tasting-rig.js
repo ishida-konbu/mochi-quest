@@ -11,6 +11,9 @@ const anatomy = {
   '鹿':['mask',[0,.620,.825],.23],
   '牛':['head',[0,-.159,.733],.34],
   '亀':['turtleNeck',[0,.399,.765],.21],
+  // Blunt bill endpoint of turtleProfile in ryugu-performers.js, in the
+  // turtle-head mesh's own coordinates (its collar pivot is already applied).
+  '海亀':['turtle-head',[.077,.153,.700],.14,'right'],
   '狐':['mask',[0,-.055,.365],.38],
   '鯛':['bream-body',[.020,.111,.889],.21],
   '蛸':['octopus-mantle',[0,-.277,.268],.07,'right'],

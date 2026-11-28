@@ -4,6 +4,7 @@ type: governance
 status: active
 updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-independent-artisan-direction.md
   - ../raw/2026-11-29-startup-loading-v3.md
   - ../raw/2026-11-27-corner-kitchen.md
   - ../raw/2026-11-27-steamer-grip-and-footsteps.md
@@ -79,6 +80,7 @@ sources:
 | D-37 | REQ | 工房では一枚の正方形の筵にかまど・臼・短い卓の四脚を載せ、入場後はかまど・臼・卓・市場の焼き台を、一つの足場から向き直って使う。D-35・36の工程間の歩行を改訂する | [依頼と検証](../raw/2026-11-27-pivot-kitchen.md)・[工房](mochi-crafting.md) |
 
 | D-38 | REQ | 起動時は承認済みロゴ、鳥獣戯画風の軽量HTMLアニメーション、既存の餅知識を使用。公開配備を承認 | [起動時の絵巻](user-experience.md) |
+| D-39 | REQ | 職人依頼を物語人物と別の、名前・人柄・日常・仕事・外見を持つ人物へ配役する。255件を各景の三分野51人が担当し、旧セーブの習得と個人の交流履歴を保持。本番反映は明示依頼済み | [独立した職人配役](npc-simulation.md)・[原指示](../raw/2026-11-29-independent-artisan-direction.md) |
 
 ## 未確定・要検証（OPEN）
 

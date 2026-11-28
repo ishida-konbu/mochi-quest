@@ -2,8 +2,10 @@
 id: npc-simulation
 type: system
 status: active
-updated: 2026-11-25
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-independent-artisan-verification.md
+  - ../raw/2026-11-29-independent-artisan-direction.md
   - ../raw/2026-11-25-user-direction.md
   - ../raw/2026-11-25-prior-design.md
 ---
@@ -23,6 +25,14 @@ sources:
 | 一般の動物・群れ | 既存移動と通知。必要な場合は集団の需要・習性で扱う |
 
 `NpcDef {npcId, name, species, homeRegionId, occupation, personalityTags, tastes, schedule, knownFacts, capabilities, secretKnowledgeScope}`。`NpcState {npcId, routineSlot, location, needs, relationship, recentEvents, knownFactIds, lastProcessedMinute}`。名前・種族の固定観念で好みを一律に決めず、職業と個人差を組み合わせる。プレイヤーが知っている事実とNPCが知っている事実は別。秘境の存在・位置・交易情報は許可なしに外界のNPCへ自動伝播しない。
+
+## 職人と物語人物の独立配役
+
+**NPC-04 [REQ]** 職人の手ほどき255件の担当者は、旧物語の `CAST` とID・名前を共有しない固有人物にする。各景に餅・建築・ものづくりの専任職人を1人ずつ置き、五段階を同じ人物から習う。各人に職業、仕事への考え方、話し方、日常の習慣、個別の餅の好み、衣装・持ち道具を持たせる。暮らし帖から人柄と仕事時間を確認し、現地の仕事場で会えること。人物を増やしただけで完成としない。
+
+実装の人物定義と配役は `two/p5-artisans.js`、世界への配置は `two/p5-people-art.js`、紹介と会話は `two/p5-lessons-book.js` / `two/p5-artisan-conversations.js` に置く。旧 `CAST` は物語用の正本として保持する。現地の仕事庭にいる買い手は指南役とは別の役割として扱う。
+
+旧セーブにある旧担当者の親交・試食・修了の記憶は、明示した旧配役表に沿ってその人物の履歴として保持する。新担当者の親交には加算しない。受注中の進捗と習得権はクエストの安定IDにひも付くため、同じ段階から続けられる。[変更の原指示](../raw/2026-11-29-independent-artisan-direction.md)
 
 ## スケジュールと行動
 

@@ -1,5 +1,6 @@
 // Regional names, materials and five lesson tiers from the approved Phase 5 regional pages.
-// Teacher IDs point to existing CAST entries unless prefixed p5.npc.
+// Original teacher IDs remain as source history. Runtime assignments live in
+// p5-artisans.js; its explicit legacy snapshot preserves saved attribution.
 export const regionalRows = {
   river: {
     character: "舟運・桜・水辺の軽快な生活。川面の照り返し、淡い桜、使い込んだ白木と縄。岸の水位より高い床、舟着場を塞がない。",
@@ -50,7 +51,7 @@ export const regionalRows = {
   },
   shrine: {
     character: "竹林・蒸籠・風の通る社の里。竹の節と透ける編み目、青みのある竹と乾いた竹。参道・社域外の平地。",
-    siteHint: "弥平の蒸籠工房と社外の共同臼（既存位置を確認）",
+    siteHint: "竹林の細工場と社外の共同臼",
     demand: ["aroma", "travel", "beauty"],
     traditionalTemplate: "rice 100; herb 10 mixed; bambooLeaf 6 outer; kinako 10 top; salt 2; oblong/steam/wrap",
     teachers: {
@@ -285,7 +286,7 @@ export const regionalRows = {
   },
   snow: {
     character: "寒風・保存餅・雪国の宿。厚い屋根、風除室、温かな灯。雪庇・排雪余地、凍結水の扱い。",
-    siteHint: "お冬の干し棚、宿外の雪囲い工房、雪灯籠の修繕台",
+    siteHint: "六花の干し棚、杉造の雪囲い工房、灯穂の修繕台",
     demand: ["keeping", "fullness", "aroma"],
     traditionalTemplate: "rice 100; walnut 15 top; springWater 10 processing; square/dry→rehydrate→steam/freezeDry",
     teachers: {
@@ -332,7 +333,7 @@ export const regionalRows = {
   },
   autumn: {
     character: "紅葉・栗・橋と精密木工。赤や黄の落葉、板の木口と木組み、斜面から離れた独立基礎。朱橋を改変しない。",
-    siteHint: "栗太の焼き場、楓の橋外作業場",
+    siteHint: "あけびの焼き場、槙之進と ころもの木挽場",
     demand: ["aroma", "bite"],
     traditionalTemplate: "rice 100; chestnut 20 mixed; flat/grill/oneSide",
     teachers: {
@@ -351,7 +352,7 @@ export const regionalRows = {
     ],
     tiers: [
       [
-        ["autumn.chestnutKnead", "栗練り：栗20gを煮て粗く砕き餅に混ぜる", "pound", "rice:100 chestnut:20", "栗太の栗餅", "栗はほろっと割れるくらいでいいんだ。練りすぎたら欠片がなくなっちゃうよ。"],
+        ["autumn.chestnutKnead", "栗練り：栗20gを煮て粗く砕き餅に混ぜる", "pound", "rice:100 chestnut:20", "あけびの栗餅", "栗はほろっと割れるくらいでいいんだ。練りすぎたら欠片がなくなっちゃうよ。"],
         ["楓丸柱", "板壁", "板床", "板葺き", "板戸", "木の実籠台", "板寝台・藁敷き", "紅葉の押し葉札", "谷石の木桶湯", "臼と栗割り台", "楓谷の小屋"],
         ["腐った床板", "楓丸柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "木口削り：楓の木口を磨き箸置きに", "箸置きの角を仕上げる", "木口削りを覚えれば、これからは好きな場所で道具を作れますよ。"],
       ],
@@ -379,7 +380,7 @@ export const regionalRows = {
   },
   moon: {
     character: "薄原・固定月夜・供物と静かな茶席。銀の薄、月光、薄葺き、影の美しさ。観月の視線を塞がない。",
-    siteHint: "望の餅屋、甚八の刈り場の外、月見台の手前",
+    siteHint: "つき江の餅台、茅市と紙緒の仕事場、月見台の手前",
     demand: ["beauty", "sweet"],
     traditionalTemplate: "rice 100; millet 10 mixed; whiteBean 20 inside; round/steam/milletShape",
     teachers: {
@@ -426,7 +427,7 @@ export const regionalRows = {
   },
   dawn: {
     character: "共同餅つき・朝凪・祝いの食。朝の逆光、白木に紅白の紐、海風。日の出の見通しと餅つき場は保護。",
-    siteHint: "共同餅つき広場の外の臼、磯松の作業台",
+    siteHint: "共同餅つき広場の外の臼、茜・勇棟・寿乃の作業台",
     demand: ["beauty", "chewy", "travel"],
     traditionalTemplate: "rice 100; dawnRed 10 mixed in half; yuzu 4 top; twist/steam/twoTone",
     teachers: {
@@ -567,7 +568,7 @@ export const regionalRows = {
   },
   ryugu: {
     character: "秘境・水光・海底と乾いた板間の対照。水面の揺らぎ、貝の層、朱と青緑、過剰な発光なし。既存乾いた板間に接続せず許可区画のみ。",
-    siteHint: "小鞠の冷やし台、門外の模型工作区画（交流許可後）",
+    siteHint: "珠緒の冷やし台、汐梁と瑠々の板間の工作区画（交流許可後）",
     demand: ["beauty", "bite"],
     traditionalTemplate: "tideKuzu 100; salt 2; round/cool/pearlSet",
     teachers: {
@@ -586,7 +587,7 @@ export const regionalRows = {
     ],
     tiers: [
       [
-        ["ryugu.tideCool", "潮葛冷やし：潮葛を加熱後、専用冷やし台で固める", "cool", "tideKuzu:100", "小鞠の冷やし餅", "潮葛は火を通してから冷やすのです。ほら、光が透けて見え始めました。"],
+        ["ryugu.tideCool", "潮葛冷やし：潮葛を加熱後、専用冷やし台で固める", "cool", "tideKuzu:100", "珠緒の冷やし餅", "潮葛は火を通してから冷やすのです。ほら、光が透けて見え始めました。"],
         ["潮木丸柱", "貝腰壁", "板床", "板屋根", "潮木板戸", "貝皿棚", "潮木台・潮紐敷き", "貝の吊り飾り", "乾いた板間の水桶湯", "潮葛鍋と冷やし皿", "潮の小休み殿"],
         ["乾いた床", "潮木丸柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "貝殻磨き：落ち殻を研いで小皿に", "貝皿", "貝殻磨きを覚えれば、これからは好きな場所で道具を作れますよ。"],
       ],
@@ -661,7 +662,7 @@ export const regionalRows = {
   },
   inari: {
     character: "稲荷・油揚げ・朱塗・婚礼。朱と白木、雨に濡れる石、控えめな狐意匠。参道・鳥居・婚礼動線を保護。",
-    siteHint: "お紺の揚げ場、神主の炊事指南所、社外の朱塗工房",
+    siteHint: "稲守の炊事指南所、朱吉と くれはの社外工房",
     demand: ["aroma", "salty", "travel"],
     traditionalTemplate: "rice 100; coastSesame 15 inside; fryOil 10 processing; triangle/fry/foxFold",
     teachers: {
@@ -690,7 +691,7 @@ export const regionalRows = {
         ["庭の格子", "檜角柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "袋結び：食用の留め材とは別に装飾紐を編む", "婚礼包み紐", "袋結びを覚えれば、これからは好きな場所で道具を作れますよ。"],
       ],
       [
-        ["inari.fryMochi", "揚げ餅：油10gで成形済みの餅を揚げる", "fry", "rice:100 fryOil:10", "お紺の揚げ餅", "餅の端がきつね色になったら、油を切るんだ。焦げるまで待っちゃいけないよ。"],
+        ["inari.fryMochi", "揚げ餅：油10gで成形済みの餅を揚げる", "fry", "rice:100 fryOil:10", "稲守の揚げ餅", "餅の端がきつね色になったら、油を切るんだ。焦げるまで待っちゃいけないよ。"],
         ["貫檜柱", "朱腰真壁", "框床", "深庇", "朱格子障子", "朱塗の膳棚", "檜框寝台・木綿掛け", "朱鳥居風門（私宅用）", "石敷き朱格子湯", "油切り台と揚げ鍋", "朱格子の餅屋"],
         ["格子戸の補修", "貫檜柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "朱塗重ね：木地を整え重ね塗る", "膳の朱塗", "朱塗重ねを覚えれば、これからは好きな場所で道具を作れますよ。"],
       ],
@@ -755,7 +756,7 @@ export const regionalRows = {
   },
   sakai: {
     character: "鍛冶・陶工・交易・鉄板。鍛鉄の打痕、窯の色、漆喰、陶器の釉溜まり。火の粉を遮る作業区画。",
-    siteHint: "鉄平の食用鉄板場と別区画の鍛冶場、とわの窯、町外の普請場",
+    siteHint: "胡々の食用鉄板場、陶馬の窯と金具場、鍛蔵の普請場",
     demand: ["aroma", "bite", "fullness"],
     traditionalTemplate: "rice 100; coastSesame 12 top; sesame 12 bottom; marketSoySauce 5; sugar 5; flat/grill/doubleSesame",
     teachers: {
@@ -774,9 +775,9 @@ export const regionalRows = {
     ],
     tiers: [
       [
-        ["sakai.blackGriddle", "黒胡麻平焼き：黒胡麻12gを平餅に載せ鉄板で焼く", "grill", "rice:100 sesame:12", "鉄平の平餅", "鉄板は食べ物専用だ。黒胡麻を載せた餅を、焦がさず平たく焼いてみな。"],
+        ["sakai.blackGriddle", "黒胡麻平焼き：黒胡麻12gを平餅に載せ鉄板で焼く", "grill", "rice:100 sesame:12", "胡々の平餅", "鉄板は食べ物専用だよ。黒胡麻を載せた餅を、焦がさず平たく焼いてみよう。"],
         ["杉角柱", "板壁", "板床", "板葺き", "板戸", "器棚", "板台・藁掛け", "小陶灯", "手桶湯", "臼と鉄板", "鍛冶町の餅小屋"],
-        ["器棚の床", "杉角柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "陶土成形：小皿を作る", "とわの皿", "陶土成形を覚えれば、これからは好きな場所で道具を作れますよ。"],
+        ["器棚の床", "杉角柱の見本を組みます。道を塞がないよう、納まりを見ていきましょう。", "陶土成形：小皿を作る", "陶馬の皿", "陶土成形を覚えれば、これからは好きな場所で道具を作れますよ。"],
       ],
       [
         ["sakai.whiteCoat", "白胡麻まぶし：白胡麻12gを焼く前の平餅にまぶす", "grill", "rice:100 coastSesame:12", "胡麻餅", "白胡麻をまぶす時は、餅に軽く押し付ける。落ちたまま焼かないようにな。"],

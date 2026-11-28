@@ -2,8 +2,10 @@
 id: implementation-roadmap
 type: implementation
 status: active
-updated: 2026-11-27
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-independent-artisan-verification.md
+  - ../raw/2026-11-29-independent-artisan-direction.md
   - ../raw/2026-11-27-corner-kitchen.md
   - ../raw/2026-11-27-steamer-grip-and-footsteps.md
   - ../raw/2026-11-27-continuous-work-profile.md
@@ -124,7 +126,13 @@ D-36で3工房の調理台を短くして直角に置き、蓋の中央には立
 
 D-37で、3工房とも正方形の筵に調理台の四脚を載せる。調理中は足場を一つに固定し、向き直りで道具と作業面を切り替える。[配置と実演の検証](../raw/2026-11-27-pivot-kitchen.md)
 
-次はフェーズ5の栽培・住民の日常・十七景への地域展開。建築・餅クラフトの地域技法や寝具の習得順・条件は、全エリアへ展開する際に決める。
+ここまでのフェーズ4検証時点では、次の対象はフェーズ5の栽培・住民の日常・十七景への地域展開だった。以降の実装状況は次節を参照する。
+
+## Phase 5.5 取り込み後の職人配役
+
+2026-11-29 JSTの調査時点で、`95d085ef636e58f6932d481a3aa59bdb1b25d3fa` に17景・255件の稽古を含むPhase 5.5が main に取り込まれている。この時点の事実は、上記のフェーズ4検証記録と区別する。
+
+今回 [NPC-04](npc-simulation.md) の独立配役を実装した。51人の固有職人、現地の姿・紹介・会話・好み、旧担当者の記憶と受注進捗の互換性は[実装と検証記録](../raw/2026-11-29-independent-artisan-verification.md)を参照。配達・伐採・現地建築検査などの792目標を持つ別添のサブクエスト設計は、現行稽古への担当変更だけで完成としない。ブラウザでの見え方・操作の未検証項目と、未実装の達成条件を区別する。
 
 [交易・拠点の実装と検版](../raw/2026-11-25-phase-3-4-verification.md)
 

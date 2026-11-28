@@ -1,5 +1,6 @@
 import {storyReservations} from './story-reservations.js';
 import { NPCS, REGIONAL } from './p5-catalog.js';
+import { LEGACY_ARTISAN_ASSIGNMENTS } from './p5-artisans.js';
 import { DAY_MINUTES } from './world-clock.js';
 
 const contactFlags = ['discovered','localIntroduced','tradePermission','exportPermission','publicDisclosurePermission'];
@@ -80,6 +81,9 @@ export function busyInStory(book,npcId) {
 }
 
 export function syncRegionalRoutine(world, npc, busy = false) {
+  // A former teacher's friendship and tasting history remain attached to that
+  // person. They no longer take a second shift at the new artisans' work yard.
+  if (!npc || !residentsFor(npc.region).includes(npc)) return;
   const { slot } = regionalRoutine(npc,world.worldMinute,busy);
   const prior = world.npcState[npc.id];
   if (prior?.routineSlot === slot) return;
@@ -134,7 +138,7 @@ export function giftRegionalMochi(world, npcId, batchId, site, busy = false, off
     return failure('手元のお餅の数が変わりました。渡すものを選び直してください。');
   }
 
-  const personal = preferences[npc.id] ?? REGIONAL[region].demand[0];
+  const personal = npc.taste ?? preferences[npc.id] ?? REGIONAL[region].demand[0];
   const attributes = REGIONAL[region].demand.filter(key => key !== personal);
   const taste = (key => Math.max(0,Math.min(100,batch.attributes?.[key] ?? 0)));
   const score = Math.round(taste(personal)*.6 + attributes.reduce((sum,key) => sum+taste(key),0) / Math.max(1,attributes.length)*.4);
@@ -158,11 +162,20 @@ export function validNpcState(world,lessons) {
   if (!record(world.npcState)) return false;
   return Object.entries(world.npcState).every(([id,state]) => {
     const npc = NPCS[id];
-    return Object.hasOwn(NPCS,id) && residentsFor(npc.region).includes(npc) &&
+    // Version 15 journeys can contain lessons learned from the former cast.
+    // Keep those memories with their original person; a new teacher neither
+    // inherits that friendship nor pretends to have shared the old tasting.
+    const formerTeachers = Object.values(LEGACY_ARTISAN_ASSIGNMENTS[npc?.region] ?? {}).flat();
+    return Object.hasOwn(NPCS,id) && (residentsFor(npc.region).includes(npc) || formerTeachers.includes(id)) &&
       localVisible(world,npc.region,true) && record(state) && Object.keys(state).length === 4 &&
       Object.hasOwn(ROUTINE_LABELS,state.routineSlot) && integer(state.relationship,0,100) &&
       Array.isArray(state.knownFacts) && new Set(state.knownFacts).size === state.knownFacts.length &&
-      state.knownFacts.every(key => Object.hasOwn(lessons,key) && lessons[key].issuerNpcId === id && Object.hasOwn(world.apprenticeship.completed,key)) &&
+      state.knownFacts.every(key => {
+        if (!Object.hasOwn(lessons,key) || !Object.hasOwn(world.apprenticeship.completed,key)) return false;
+        const lesson = lessons[key];
+        const formerIssuer = LEGACY_ARTISAN_ASSIGNMENTS[lesson.regionId]?.[lesson.track]?.[lesson.rank-1];
+        return lesson.issuerNpcId === id || formerIssuer === id;
+      }) &&
       Array.isArray(state.recentTastings) && state.recentTastings.length <= 8 &&
       state.recentTastings.every(t => record(t) && Object.keys(t).length === 3 &&
         world.recipes?.some(recipe => recipe.id === t.recipeId) && integer(t.minute,0,Math.floor(world.worldMinute)) && integer(t.score,0,100));

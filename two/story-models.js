@@ -199,7 +199,7 @@ export function createStoryCharacter(character,{festivalGuest=false}={}){
     if(!type)throw new RangeError('Missing character sculpture for '+character.species);
     const artisan=type==='rabbit'||type==='frog',old=character.species==='老蛙';
     const dining=festivalGuest && (character.name==='弥平'||character.name==='八重');
-    const n={type,role:artisan?'artisan':'rest',craft:dining?'feast':trades[character.name]||'account',area:artisan,
+    const n={type,role:artisan?'artisan':'rest',craft:dining?'feast':character.craft||trades[character.name]||'account',area:artisan,
       dye:index%6,stature:type==='turtle'?1:old?.94:1+.03*sin(index),build:old?1.07:1+.055*cos(index),
       x:0,y:0,z:0,heading:0,speed:0,phase,gesture:0,variation:0};
     const model=makeNPC(n,root);
@@ -221,7 +221,7 @@ export function createStoryCharacter(character,{festivalGuest=false}={}){
       if(!admin){
         fude.visible=false;letter.visible=false;
         const roles={こま:['wrap',1],蓮照:['ladle',1],昆太:['ladle',1],お登勢:['tea',0],栗太:['bake',1],久蔵:['fisher',1]};
-        const [role,number]=roles[character.name]||['wrap',1],tool=createStoryTool(role,number);
+        const [role,number]=character.craft ? [character.craft,character.craft==='bake'||character.craft==='ladle'||character.craft==='scribe'?1:0] : roles[character.name]||['wrap',1],tool=createStoryTool(role,number);
         tool.position.set(-.06,-.194,.368);tool.scale.setScalar(.84);model.limbs['arm-1'].add(tool);
       }
     }
