@@ -127,3 +127,7 @@
 ## [2026-11-29] design | Dynamic HUD（D-40）
 
 [設計](dynamic-hud.md)・原指示・検収条件を追加。独立ブランチで実装する。本番配備は未承認。
+
+## [2026-11-29] implement | Dynamic HUD 初回コード
+
+表示モデル・総合手帖・端末別CSS・設定・地図/変身展開を追加。[検証記録](../raw/2026-11-29-dynamic-hud-verification.md)に検査済みと未実施を区別。配備なし。

@@ -59,6 +59,8 @@ import { localVisible } from './p5-people.js';
 import { guideBearing, mapPoint, restoreMapGoal, savedMapGoal } from './wayfinding.js';
 import { MODES, EMOTES, HELP, glyph, paintGlyphs, drawFace } from './interface.js';
 import { loadMapPaper, drawMap } from './map.js';
+import { createDynamicHud } from './dynamic-hud.js';
+import { renderTravelMenu } from './travel-menu.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene'),
@@ -142,6 +144,7 @@ showSaveWarning(saveWarning);
 const state = game.state,
   p = state.player;
 syncBuildTerrain(state.livingWorld);
+const hud=createDynamicHud({stage,read,write:store});
 const miniMap = createMiniMap($('mini-chart'), savedSettings.minimap, persistSettings, p,
   () => redrawMiniMap(pinnedStorySite()));
 state.inariWeather = inariWeatherAt(p.x, p.z, state.time, state.flightSeed);
@@ -178,6 +181,7 @@ let photoTime = state.time,
   active = false,
   dialogKind = '',
   lastFocus = null;
+let afterDialogClose=null;
 let speechExpires = 0,
   toastExpires = 0,
   nextHUD = 0,
@@ -313,7 +317,7 @@ function dispatchEvents() {
       speechExpires = performance.now() + 950;
     }
     if (e.type === 'message') message(e.text);
-    if (e.type === 'score') message('三条通知が届いた　＋' + e.value, 1.1);
+    if (e.type === 'score') hud.notify('score','三条通知が届いた　＋'+e.value,2.5,e.value);
     if (e.type === 'stamp' && goal?.id === e.id) {
       goal = null;
       persistSettings();
@@ -723,6 +727,7 @@ for (const [i, [id, name]] of MODES.entries()) {
   drawFace(b.querySelector('canvas'), id);
   b.onclick = () => {
     action(id);
+    hud.closeModes();
     canvas.focus({ preventScroll: true });
   };
   $('modes').append(b);
@@ -925,6 +930,7 @@ const bindings = new Set([
   'Escape',
   'Space',
   'KeyB',
+  'KeyU',
   'Digit0',
   'Digit1',
   'Digit2',
@@ -981,6 +987,7 @@ document.addEventListener('keydown', (e) => {
     togglePhoto();
     return;
   }
+  if (e.code === 'KeyU' && !photoMode) { hud.reveal(); updateHUD(); return; }
   if (e.code === 'KeyB' && !photoMode) { openDialog('living','build'); return; }
   if (e.code === 'KeyL' && !photoMode) { openDialog('living'); return; }
   if (e.code === 'KeyI' && !photoMode) { openDialog('living','supplies'); return; }
@@ -989,10 +996,11 @@ document.addEventListener('keydown', (e) => {
     openDialog('map');
     return;
   }
-  if (['KeyH', 'KeyP', 'Escape'].includes(e.code)) {
-    openDialog('guide');
-    return;
+  if (e.code === 'Escape') {
+    if (hud.closePanels()) {canvas.focus({preventScroll:true});return;}
+    openDialog('travel');return;
   }
+  if (['KeyH','KeyP'].includes(e.code)) {openDialog('guide');return;}
   if (photoMode) return;
   if (/^Digit/.test(e.code)) action(MODES[+e.code.slice(-1)][0]);
   if (e.code === 'KeyZ') action('throw');
@@ -1223,7 +1231,8 @@ function updateHUD() {
     // Retain the traveller's own bearing across water, with the ordinary map-pin label.
     goal=goal.neutralRoute?mapPoint(goal.x,goal.z):null;
   }
-  $('region').textContent = palaceRooms[palaceStoreyAt(p.x,p.z,p.y)] || state.region;
+  const currentPlace=palaceRooms[palaceStoreyAt(p.x,p.z,p.y)] || state.region;
+  if($('region').textContent!==currentPlace)$('region').textContent=currentPlace;
   $('region').parentElement.hidden = !!state.onLake;
   $('delivered-count').textContent = (state.delivered?.size || 0) + ' / ' + (state.recipientTotal ?? state.npcs.length);
   cards.get('kagami').hidden = !state.kagamiUnlocked;
@@ -1257,6 +1266,8 @@ function updateHUD() {
     faceKey = p.mode + expression;
   if (lastFace !== faceKey) {
     drawFace($('face'), p.mode, expression);
+    drawFace($('mode-face'), p.mode, expression);
+    $('mode-name').textContent=MODES.find(([id])=>id===p.mode)?.[1]||'変身';
     lastFace = faceKey;
   }
   const effects = [];
@@ -1317,10 +1328,14 @@ function updateHUD() {
     $('target-distance').textContent = cue.distance + ' m';
     $('target-elevation').textContent = cue.elevation;
   }
+  hud.tick({region:currentPlace,hp:Math.ceil(p.hp),mp:Math.ceil(p.mp),tracking:!!dest,
+    active:stick.id!==null||look.id!==null||jumpTouch||diveTouch||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyR','Space'].some(k=>keys.has(k)),
+    suppressed:photoMode||speech.active||chopping.active||dialog.open,
+    stamps:state.visited.length,totalRegions:REGIONS.length,wallet:state.livingWorld.wallet,chapter:chapter?.title||''});
   redrawMiniMap(targetSite);
 }
 function redrawMiniMap(targetSite) {
-  if (photoMode) return;
+  if (photoMode||stage.dataset.hudMap==='false'||stage.classList.contains('speaking')||stage.classList.contains('performing'))return;
   const region = goal?.kind === 'region' ? goal.id : null;
   const pin = goal && goal.kind !== 'region' ? goal : null;
   const tracked = targetSite || trackedAnimal;
@@ -1336,13 +1351,35 @@ function openDialog(kind, section) {
   audioSettings.close();
   lastFocus = document.activeElement;
   dialogKind = folio ? 'story' : kind;
-  $('dialog-title').textContent = kind === 'map' ? '十七景の地図' : kind === 'journal' ? '三条通知の配達帳' : '旅の手引き';
+  $('dialog-title').textContent = kind === 'map' ? '十七景の地図' : kind === 'journal' ? '三条通知の配達帳' : kind==='travel'?'旅の手帖':'旅の手引き';
   dialog.showModal();
+  if(kind==='travel'){travelDialog();return;}
   if (kind === 'living') { livingBook.open(section); return; }
   if (folio) { notebook.open(); return; }
   if (kind === 'map') mapDialog();
   else if (kind === 'journal') journalDialog();
   else helpDialog('歩き方');
+}
+function travelDialog(){
+  dialog.dataset.hudMenu='';
+  renderTravelMenu($('dialog-content'),{
+    summary:[['現在地',$('region').textContent+'　'+$('time-band').textContent],['餅',$('mode-name').textContent],
+      ['HP / MP',Math.ceil(p.hp)+' / '+Math.ceil(p.mp)],['持ち銭',state.livingWorld.wallet+'文'],
+      ['通知点',$('score').title||$('score').textContent],['御朱印',state.visited.length+' / '+REGIONS.length],['配達',$('delivered-count').textContent]],
+    settings:hud.settings,configure:next=>hud.configure(next),sound:audible,
+    toggleSound(){$('audio').click();return audible;},
+    afterClose(kind){afterDialogClose=()=>$(kind==='photo'?'photo':'audio-settings-toggle').click();dialog.close();},
+    open(kind,section){
+      delete dialog.dataset.hudMenu;dialogKind=kind==='files'?'guide':kind;
+      if(kind==='living'){unlock();livingBook.open(section);return;}
+      if(kind==='story'){unlock();notebook.open();return;}
+      if(kind==='map'){$('dialog-title').textContent='十七景の地図';mapDialog();return;}
+      if(kind==='journal'){$('dialog-title').textContent='三条通知の配達帳';journalDialog();return;}
+      if(kind==='files'){fileDialog();return;}
+      $('dialog-title').textContent='旅の手引き';helpDialog('歩き方');
+    },
+  });
+  $('dialog-title').focus({preventScroll:true});
 }
 function mapDialog() {
   // Local trade and permission to name a hidden market can change during a visit.
@@ -1488,10 +1525,10 @@ function fileDialog() {
   });
 }
 $('save-notice').onclick = () => { openDialog('guide'); fileDialog(); };
-$('map').onclick = $('mini-button').onclick = () => openDialog('map');
+$('map').onclick = $('mini-button').onclick = $('hud-map').onclick = () => openDialog('map');
 $('journal').onclick = () => openDialog('journal');
 $('living-book').onclick = () => openDialog('living');
-$('guide').onclick = () => openDialog('guide');
+$('guide').onclick = () => openDialog('travel');
 $('story-book').onclick = () => openDialog('story');
 $('dismiss').onclick = () => dialog.close();
 dialog.addEventListener('click', (e) => {
@@ -1507,7 +1544,11 @@ dialog.addEventListener('close', () => {
   if (dialogKind === 'living') livingBook.close();
   if (dialogKind === 'story') { performancePlayer.close(); notebook.close(); }
   dialogKind = '';
-  (lastFocus?.tagName === 'BUTTON' ? lastFocus : canvas).focus({ preventScroll: true });
+  delete dialog.dataset.hudMenu;
+  const restore=lastFocus?.tagName==='BUTTON'&&lastFocus.getClientRects().length?lastFocus:canvas;
+  restore.focus({preventScroll:true});hud.reveal();
+  const pending=afterDialogClose;afterDialogClose=null;
+  if(pending)pending();
 });
 let renderWidth = 0, renderHeight = 0;
 function resize(force = false) {

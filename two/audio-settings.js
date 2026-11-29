@@ -68,7 +68,7 @@ export function createAudioSettings({
     if (panel.hidden) return;
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) toggle.focus({ preventScroll: true });
+    if (restoreFocus) (toggle.getClientRects().length?toggle:document.getElementById('guide')).focus({preventScroll:true});
   }
   toggle.addEventListener('click', () => {
     if (!panel.hidden) return close(true);
