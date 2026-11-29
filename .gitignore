@@ -7,3 +7,8 @@ dist/
 .env*
 /BGM/
 /audio/music/*.mp3
+
+# Separate design checkout and local design work
+/mochi-quest-design/
+/mochi-quest-llm-wiki/
+/mochi-phase55-art-local/
