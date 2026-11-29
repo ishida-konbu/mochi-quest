@@ -135,3 +135,7 @@
 ## [2026-11-29] fix | Dynamic HUD タッチ衝突と専用画面
 
 縦横での変身・小地図・状態情報の配置、会話返信、建築と調理のタッチ対象を修正。HUD-07と[画面単体検証](../raw/2026-11-29-dynamic-hud-touch-check.md)を追記。実ゲーム検版・配備は未実施。
+
+## [2026-11-29] verify | Dynamic HUD タッチ入力の追加確認
+
+[追加再現試験](../raw/2026-11-29-dynamic-hud-touch-input-check.md)を記録。専用モーダルの通常HUDをdisplay:noneで完全格納する。ゲーム全体の検収は保留。配備なし。

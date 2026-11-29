@@ -119,7 +119,7 @@ dialog[data-hud-menu] #dialog-content {padding-bottom:12px}
 
 /* Responsive collision lanes. Keep the 3D canvas and existing controls intact. */
 #hud-status,#hud-notices {display:contents}
-body:has(dialog[open]) #stage[data-hud-profile] :is(#hud-status,#mini-chart,#hud-map,.mode-dock,#hud-recovery,.touch,#context,.speech-layer,.top) {visibility:hidden}
+body:has(#dialog[open]) #stage[data-hud-profile] :is(#hud-status,#mini-chart,#hud-map,.mode-dock,#hud-recovery,.touch,#context,.speech-layer,.top) {display:none!important}
 @media(pointer:coarse) {
   #stage[data-hud-profile] {--hud-touch-base:56px;--hud-mode-lane:60px;--hud-map-cap:max(44px,calc(100dvh - var(--hud-top) - var(--hud-bottom) - 214px));}
   #stage[data-hud-profile] #hud-status {position:absolute;top:var(--hud-top);left:var(--hud-left);width:calc((100vw - var(--hud-left) - var(--hud-right) - 8px) * .52);max-width:230px;display:flex;flex-direction:column;gap:4px;z-index:3;pointer-events:none;}
