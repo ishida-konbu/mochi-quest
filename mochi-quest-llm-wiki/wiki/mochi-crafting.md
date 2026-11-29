@@ -2,8 +2,9 @@
 id: mochi-crafting
 type: system
 status: active
-updated: 2026-11-27
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-27-corner-kitchen.md
   - ../raw/2026-11-27-steamer-grip-and-footsteps.md
   - ../raw/2026-11-27-continuous-work-profile.md
@@ -73,7 +74,7 @@ sources:
 }
 ```
 
-`Batch {batchId, recipeId, recipeRevision, craftedMinute, quantity, attributesSnapshot, appearanceKey, costBasis, freshnessPolicy}`。初期は一回の制作で1〜数個（例4個）を得る。量・レシピ・設備・材料量をプレビューする。レシピ名/説明の変更では物理仕様と生産済みロットを変えない。別の配合は別バージョン/レシピにする。内容の正規化hashは配合（生地・整数材料量・配置・工程順・造形・技法・rulesVersion）のみから生成。ユーザー名、生成AI文、製造時刻は除外する。UIで重複を再利用可能にするが異なる名前を付ける自由は残す。
+`Batch {batchId, recipeId, recipeRevision, craftedMinute, quantity, attributesSnapshot, appearanceKey, costBasis, freshnessPolicy}`。初期は一回の制作で1〜数個（例4個）を得る。量・レシピ・設備・材料量をプレビューする。レシピ名/説明の変更では物理仕様と生産済みロットを変えない。別の配合は別バージョン/レシピにする。内容の正規化hashは配合（生地・整数材料量・配置・工程順・造形・技法・rulesVersion）のみから生成。ユーザー名、生成文、製造時刻は除外する。UIで重複を再利用可能にするが異なる名前を付ける自由は残す。
 
 ## 評価規則
 
@@ -103,7 +104,7 @@ sources:
 1. 作業台/公共工房で「伝統/習得レシピ」か「自由制作」。ライトユーザーは基本レシピを選択し不足材料のみ表示。自由制作は有効候補を順に選べる。
 2. 材料、技法、形をプレビュー（見た目、主要特性、用途、必要数、作れる個数）。互換性エラーを原因・解決方法とともに説明。
 3. 確定時に在庫/設備/習得を再検証し、材料の減少とロット付与を原子的に行う。連打・再読込・通信失敗で二重消費しない。取り消しは確定前。
-4. 餅名はユーザー入力・既定のルール名・AI提案から選ぶ。名前を付けなくても制作完了。商品説明、感想は [AI](generative-ai.md) で後付け。AIの成否は制作に影響しない。
+4. 餅名はユーザー入力・既定のルール名・手続き型の銘提案から選ぶ。名前を付けなくても制作完了。商品説明、感想は [AI-01/05](generative-ai.md) で扱う。生成の成否は制作に影響しない。正式な伝統餅名は保持する。
 5. 食べる・保存・贈る・売る・図鑑登録を選択する。餅の回復効果には既存HP/MPの範囲とバフ上限を適用。配達物と食べ物の在庫を混同しない。
 
 ## 伝統・創作・名物・祭餅

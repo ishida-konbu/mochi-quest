@@ -2,8 +2,9 @@
 id: architecture
 type: technical
 status: active
-updated: 2026-11-25
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-25-user-direction.md
   - ../raw/2026-11-25-prior-design.md
   - ../raw/2026-11-25-repository-baseline.md
@@ -27,11 +28,11 @@ flowchart TB
  E --> R[描画・音・UI更新]
  E --> Q[依頼・関係・経済更新]
  S --> SAVE[保存スナップショット]
- E --> TEXT[任意の生成AI表現]
+ E --> TEXT[ローカル手続き型言語生成]
  TEXT --> R
 ```
 
-AIから状態や進行への戻り矢印は存在しない。採用された名前/説明、感想の文字列だけを、明示された表現フィールドに保存する。ゲームルールの変更はロジックからのみ。
+言語生成から状態や進行への戻り矢印は存在しない。採用された名前/説明、感想の文字列だけを、明示された表現フィールドに保存する。ゲームルールの変更はロジックからのみ。
 
 | モジュール案 | 主な責務 | 所有設計 |
 |---|---|---|
@@ -44,14 +45,14 @@ AIから状態や進行への戻り矢印は存在しない。採用された名
 | `farming.js` | 畑/水田、成長・収穫・灌漑 | [栽培](resources-and-farming.md) |
 | `npc-routines.js`, `npc-relationships.js` | スケジュール、好み、記憶・実食イベント | [住民](npc-simulation.md) |
 | `quest-system.js` | 条件/イベントと依頼進行 | [依頼](quest-system.md) |
-| `mochi-text.js` (+ optional provider) | テンプレートと任意のAI、検証、キャッシュ | [生成AI](generative-ai.md) |
+| `two/nlg/`（案） | 嗜好適合、校閲済みコーパスの選択/合成、銘・説明、検証。実行時推論なし | [言語生成](generative-ai.md) |
 | `world-save.js` | 保存・検証・移行・エクスポート | [保存](save-and-migration.md) |
 
 小さい実装に不要なファイルを大量生成しない。機能を追加するたびに関連責務を明確にし、実装されたモジュールの位置はWikiに反映する。共通ヘルパーは必要が生じた時点で作る。
 
 ## データの分類と所有権
 
-**ARCH-02 [DESIGN]** カタログ定義は読み取り専用・安定した文字列ID、プレイヤー状態は単一の論理的な正本（既存stateと互換な拡張領域）。表示モデルは派生。描画オブジェクト、関数、DOM、GPU、AIプロバイダをセーブしない。
+**ARCH-02 [DESIGN]** カタログ定義は読み取り専用・安定した文字列ID、プレイヤー状態は単一の論理的な正本（既存stateと互換な拡張領域）。表示モデルは派生。描画オブジェクト、関数、DOM、GPU、コーパス全体をセーブしない。
 
 | データ | 正本の担当 | 例 |
 |---|---|---|

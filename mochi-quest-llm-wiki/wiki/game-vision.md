@@ -2,8 +2,9 @@
 id: game-vision
 type: overview
 status: active
-updated: 2026-11-25
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-25-user-direction.md
   - ../raw/2026-11-25-prior-design.md
 ---
@@ -53,7 +54,7 @@ flowchart LR
 
 1. 手触りのよい餅作りと探索・経済の縦断ループ。
 2. 拠点の選択と創造、農業、NPCの日常による世界の厚み。
-3. 状態とイベントを使った地域ミッション基盤。
+3. [手続き型言語生成](generative-ai.md)による創作餅の銘・説明と職人の感想、および状態とイベントを使った地域ミッション基盤。前者はPhase 6を待たず先行可能。
 4. メインストーリーの新規設計・制作（別途承認）。
 
 生活の楽しさを損なう追加メカニクスは、シナリオやシミュレーションの都合だけで採用しない。

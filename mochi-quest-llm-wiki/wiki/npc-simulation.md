@@ -4,6 +4,7 @@ type: system
 status: active
 updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-29-independent-artisan-verification.md
   - ../raw/2026-11-29-independent-artisan-direction.md
   - ../raw/2026-11-25-user-direction.md
@@ -54,7 +55,7 @@ sources:
 
 **NPC-03 [DESIGN]** 会話、贈り物、購入/試食、配達、手伝いを関係イベントとして記録。関係度は住民個別、0〜100の初期案。人によって好みや得意技法が異なる。初対面で挨拶、一定の関係で技法を習う、注文や贈答を依頼される等。特定イベントの一日あたり/一件あたりの反復報酬を上限化し、同じ贈り物を何度も渡して瞬時に親密度を最大化できないようにする。関係の悪化でメインの基本導線をロックしない。
 
-`tastingEvent {eventId, npcId, batchId, recipeRevision, occasion: gift|purchase|sample, minute, knownFactIds, rating, reactionTags}`。味評価はローカル計算（個人の好き嫌いと餅属性、用途、価格）。生成AIは実際のイベントを自然な短文にするだけ（[AI](generative-ai.md)）。食べていない餅への感想・買っていない商品の購入報告・未確認の事実は作らない。感想は図鑑・商品履歴に保存し、再ロード後も再現。
+`tastingEvent {eventId, npcId, batchId, recipeRevision, occasion: gift|purchase|sample, minute, knownFactIds, rating, reactionTags}`。味評価はローカル計算（個人の好き嫌いと餅属性、用途、価格）。Phase 7では51人の嗜好を10次元に拡張し、実際のイベントの事実に基づき校閲済み文素材を選択・合成する（[AI-02〜04](generative-ai.md)）。この表現用適合度は既存の関係度・報酬・売買スコアと区別する。実行時LLMは使わない。食べていない餅への感想・買っていない商品の購入報告・未確認の事実は作らない。感想は図鑑・商品履歴に保存し、再ロード後も再現。
 
 ## 地域ミッションとの接続
 

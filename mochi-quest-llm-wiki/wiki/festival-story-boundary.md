@@ -2,8 +2,9 @@
 id: festival-story-boundary
 type: narrative
 status: deferred
-updated: 2026-11-25
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-25-user-direction.md
   - ../raw/2026-11-25-prior-design.md
 ---
@@ -34,7 +35,7 @@ sources:
 
 ## 秘境の認知と権限
 
-**STORY-05 [DESIGN]** 地域に物理的に到達できることと、公式に交流できることは別。既存の地形・飛行・潜水・御朱印を突然禁止する設計は避ける。`RegionContact {discovered, localIntroduced, tradePermission, exportPermission, publicDisclosurePermission}`（地域ごと、初期値は旧セーブとの整合を検討）。権限は手書きの交流イベントで変更。`knownFactIds` はNPC個別のホワイトリスト。祭りへの参加は本人たちの意思に依存し、後工程で設計する。外界のNPC・一般市場・地図の商業レイヤー・新しい図鑑・生成AI・自動注文から未公開の場所/文化/材料名を漏らさない。既存地図の名所表示については [決定記録](decisions.md) の保留範囲として現状維持し、ネタバレの拡大をしない。
+**STORY-05 [DESIGN]** 地域に物理的に到達できることと、公式に交流できることは別。既存の地形・飛行・潜水・御朱印を突然禁止する設計は避ける。`RegionContact {discovered, localIntroduced, tradePermission, exportPermission, publicDisclosurePermission}`（地域ごと、初期値は旧セーブとの整合を検討）。権限は手書きの交流イベントで変更。`knownFactIds` はNPC個別のホワイトリスト。祭りへの参加は本人たちの意思に依存し、後工程で設計する。外界のNPC・一般市場・地図の商業レイヤー・新しい図鑑・[手続き型言語生成](generative-ai.md)・自動注文から未公開の場所/文化/材料名を漏らさない。既存地図の名所表示については [決定記録](decisions.md) の保留範囲として現状維持し、ネタバレの拡大をしない。
 
 ## 旧シナリオの扱い
 

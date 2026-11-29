@@ -2,8 +2,9 @@
 id: market-and-trade
 type: system
 status: active
-updated: 2026-11-25
+updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-procedural-nlg-direction.md
   - ../raw/2026-11-25-user-direction.md
   - ../raw/2026-11-25-phase-3-4-verification.md
   - ../raw/2026-11-25-prior-design.md
@@ -49,7 +50,7 @@ sources:
 
 `weight = max(0, fit * priceFactor * reputationFactor * visibilityFactor)`、潜在購入数は `floor(expectedTraffic + deterministicRemainder)` 等で決定。同一需要圏の販売所と商品を正規化した重みで配分し、需要総数と在庫を上回らない。購入しない選択も設ける。簡易モデルは公開する計算結果を「推定」と表示する。seed（saveSeed, bucketIndex, catchmentId）で乱数を再現、端数の処理順は安定ID順。世界中に棚を増やして同じ来客を無限に複製しない。
 
-購入成立時に同じイベントIDで `stock - n, cashbox + n*unitPrice, salesRecord` を原子的更新。売上の回収は `cashbox`→`wallet` の移動、二重回収を防ぐ。近距離のNPC購入演出を加えるときは、集計モデルの成立イベントを可視化するか、該当NPCを集計側から除外する。外部AIの感想は売買成立や数量の正本にならない。
+購入成立時に同じイベントIDで `stock - n, cashbox + n*unitPrice, salesRecord` を原子的更新。売上の回収は `cashbox`→`wallet` の移動、二重回収を防ぐ。近距離のNPC購入演出を加えるときは、集計モデルの成立イベントを可視化するか、該当NPCを集計側から除外する。[手続き型の感想](generative-ai.md)は売買成立や数量の正本にならない。Phase 7の表現用適合度によって既存需要・価格を変更しない。
 
 ## 評判と成長
 
