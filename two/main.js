@@ -1328,7 +1328,7 @@ function updateHUD() {
     $('target-distance').textContent = cue.distance + ' m';
     $('target-elevation').textContent = cue.elevation;
   }
-  hud.tick({region:currentPlace,hp:Math.ceil(p.hp),mp:Math.ceil(p.mp),tracking:!!dest,
+  hud.tick({region:currentPlace,hp:Math.ceil(p.hp),mp:Math.ceil(p.mp),tracking:!!dest,swimming,
     active:stick.id!==null||look.id!==null||jumpTouch||diveTouch||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyR','Space'].some(k=>keys.has(k)),
     suppressed:photoMode||speech.active||chopping.active||dialog.open,
     stamps:state.visited.length,totalRegions:REGIONS.length,wallet:state.livingWorld.wallet,chapter:chapter?.title||''});

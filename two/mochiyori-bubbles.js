@@ -228,15 +228,20 @@ export function createSpeechView({stage, canvas, camera, player, dialogue, world
     const ahead = point.z >= -1 && point.z <= 1;
     const x = ahead ? (1+point.x)*w/2 : w/2, y = ahead ? (1-point.y)*h/2 : h*.45;
     const bw = width || bubble.offsetWidth, bh = height || bubble.offsetHeight;
+    // The touch reply lane is reserved below the speech balloon. Use its
+    // actual top, not a guessed viewport percentage, after rotation/reflow.
+    const replyTop = matchMedia('(pointer:coarse)').matches && !controls.hidden
+      ? controls.offsetTop : h - 20;
+    const maxTop = Math.max(8, Math.min(h - bh - 28, replyTop - bh - 8));
     if (closeView) {
       // Leave the area around the hands open, even when the speaker is the
       // courier bending over the work. Keep the caption in the upper margin.
-      bubble.style.transform = 'translate('+Math.round(w-bw-8)+'px,'+Math.round(Math.min(66,h*.13))+'px)';
+      bubble.style.transform = 'translate('+Math.round(w-bw-8)+'px,'+Math.round(Math.min(66,h*.13,maxTop))+'px)';
       bubble.classList.add('outside-view');
       return;
     }
     const left = MathUtils.clamp(x-bw*.44,8,Math.max(8,w-bw-8));
-    const top = MathUtils.clamp(y-bh-15,8,Math.max(8,h-bh-28));
+    const top = MathUtils.clamp(y-bh-15,8,maxTop);
     bubble.style.transform = 'translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
     bubble.style.setProperty('--tail',MathUtils.clamp(x-left,15,bw-17)+'px');
     bubble.classList.toggle('outside-view',!ahead || x < 0 || x > w || y < top+bh-6);

@@ -55,10 +55,14 @@ export function createDynamicHud({stage,read,write,now=()=>performance.now()}){
   stage.addEventListener('pointerdown',event=>{
     // Do not hide the fallback map button underneath a held pointer.
     if(event.target===q('scene')||q('touch').contains(event.target))model.activity(now());
+  },true);
+  // Dismiss after a click, not pointerdown: the contextual button may move
+  // when the mode lane collapses and would otherwise lose the pending tap.
+  stage.addEventListener('click',event=>{
     if(!q('modes').contains(event.target)&&!modeButton.contains(event.target))modeExpanded=false;
     if(!q('mini-chart').contains(event.target))mapExpanded=false;
     refreshPanels();
-  },true);
+  });
   function notify(kind,label,seconds=3,value=0){
     const entry={kind,label,seconds,value};
     const idx=queue.findIndex(x=>x.kind===kind);
@@ -79,7 +83,7 @@ export function createDynamicHud({stage,read,write,now=()=>performance.now()}){
     latest=s;const t=now(),chart=q('mini-chart');
     if(s.suppressed){modeExpanded=false;mapExpanded=false;refreshPanels();}
     const out=model.update(t,{...s,modeExpanded,mapInteraction:mapExpanded||chart.hasAttribute('data-dragging')||chart.hasAttribute('data-panned')||chart.contains(document.activeElement)});
-    for(const [key,value] of Object.entries({hudIdle:out.idle,hudHealth:out.health,hudCritical:out.critical,hudPlace:out.place,hudMap:out.map,hudSuppressed:out.suppressed,hudModeExpanded:out.modes,hudTracking:!!s.tracking}))set(key,value);
+    for(const [key,value] of Object.entries({hudIdle:out.idle,hudHealth:out.health,hudCritical:out.critical,hudPlace:out.place,hudMap:out.map,hudSuppressed:out.suppressed,hudModeExpanded:out.modes,hudTracking:!!s.tracking,hudSwimming:!!s.swimming}))set(key,value);
     observe(s);
     if(out.suppressed||!q('toast').hidden){notice.hidden=true;return out;}
     if(shown&&t>=shown.until)shown=null;

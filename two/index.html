@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="./life-kitchen.css" />
     <link rel="stylesheet" href="./life-plans.css" />
     <link rel="stylesheet" href="./loading-v3.css?v=ink-v5" />
-    <link rel="stylesheet" href="./dynamic-hud.css?v=1" />
+    <link rel="stylesheet" href="./dynamic-hud.css?v=2" />
     <script type="importmap">
       {
         "imports": {
@@ -376,7 +376,7 @@
     </script>
     <link rel="modulepreload" href="./vendor/three.core.min.js" />
     <link rel="modulepreload" href="./vendor/three.module.min.js" />
-    <link rel="modulepreload" href="./main.js?v=dynamic-hud-1" />
+    <link rel="modulepreload" href="./main.js?v=dynamic-hud-2" />
     <link rel="preload" as="fetch" crossorigin href="./assets/actors/nikkori/nikkori.glb?v=onsen-float" />
   </head>
   <body>
@@ -425,37 +425,12 @@
         <span class="book-stitch" aria-hidden="true"></span><small id="story-volume">第一話</small>
         <strong id="story-title">十二個目の桜餅</strong><span class="book-turn" aria-hidden="true">›</span>
       </button>
-      <section id="target" aria-label="道しるべ" hidden>
-        <span class="guide-mochi" aria-hidden="true"></span>
-        <div class="guide-inscription">
-          <strong id="target-name"></strong>
-          <div class="guide-bearing">
-            <span id="target-mark" aria-hidden="true"></span><span id="target-direction"></span>
-            <span id="target-distance"></span><span id="target-elevation"></span>
-          </div>
-        </div>
-      </section>
-      <div class="place">
+      <div id="hud-status">
+        <div class="place">
         <span><i></i>現在地 <b id="time-band"></b></span>
         <h1 id="region">桜川の渡し</h1>
       </div>
-      <div id="toast" role="status" hidden></div>
-      <div id="hud-event" role="status" hidden></div>
-      <button type="button" id="hud-map" class="hud-button" aria-label="絵巻地図を開く"><i data-glyph="map"></i></button>
-      <nav id="hud-recovery" aria-label="旅の手帖と画面表示">
-        <button type="button" id="hud-peek" class="hud-button" title="画面情報を一時表示（U）" aria-label="画面情報を一時表示">HUD</button>
-        <button type="button" id="guide" class="hud-button" aria-label="旅の手帖・一時停止" title="旅の手帖（Esc）"><i data-glyph="open-book"></i>手帖</button>
-      </nav>
-      <div id="speech" hidden></div>
-      <div class="touch" id="touch">
-        <div id="stick" aria-label="移動スティック"><b></b></div>
-        <div class="hands">
-          <button id="dive" aria-label="長押しで潜る" hidden>潜る</button>
-          <button id="send" aria-label="三条通知"><i data-glyph="notice"></i></button
-          ><button id="leap" aria-label="ジャンプ"><i data-glyph="jump"></i></button>
-        </div>
-      </div>
-      <section class="hud-player" aria-label="旅の記録">
+        <section class="hud-player" aria-label="旅の記録">
         <div class="hud-top">
           <canvas id="face" width="112" height="100" aria-label="お餅の表情"></canvas>
           <div class="bars">
@@ -476,8 +451,37 @@
           <button id="living-book" type="button" aria-label="暮らし帖" aria-haspopup="dialog" title="暮らし帖を開く（L）"><span>暮らし帖</span><strong id="living-wallet">24文</strong></button>
         </div>
       </section>
-      <button id="save-notice" hidden></button>
-      <div id="effects" aria-live="polite"></div>
+        <div id="effects" aria-live="polite"></div>
+        <button id="save-notice" hidden></button>
+        <div id="hud-notices">
+          <section id="target" aria-label="道しるべ" hidden>
+        <span class="guide-mochi" aria-hidden="true"></span>
+        <div class="guide-inscription">
+          <strong id="target-name"></strong>
+          <div class="guide-bearing">
+            <span id="target-mark" aria-hidden="true"></span><span id="target-direction"></span>
+            <span id="target-distance"></span><span id="target-elevation"></span>
+          </div>
+        </div>
+      </section>
+          <div id="toast" role="status" hidden></div>
+          <div id="hud-event" role="status" hidden></div>
+        </div>
+      </div>
+      <button type="button" id="hud-map" class="hud-button" aria-label="絵巻地図を開く"><i data-glyph="map"></i></button>
+      <nav id="hud-recovery" aria-label="旅の手帖と画面表示">
+        <button type="button" id="hud-peek" class="hud-button" title="画面情報を一時表示（U）" aria-label="画面情報を一時表示">HUD</button>
+        <button type="button" id="guide" class="hud-button" aria-label="旅の手帖・一時停止" title="旅の手帖（Esc）"><i data-glyph="open-book"></i>手帖</button>
+      </nav>
+      <div id="speech" hidden></div>
+      <div class="touch" id="touch">
+        <div id="stick" aria-label="移動スティック"><b></b></div>
+        <div class="hands">
+          <button id="dive" aria-label="長押しで潜る" hidden>潜る</button>
+          <button id="send" aria-label="三条通知"><i data-glyph="notice"></i></button
+          ><button id="leap" aria-label="ジャンプ"><i data-glyph="jump"></i></button>
+        </div>
+      </div>
       <button id="context" hidden><kbd>E</kbd> <span></span></button>
       <div class="mode-dock" role="group" aria-label="餅モード">
         <button type="button" id="mode-toggle" aria-expanded="false" aria-controls="modes"><canvas id="mode-face" width="104" height="80" aria-hidden="true"></canvas><span id="mode-name">白餅</span><span class="mode-arrow" aria-hidden="true">▴</span></button>
@@ -630,7 +634,7 @@
       };
       // Give the already-downloading loader a paint opportunity before evaluating the game.
       await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))]);
-      import('./main.js?v=dynamic-hud-1').catch(error => {
+      import('./main.js?v=dynamic-hud-2').catch(error => {
         console.error('Mochi Quest 2', error);
         document.getElementById('loading-copy').textContent = error.name === 'WebGLUnavailableError'
           ? 'WebGL 2 を開始できませんでした。ブラウザのグラフィック設定を確認して、読み込み直してください。'

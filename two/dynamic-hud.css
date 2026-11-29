@@ -24,10 +24,10 @@
 #stage[data-hud-profile] #mini-chart {top:var(--hud-top);right:var(--hud-right);bottom:auto;grid-template-areas:'disc' 'tools' 'expand'}
 #stage[data-hud-map="false"] #mini-chart {display:none}
 #stage[data-hud-profile] #mini-chart .mini-tools {display:none}
-#stage[data-hud-map-expanded="true"] #mini-chart .mini-tools,#stage[data-hud-profile="full"] #mini-chart .mini-tools {display:flex}
+#stage[data-hud-map-expanded="true"] #mini-chart .mini-tools {display:flex}
 #mini-expand {grid-area:expand;pointer-events:auto;min-height:32px;padding:3px 12px;background:#f5ecd9e8;color:#4a4739;border:1px solid #8b8068;border-radius:4px;font:600 11px var(--min)}
 #stage[data-hud-profile] .mini-zoom {visibility:hidden}
-#stage[data-hud-map-expanded="true"] #mini-chart:not([data-panned]) .mini-zoom,#stage[data-hud-profile="full"] #mini-chart:not([data-panned]) .mini-zoom {visibility:visible}
+#stage[data-hud-map-expanded="true"] #mini-chart:not([data-panned]) .mini-zoom {visibility:visible}
 #hud-map {position:absolute;right:var(--hud-right);top:var(--hud-top);z-index:4}
 #stage[data-hud-map="true"] #hud-map:not(:focus):not(:active) {display:none}
 #stage[data-hud-map="true"] #hud-map:is(:focus,:active) {right:calc(var(--hud-right) + var(--mini-diameter) + 8px)}
@@ -116,3 +116,68 @@ dialog[data-hud-menu] #dialog-content {padding-bottom:12px}
   .travel-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (pointer:coarse) {#audio-settings-close {min-width:44px;min-height:44px}}
+
+/* Responsive collision lanes. Keep the 3D canvas and existing controls intact. */
+#hud-status,#hud-notices {display:contents}
+body:has(dialog[open]) #stage[data-hud-profile] :is(#hud-status,#mini-chart,#hud-map,.mode-dock,#hud-recovery,.touch,#context,.speech-layer,.top) {visibility:hidden}
+@media(pointer:coarse) {
+  #stage[data-hud-profile] {--hud-touch-base:56px;--hud-mode-lane:60px;--hud-map-cap:max(44px,calc(100dvh - var(--hud-top) - var(--hud-bottom) - 214px));}
+  #stage[data-hud-profile] #hud-status {position:absolute;top:var(--hud-top);left:var(--hud-left);width:calc((100vw - var(--hud-left) - var(--hud-right) - 8px) * .52);max-width:230px;display:flex;flex-direction:column;gap:4px;z-index:3;pointer-events:none;}
+  #stage[data-hud-profile] #hud-notices {display:flex;flex-direction:column;gap:4px;min-width:0}
+  #stage[data-hud-profile] #hud-status :is(.place,.hud-player,#effects,#target,#toast,#hud-event,#save-notice) {position:static;inset:auto;transform:none;width:auto;max-width:100%;min-width:0;margin:0;overflow-wrap:anywhere;}
+  #stage[data-hud-profile] #hud-status .place {padding:3px 5px;align-self:flex-start}
+  #stage[data-hud-profile] #hud-status .place h1 {font-size:17px;letter-spacing:.04em}
+  #stage[data-hud-profile][data-hud-place=arrival] #hud-status .place h1 {font-size:20px}
+  #stage[data-hud-profile] #hud-status .hud-player {padding:4px 7px;align-self:stretch}
+  #stage[data-hud-profile] #hud-status #effects {font-size:11px;line-height:1.3;align-self:flex-start}
+  #stage[data-hud-profile] #hud-status #save-notice {align-self:flex-start;pointer-events:auto;min-height:44px}
+  #stage[data-hud-profile] #hud-status #target {align-self:flex-start;--guide-size:28px;min-height:32px;padding:2px 5px;gap:3px}
+  #stage[data-hud-profile] #hud-status :is(#toast,#hud-event) {align-self:flex-start;padding:4px 6px;font-size:12px;line-height:1.35;text-align:start}
+  #stage[data-hud-profile] #hud-status #target:not([hidden]) ~ #toast {position:static;inset:auto;transform:none;width:auto;max-width:100%;}
+  #stage[data-hud-profile] #mini-chart {max-width:calc((100vw - var(--hud-left) - var(--hud-right) - 8px) * .48)}
+  #stage[data-hud-profile] #mini-button {width:min(var(--mini-diameter),var(--hud-map-cap));height:min(var(--mini-height),var(--hud-map-cap))}
+  #stage[data-hud-profile][data-mini-size=mochi] #mini-button {width:min(var(--mini-diameter),calc(var(--hud-map-cap) / 1.35));height:min(var(--mini-height),var(--hud-map-cap))}
+  #stage[data-hud-profile] .mini-size select {min-width:44px}
+  #stage[data-hud-profile] #mini-expand {min-height:44px;min-width:44px}
+  #stage[data-hud-profile] #modes {bottom:calc(100% + 92px);flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;max-width:calc(100vw - var(--hud-left) - var(--hud-right));}
+  #stage[data-hud-profile] #modes .mode {flex:0 0 auto;min-width:48px;min-height:48px;touch-action:pan-x}
+  #stage[data-hud-profile][data-hud-mode-expanded=true] #context {bottom:calc(var(--hud-bottom) + 146px + var(--hud-mode-lane))}
+  #stage[data-hud-profile][data-hud-idle=true][data-hud-swimming=true] .touch {opacity:1}
+  #stage[data-hud-profile] #hud-map:focus-visible {z-index:5}
+  #stage[data-hud-profile] :is(#stick,#dive,#send,#leap) {flex:none}
+  #stage:is(.speaking,.photo-mode) #hud-status,#stage[data-hud-suppressed=true] #hud-status {display:none}
+  #stage.speaking[data-hud-profile] .touch {bottom:var(--hud-bottom);opacity:1}
+  #stage.speaking .dialogue-replies {bottom:calc(var(--hud-bottom) + 86px);width:calc(100vw - var(--hud-left) - var(--hud-right));max-height:29dvh;}
+  #stage.speaking .dialogue-replies.single-reply {width:auto;max-width:calc(100vw - var(--hud-left) - var(--hud-right))}
+  .speech-close {width:44px;height:44px}
+  .speaker-byline {padding-right:27px}
+  .reply-option,.reply-next,.handwork-lens {min-height:44px}
+  .world-speech {max-height:42dvh;overflow:hidden;pointer-events:auto;}
+  .speaker-words {min-height:0;max-height:calc(42dvh - 22px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;}
+  .cook-view button {min-height:44px;min-width:44px}
+  .cook-controls {max-width:100%;flex-wrap:wrap;justify-content:center;}
+  .build-title button,.build-tabs button,.build-stock-link {min-height:44px;min-width:44px}
+  .build-palette {touch-action:pan-y}
+}
+/* Keep extra counters in the menu on small touch displays; detail still pins health, map and transformations. */
+@media(pointer:coarse) and (max-width:620px), (pointer:coarse) and (max-height:530px) {
+  #stage[data-hud-profile=full] #hud-status .hud-player :is(#face,.pockets,.travel-books) {display:none}
+}
+@media(pointer:coarse) and (max-height:530px) and (orientation:landscape) {
+  #stage[data-hud-profile] {--hud-map-cap:max(44px,calc(100dvh - var(--hud-top) - var(--hud-bottom) - 215px));}
+  #stage[data-hud-profile] #hud-status {width:min(27vw,170px)}
+  #stage[data-hud-profile] #hud-notices {position:fixed;top:var(--hud-top);left:calc(var(--hud-left) + min(27vw,170px) + 8px);right:calc(var(--hud-right) + 142px);align-items:center;}
+  #stage[data-hud-profile] #hud-notices :is(#target,#toast,#hud-event) {align-self:center}
+  #stage[data-hud-profile] #mini-chart {max-width:142px}
+  #stage[data-hud-profile] #modes {position:fixed;left:calc(var(--hud-left) + 72px);right:calc(var(--hud-right) + 172px);width:auto;max-width:none;bottom:calc(var(--hud-bottom) + 56px);}
+  #stage[data-hud-profile] #context {bottom:calc(var(--hud-bottom) + 56px);left:calc(var(--hud-left) + 72px);right:calc(var(--hud-right) + 172px);width:fit-content;max-width:calc(100vw - var(--hud-left) - var(--hud-right) - 244px);transform:none;margin-inline:auto;}
+  #stage[data-hud-profile][data-hud-mode-expanded=true] #context {bottom:calc(var(--hud-bottom) + 118px)}
+  #stage.speaking .dialogue-replies {left:calc(var(--hud-left) + 72px);right:calc(var(--hud-right) + 172px);bottom:var(--hud-bottom);width:auto;transform:none;max-height:38dvh;}
+  #stage.speaking .dialogue-replies.single-reply {width:auto;max-width:none;}
+  .build-board-hint {max-width:calc(100% - 196px)}
+}
+@media(pointer:coarse) and (max-width:650px) and (orientation:portrait) {
+  .build-title {grid-row:1;}
+  .build-tabs {grid-row:2;grid-column:1/-1;justify-self:stretch;min-width:0;}
+  .build-board-hint {max-width:calc(100% - 196px)}
+}
