@@ -1,10 +1,138 @@
 import * as THREE from './vendor/three.module.min.js';
 import { peachHazeShader, peachHazeUniforms, updatePeachHaze } from './peach-haze.js';
+import { DEFAULT_SCENERY_QUALITY, SCENERY_PROFILES } from './scenery-quality.js';
 import { submergedLightGLSL } from './underwater-light.js';
+
+// Only route models nominate their own impending draws. Prime their existing
+// materials under the same framebuffer and lights as the exploration pass.
+export function routePaintQueue(renderer, camera, target, idle=globalThis) {
+  const candidates=new Map(), subset=new THREE.Group();
+  let complete=new WeakSet(), uploaded=new WeakSet(), linked=new WeakSet(), pending, failed=false;
+  let selected;
+  subset.traverse=visit=>{ if(selected)visit(selected); };
+
+  function supported() {
+    return !failed && typeof idle.requestIdleCallback==='function' &&
+      renderer.extensions.has('KHR_parallel_shader_compile');
+  }
+  function request(key, priority, collect, opening=true) {
+    if(!supported() || complete.has(key))return;
+    const job=candidates.get(key) ?? {collect, opening, parts:null, textures:new Set(), programs:new Set(), retryAt:0};
+    job.priority=Math.min(job.priority ?? Infinity,priority);
+    job.seen=performance.now();
+    candidates.set(key,job);
+  }
+  function prepareNext(scene, opening) {
+    let key, current;
+    const now=performance.now();
+    for(const [id,job] of candidates) {
+      if(!opening && now-job.seen>900) { candidates.delete(id); continue; }
+      if(!opening && job.retryAt>now)continue;
+      if(opening && (!job.opening || job.parts?.length===0))continue;
+      if(!current || job.priority<current.priority) { key=id;current=job; }
+    }
+    if(!current)return false;
+    // Upload images and resolve uniforms separately, as both can stall the
+    // first draw even when the renderer has already created the program.
+    if(!opening) {
+      for(const texture of current.textures) {
+        if(!texture.image)continue;
+        current.textures.delete(texture);
+        if(uploaded.has(texture))continue;
+        renderer.initTexture(texture);
+        uploaded.add(texture);
+        return true;
+      }
+      for(const program of current.programs) {
+        if(linked.has(program)){current.programs.delete(program);continue;}
+        if(!program.isReady())continue;
+        program.getUniforms();
+        linked.add(program);
+        current.programs.delete(program);
+        return true;
+      }
+    }
+    current.parts ??= current.collect();
+    selected=current.parts.shift();
+    if(!selected) {
+      current.waitSince ??= now;
+      if((!current.programs.size && !current.textures.size) || now-current.waitSince>900) {
+        complete.add(key);
+        candidates.delete(key);
+      } else {
+        current.retryAt=now+16;
+      }
+      return true;
+    }
+    const previous=renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      const materials=renderer.compile(subset,camera,scene);
+      function queueTexture(value) {
+        if(value?.isTexture && !value.isRenderTargetTexture &&
+          !value.isDepthTexture && !uploaded.has(value))current.textures.add(value);
+      }
+      for(const material of materials) {
+        const {uniforms,currentProgram}=renderer.properties.get(material);
+        if(currentProgram && !linked.has(currentProgram))current.programs.add(currentProgram);
+        for(const value of Object.values(material))queueTexture(value);
+        for(const {value} of Object.values(uniforms ?? {}))queueTexture(value);
+      }
+    } finally {
+      selected=null;
+      renderer.setRenderTarget(previous);
+    }
+    return true;
+  }
+  function step(scene, opening=false) {
+    try { return prepareNext(scene,opening); }
+    catch {
+      // Optional preparation must leave the regular draw path available.
+      reset();
+      failed=true;
+      return false;
+    }
+  }
+  function ready(scene) {
+    return scene.environment && candidates.size && !globalThis.document?.hidden &&
+      !renderer.getContext().isContextLost();
+  }
+  function* prepareOpening(scene) {
+    // Dispatch a few known upcoming programs during the existing loading
+    // slices. Linking remains asynchronous and textures follow during idle.
+    for(let i=0;i<12 && ready(scene) && step(scene,true);i++)yield;
+    const now=performance.now();
+    for(const job of candidates.values())job.seen=now;
+  }
+  function advance(scene) {
+    if(pending!==undefined || !ready(scene))return;
+    pending=idle.requestIdleCallback(deadline=>{
+      pending=undefined;
+      if(globalThis.document?.hidden || renderer.getContext().isContextLost())return;
+      // Cheap material submissions can share a slice. Recheck the clock
+      // after each one since uploads and driver calls cannot be preempted.
+      const end=performance.now()+3;
+      for(let i=0;i<8 && deadline.timeRemaining()>=2 && performance.now()<end;i++) {
+        if(!step(scene))break;
+      }
+      advance(scene);
+    });
+  }
+  function reset() {
+    if(pending!==undefined)idle.cancelIdleCallback?.(pending);
+    pending=undefined;
+    candidates.clear();
+    complete=new WeakSet();
+    uploaded=new WeakSet();
+    linked=new WeakSet();
+    failed=false;
+  }
+  return {request, prepareOpening, advance, reset};
+}
 
 // Work in linear light until the last pass, so a little reflected sun on the
 // wet dough can be brighter than flour without turning the whole face white.
-export function createInkPass(renderer, camera) {
+export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALITY) {
   // Use the same fine grain as the margin of the journal; a stationary sheet
   // avoids crawling noise on moving silhouettes and during camera turns.
   const paper = new THREE.TextureLoader().load(new URL('../assets/ui/paper.png', import.meta.url).href);
@@ -34,6 +162,7 @@ export function createInkPass(renderer, camera) {
       joineryFaceDistance: { value: 0 },
       scroll: { value: 0 },
       inkFogDensity: { value: 0 },
+      detailScale: { value: SCENERY_PROFILES[quality].detailScale },
       submergedWater: { value: new THREE.Vector3() },
       submergedFog: { value: new THREE.Color() },
       submergedEye: { value: new THREE.Vector4() },
@@ -46,7 +175,7 @@ export function createInkPass(renderer, camera) {
       varying vec2 paperUV;
       uniform sampler2D painted,depthMap,paperFibre;
       uniform vec2 pixel,lens,clip;
-      uniform float focus,joineryFaceDistance,scroll,inkFogDensity,daylight;
+      uniform float focus,joineryFaceDistance,scroll,inkFogDensity,daylight,detailScale;
       ${peachHazeShader}
       ${submergedLightGLSL}
       float meters(vec2 uv) {
@@ -79,22 +208,26 @@ export function createInkPass(renderer, camera) {
       void main() {
         vec2 uv=paperUV;
         float z=meters(uv);
+        float sceneryDepth=z/detailScale;
         float brush;
         vec3 c=edgeColor(uv,texture2D(painted,uv).rgb,brush);
         vec3 p=viewPoint(uv,z);
         vec3 n=normalize(cross(dFdx(p),dFdy(p)) + vec3(0.,0.,.00000001));
-        float a=meters(uv+vec2(pixel.x,0.)), b=meters(uv-vec2(pixel.x,0.));
-        float d=meters(uv+vec2(0.,pixel.y)), e=meters(uv-vec2(0.,pixel.y));
-        float ridge=smoothstep(.012,.085,max(a+b-2.*z,d+e-2.*z)/max(z,1.2));
-        // The lower, trailing side of a silhouette takes the belly of the
-        // brush. The opposite side just catches its tip. Use the already
-        // sampled depths so a fine twig costs the same as a broad roofline.
-        vec2 outside=vec2(a-b,d-e);
-        float drag=dot(outside,vec2(.52,-.85))/max(.04,length(outside));
+        float ridge=0., drag=0.;
+        // The ridge and dry brush are already faded out beyond this depth.
+        // Skip the four neighbouring depth reads there.
+        if (sceneryDepth<190.) {
+          float a=meters(uv+vec2(pixel.x,0.)), b=meters(uv-vec2(pixel.x,0.));
+          float d=meters(uv+vec2(0.,pixel.y)), e=meters(uv-vec2(0.,pixel.y));
+          ridge=smoothstep(.012,.085,max(a+b-2.*z,d+e-2.*z)/max(z,1.2));
+          // The trailing side of a silhouette takes the belly of the brush.
+          vec2 outside=vec2(a-b,d-e);
+          drag=dot(outside,vec2(.52,-.85))/max(.04,length(outside));
+        }
         // The outline is applied after scene fog. Fade the ink along with
         // its tree so distant crowns do not draw dark wires over the haze.
         float inkVisibility=1.-peachHaze*smoothstep(22.,114.,z);
-        c*=1.-.28*ridge*(1.-smoothstep(66.,190.,z))*inkVisibility;
+        c*=1.-.28*ridge*(1.-smoothstep(66.,190.,sceneryDepth))*inkVisibility;
         if (z<48.) {
           float portrait = focus>0. ? 1.-smoothstep(2.8,4.2,z) : 0.;
           vec2 stepUV=clamp(mix(.16,.064,portrait)/(z*lens),pixel*2.,pixel*32.);
@@ -149,17 +282,17 @@ export function createInkPass(renderer, camera) {
         float chroma = max(max(c.r,c.g),c.b) - min(min(c.r,c.g),c.b);
         // A pale distant wash gives way to the actual dye, glaze and lacquer at hand.
         float dye = smoothstep(.11,.54,chroma / (.038 + max(max(c.r,c.g),c.b)));
-        float closeDye = 1.-smoothstep(12.,78.,z);
+        float closeDye = 1.-smoothstep(12.,78.,sceneryDepth);
         vec3 drawing = wash*stock + (c-vec3(paperLight))*(.16+.21*dye+.55*dye*closeDye);
         vec3 glaze = c * (1. + .22*(wash-paperLight)/max(.018,paperLight));
         drawing=mix(drawing,glaze,.54*dye*closeDye);
         // A diluted wash exposes the sheet between distant trees and stones.
         // Keep the interior inks in night scenes and the colours of nearby clues.
-        float reserve=smoothstep(13.,90.,z)*daylight*smoothstep(.09,.48,paperLight);
+        float reserve=smoothstep(13.,90.,sceneryDepth)*daylight*smoothstep(.09,.48,paperLight);
         drawing=mix(drawing,vec3(.90,.86,.76),.19*reserve);
         float fibre = texture2D(paperFibre,uv/(224.*pixel)).a;
         float fogPath = inkFogDensity*z;
-        float stroke = max(ridge*(.86+.20*drag),brush*.72) * (1.-smoothstep(36.,168.,z));
+        float stroke = max(ridge*(.86+.20*drag),brush*.72) * (1.-smoothstep(36.,168.,sceneryDepth));
         // Dry hairs skip a few raised fibres on light turns. A pressed line
         // remains full and tapers into those breaks as its direction changes.
         float skip=smoothstep(.021,.052,fibre)*(.20-.10*drag);
@@ -185,8 +318,13 @@ export function createInkPass(renderer, camera) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   screen.add(quad);
+  const routePaint=routePaintQueue(renderer,camera,target);
   return {
     paper,
+    routePaint,
+    setSceneryQuality(quality) {
+      material.uniforms.detailScale.value = SCENERY_PROFILES[quality].detailScale;
+    },
     resize() {
       renderer.getDrawingBufferSize(size);
       target.setSize(size.x, size.y);

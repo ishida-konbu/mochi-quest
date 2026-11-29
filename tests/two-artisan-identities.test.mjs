@@ -55,6 +55,41 @@ function modelRuntime(t){
 const allPermissions=Object.freeze({discovered:true,localIntroduced:true,tradePermission:true,
   exportPermission:false,publicDisclosurePermission:false});
 
+test('approaching Kyoto prepares each working resident before duty and collision begin',t=>{
+  modelRuntime(t);
+  const world=createGame().state.livingWorld, scene=new Scene();
+  const prepared=new Map();
+  let groupedSkin=false;
+  const people=createRegionalPeople(scene,null,(resident,priority,collect)=>{
+    if(prepared.has(resident.npc.id))return;
+    const parts=collect();
+    assert.ok(parts.length>0);
+    groupedSkin ||= parts.some(part=>part.isSkinnedMesh && Array.isArray(part.material) && part.material.length>1);
+    prepared.set(resident.npc.id,resident.model);
+  });
+  const site=REGIONAL_SITES.find(s=>s.region==='kyo');
+  const player={x:site.center.x+65,y:site.y,z:site.center.z};
+  world.worldMinute=23*60;
+  people.update(world,player,0);
+  assert.equal(prepared.size,0,'resting residents have no upcoming workyard draw');
+  world.worldMinute=12*60;
+  people.update(world,player,1);
+  assert.equal(prepared.size,residentsFor('kyo').length);
+  assert.ok(groupedSkin,'include the grouped pigments on the articulated skin');
+  assert.equal(people.duty.ids.size,0);
+  for(const [id,model] of prepared){
+    assert.equal(people.actor(id),undefined);
+    assert.equal(model.parent,null);
+  }
+  player.x=site.center.x;
+  people.update(world,player,2);
+  for(const [id,model] of prepared){
+    assert.equal(people.actor(id),model);
+    assert.ok(people.duty.ids.has(id));
+    assert.ok(people.penetration(model.position.x,model.position.z,model.position.y+.1,1,.2)>0);
+  }
+});
+
 test('all 51 mentors occupy real workyard marks; secrets and closing hours still hide their actors',t=>{
   modelRuntime(t);
   const scene=new Scene(), people=createRegionalPeople(scene,null);

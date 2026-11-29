@@ -1,3 +1,4 @@
+import { finishInSlices } from './preparation.js';
 import { drawAtlasMarks, drawAtlasFlag } from './atlas-marks.js';
 import { atlasDestinations } from './atlas-destinations.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
@@ -30,9 +31,18 @@ export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
     image.src = new URL('./assets/world/journey-map.webp?v=shore-wash-1', import.meta.url).href;
-    paperRequest = image.decode().then(() => { paper = image; }, () => { paper = paintMapPaper(); });
+    paperRequest = image.decode()
+      .then(() => image, recoverMapPaper)
+      .then(result => { paper = result; });
   }
   return paperRequest;
+}
+function recoverMapPaper() {
+  const paint = () => finishInSlices(mapPaperSteps());
+  // scheduler.yield inherits this task's priority. Allow the loading UI and
+  // the first view's outstanding requests to run between survey rows.
+  if (globalThis.scheduler?.postTask) return scheduler.postTask(paint, { priority: 'background' });
+  return paint();
 }
 export function mappedBath(object){
   return object.retreat || (object.grand ? SNOW_SPRING : null);
@@ -143,10 +153,11 @@ function paintLake(g) {
   g.restore();
 }
 
-function paintTidalWater(g, heights, stride) {
+function* paintTidalWater(g, heights, stride) {
   const sheet = g.getImageData(0, 0, SIZE, SIZE), data = sheet.data;
   const cellsPerPixel = (stride - 1) / SIZE;
   for (let py = 0; py < SIZE; py++) {
+    if (py % 16 === 0) yield;
     const row = (py + .5) * cellsPerPixel, j = Math.floor(row), v = row - j;
     const z = (py + .5) / adj - BOUND;
     for (let px = 0; px < SIZE; px++) {
@@ -173,57 +184,72 @@ function paintTidalWater(g, heights, stride) {
   g.putImageData(sheet, 0, 0);
 }
 
+// The baking tool consumes the same artwork in one pass. During recovery the
+// loading screen can paint between rows of the survey and the tidal wash.
 export function paintMapPaper() {
+  const steps = mapPaperSteps();
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+}
+
+function* mapPaperSteps() {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
   const g = c.getContext('2d'), step = 4;
   // Share height samples between adjacent cells so the atlas and contour lines
   // follow the playable ground all the way from the quays to the high divide.
   const cells=Math.ceil(SPAN/step),stride=cells+1,heights=new Float32Array(stride*stride);
-  for(let j=0;j<=cells;j++)for(let i=0;i<=cells;i++)
-    heights[j*stride+i]=terrainHeight(i*step-BOUND,j*step-BOUND);
+  for (let j=0;j<=cells;j++) {
+    yield;
+    for (let i=0;i<=cells;i++) heights[j*stride+i]=terrainHeight(i*step-BOUND,j*step-BOUND);
+  }
   const contours=new Path2D(),peach=PEACH_RANGE_BOUNDS;
   g.fillStyle = '#e4debf';
   g.fillRect(0, 0, SIZE, SIZE);
-  for (let j=0;j<cells;j++) for (let i=0;i<cells;i++) {
-    const x=i*step-BOUND,z=j*step-BOUND,idx=j*stride+i;
-    const a=heights[idx], b=heights[idx+stride+1];
-    if (Math.max(a, b, heights[idx+1], heights[idx+stride]) < WATER_Y && lakeRadius(x,z)>1.3) continue;
-    const inRanges=westRidgeHeight(x,z)>3 || (x>peach.west && x<peach.east && z>peach.north && z<peach.south) ||
-      z<DISTRICTS.kyo.z+140 && (Math.abs(x-KITAYAMA.x)<380 && z<DISTRICTS.kyo.z-75 ||
-      Math.abs(z-HIGASHIYAMA.z)<320 && x>DISTRICTS.kyo.x+115);
-    let r = 228, g1 = 222, blue = 191;
-    const weights = seasonAt(x, z);
-    for (const [key, rgb] of pigments) {
-      const k = weights[key];
-      r += (rgb[0] - r) * k; g1 += (rgb[1] - g1) * k; blue += (rgb[2] - blue) * k;
-    }
-    const relief = inRanges ? Math.min(24, a*.14) + Math.max(-12,Math.min(13,
-      (heights[idx+1]-a)*3+(heights[idx+stride]-a)*1.5)) :
-      Math.min(26, a * .48) + Math.max(-10, Math.min(10, (b-a)*2));
-    g.fillStyle = 'rgb(' + [r-relief,g1-relief*.85,blue-relief*.62].map(Math.round).join(',') + ')';
-    g.fillRect(toX(x), toX(z), step * adj + 1, step * adj + 1);
-    if(inRanges && a>11) {
-      const east=heights[idx+1],south=heights[idx+stride];
-      const low=Math.min(a,b,east,south),high=Math.max(a,b,east,south);
-      for(let level=Math.ceil(low/16)*16;level<high;level+=16){
-        // Interpolate where a real contour crosses two edges of this cell.
-        const points=[];
-        if((a<level)!==(east<level))points.push([(level-a)/(east-a),0]);
-        if((east<level)!==(b<level))points.push([1,(level-east)/(b-east)]);
-        if((b<level)!==(south<level))points.push([(level-south)/(b-south),1]);
-        if((south<level)!==(a<level))points.push([0,(level-a)/(south-a)]);
-        for(let k=0;k+1<points.length;k+=2){
-          contours.moveTo(toX(x+points[k][0]*step),toX(z+points[k][1]*step));
-          contours.lineTo(toX(x+points[k+1][0]*step),toX(z+points[k+1][1]*step));
-        }
+  for (let j=0;j<cells;j++) {
+    yield;
+    for (let i=0;i<cells;i++) {
+      const x=i*step-BOUND,z=j*step-BOUND,idx=j*stride+i;
+      const a=heights[idx], b=heights[idx+stride+1];
+      if (Math.max(a, b, heights[idx+1], heights[idx+stride]) < WATER_Y && lakeRadius(x,z)>1.3) continue;
+      const inRanges=westRidgeHeight(x,z)>3 || (x>peach.west && x<peach.east && z>peach.north && z<peach.south) ||
+        z<DISTRICTS.kyo.z+140 && (Math.abs(x-KITAYAMA.x)<380 && z<DISTRICTS.kyo.z-75 ||
+        Math.abs(z-HIGASHIYAMA.z)<320 && x>DISTRICTS.kyo.x+115);
+      let r = 228, g1 = 222, blue = 191;
+      const weights = seasonAt(x, z);
+      for (const [key, rgb] of pigments) {
+        const k = weights[key];
+        r += (rgb[0] - r) * k; g1 += (rgb[1] - g1) * k; blue += (rgb[2] - blue) * k;
       }
-    } else if (a > 1 && Math.floor(a / 4) !== Math.floor(b / 4)) {
-      g.fillStyle = '#78775b38';
-      g.fillRect(toX(x), toX(z), step * adj, 1);
+      const relief = inRanges ? Math.min(24, a*.14) + Math.max(-12,Math.min(13,
+        (heights[idx+1]-a)*3+(heights[idx+stride]-a)*1.5)) :
+        Math.min(26, a * .48) + Math.max(-10, Math.min(10, (b-a)*2));
+      g.fillStyle = 'rgb(' + [r-relief,g1-relief*.85,blue-relief*.62].map(Math.round).join(',') + ')';
+      g.fillRect(toX(x), toX(z), step * adj + 1, step * adj + 1);
+      if(inRanges && a>11) {
+        const east=heights[idx+1],south=heights[idx+stride];
+        const low=Math.min(a,b,east,south),high=Math.max(a,b,east,south);
+        for(let level=Math.ceil(low/16)*16;level<high;level+=16){
+          // Interpolate where a real contour crosses two edges of this cell.
+          const points=[];
+          if((a<level)!==(east<level))points.push([(level-a)/(east-a),0]);
+          if((east<level)!==(b<level))points.push([1,(level-east)/(b-east)]);
+          if((b<level)!==(south<level))points.push([(level-south)/(b-south),1]);
+          if((south<level)!==(a<level))points.push([0,(level-a)/(south-a)]);
+          for(let k=0;k+1<points.length;k+=2){
+            contours.moveTo(toX(x+points[k][0]*step),toX(z+points[k][1]*step));
+            contours.lineTo(toX(x+points[k+1][0]*step),toX(z+points[k+1][1]*step));
+          }
+        }
+      } else if (a > 1 && Math.floor(a / 4) !== Math.floor(b / 4)) {
+        g.fillStyle = '#78775b38';
+        g.fillRect(toX(x), toX(z), step * adj, 1);
+      }
     }
   }
-  paintTidalWater(g, heights, stride);
+  yield* paintTidalWater(g, heights, stride);
+  yield;
   g.lineWidth=.9;g.strokeStyle='#726d5275';g.stroke(contours);
   paintLake(g);
   // Tiny tapering ink strokes pick out real stands of trees at atlas scale.
@@ -264,6 +290,7 @@ export function paintMapPaper() {
   const rockInk=seeded(73167);
   g.strokeStyle='#54574884';g.lineWidth=.85;
   for(let i=0;i<1900;i++){
+    if (i % 128 === 0) yield;
     const x=DISTRICTS.inari.x-400+rockInk()*610,z=DISTRICTS.inari.z-75+rockInk()*395;
     const y=terrainHeight(x,z),dx=(terrainHeight(x+1,z)-y),dz=(terrainHeight(x,z+1)-y);
     if(y<31 || Math.hypot(dx,dz)<.60) continue;
@@ -302,6 +329,7 @@ export function paintMapPaper() {
   roof(RYUGU.x+GATE_V,RYUGU.z,13,4,Math.PI/2,'#a36b52');
   const random=seeded(190720);
   for(let i=0;i<1700;i++) {
+    if (i % 128 === 0) yield;
     const x=(random()-.5)*SPAN,z=(random()-.5)*SPAN,y=terrainHeight(x,z);
     const u=toX(x),v=toX(z);
     if(y<-.6) {

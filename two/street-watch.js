@@ -31,20 +31,24 @@ export function createStreetWatch(scene,painter){
   // A single local light follows the nearest bright source. Other baskets
   // keep their painted pool of light among the paving stones all night.
   const light=new T.PointLight(0xffac67,0,9,2),tip=new T.Vector3();
-  ward.add(light);const city=DISTRICTS.kyo;
+  // The ward can be hidden without changing the lights seen by the renderer.
+  scene.add(light);const city=DISTRICTS.kyo;
   return (time,player)=>{
     const dx=wrapDelta(city.x-player.x),dz=wrapDelta(city.z-player.z);
     ward.visible=Math.abs(dx)<244 && Math.abs(dz)<226;
+    light.intensity=0;
     if(!ward.visible)return;
     ward.position.set(player.x+dx-city.x,0,player.z+dz-city.z);
     const px=city.x-dx,pz=city.z-dz,clock=watchClock(time,player);
-    let brightest=0;light.intensity=0;
+    let brightest=0;
     function illuminate(x,y,z,intensity){
       const d=(x-px)**2+(z-pz)**2;
       if(d>18**2)return;
       const apparent=intensity/(4+d);
       if(apparent>brightest){
-        brightest=apparent;light.position.set(x,y,z);light.intensity=intensity;
+        brightest=apparent;
+        light.position.set(ward.position.x+x,y,ward.position.z+z);
+        light.intensity=intensity;
       }
     }
     for(let i=0;i<watches.length;i++){

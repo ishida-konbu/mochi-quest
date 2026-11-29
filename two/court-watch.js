@@ -266,12 +266,17 @@ export function dressCourtWatch(scene,p,f){
   const feet=guards.map((_,i)=>watchFooting((t,q)=>watchPose(t,i,q),floorAt));
   for(const g of guards)root.add(g.root);
   const fires=COURT_BRAZIERS.map(([x,z],i)=>createWatchFire(root,x,0,z,.109,i*2));
-  // Keep the lighting program stable across the night. Each pair of fires
-  // shares one local light, selecting the nearest lit hearth on that side.
-  const lights=guards.map(()=>{const l=new T.PointLight(0xffac67,0,8,2);root.add(l);return l;});
+  // Keep the lights in the scene when the guards are culled. Changing the
+  // number of visible lights would recompile the world materials on approach.
+  const lights=guards.map(()=>new T.PointLight(0xffac67,0,8,2));
+  scene.add(...lights);
   return (time,player)=>{
     const dx=wrapDelta(COURT.x-player.x),dz=wrapDelta(COURT.z-player.z);
-    root.visible=dx*dx+dz*dz<107**2;if(!root.visible)return;
+    root.visible=dx*dx+dz*dz<107**2;
+    if(!root.visible){
+      for(const light of lights)light.intensity=0;
+      return;
+    }
     root.position.set(player.x+dx,base,player.z+dz);
     const watchTime=watchClock(time,player);
     for(const [i,g] of guards.entries()){
@@ -284,14 +289,18 @@ export function dressCourtWatch(scene,p,f){
         // and the timber actually catch its light as the watch passes by.
         g.fire.getWorldPosition(tipPoint);
         nearest=(tipPoint.x-player.x)**2+(tipPoint.z-player.z)**2;
-        light.position.copy(tipPoint).sub(root.position);
+        light.position.copy(tipPoint);
         light.intensity=7.8*q.taper*(.94+.06*sin(time*9+i));
       }
       for(let j=0;j<2;j++){
         const fire=fires[2*i+j],a=lit[j];
         const strength=burnWatchFire(fire,a,time,i+2*j);
         const d=(dx+fire.x)**2+(dz+fire.z)**2;
-        if(a>.01&&d<nearest){nearest=d;light.position.set(fire.x,1.98,fire.z);light.intensity=24*strength;}
+        if(a>.01&&d<nearest){
+          nearest=d;
+          light.position.set(root.position.x+fire.x,base+1.98,root.position.z+fire.z);
+          light.intensity=24*strength;
+        }
       }
     }
   };

@@ -1918,7 +1918,7 @@ function createWaysideHuts(scene,clock) {
   };
 }
 
-export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCENERY_QUALITY) {
+export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCENERY_QUALITY, stageRoutePaint) {
   let profile = SCENERY_PROFILES[sceneryQualityPreference(initialQuality) ?? DEFAULT_SCENERY_QUALITY];
   const atmosphere = createAtmosphere(scene);
   const paper = grain(),
@@ -1971,12 +1971,13 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   yield* dressPilgrimage(painter);
   dressRyugu(painter);
   yield;
-  const updateWaterfalls=createMountainWaterfalls(scene);
+  const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint);
   const updateWaterLeaves=createAutumnWaterLeaves(scene);
   const updateLake=createLakeShore(scene,art);
   const updateWaterbed=createWaterbedGarden(scene,scene.userData.waterClock,art,bottomContacts);
   const updateShrines=pilgrimageLife(scene), updatePalace=createRyuguLife(scene);
-  const updateTrade=createTravellers(scene), updateOcean=createOceanShips(scene), updateHuts=createWaysideHuts(scene,painter.sway);
+  const updateTrade=createTravellers(scene,stageRoutePaint), updateOcean=createOceanShips(scene,stageRoutePaint);
+  const updateHuts=createWaysideHuts(scene,painter.sway);
   const updateBathTableaux=createBathTableaux(scene);
   const updateLamps=painter.lamps.finish(scene,landGroup);
   yield* painter.finish();
@@ -2010,18 +2011,47 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
     };
   }
   const timberMasks=batches.map(b=>b.mesh.userData.updateTimber).filter(Boolean);
-  let lastTimber;
+  let lastTimber, lastBatchX, lastBatchZ;
   function setBatchRanges() {
     treeHorizon.value=profile.treeRange;
+    lastBatchX=lastBatchZ=undefined;
     for(const b of batches) {
       // Sprays and low-poly trunks must both carry a landmark tree's silhouette.
       // Leave ground cover and small fittings inside their existing local budgets.
       const range=b.tree ? profile.treeRange
         : b.baseRange>=240 ? b.baseRange*profile.sceneryScale : b.baseRange;
       b.limitSq=(range+b.radius)**2;
+      b.nearLimitSq=(73*profile.detailScale+b.radius)**2;
+      b.foliageMiddle=Math.max(135,b.baseRange,profile.landmarkDetailRange)*profile.detailScale;
     }
   }
   setBatchRanges();
+  function updateBatches({x:eyeX,z:eyeZ}) {
+    if(eyeX===lastBatchX && eyeZ===lastBatchZ)return;
+    lastBatchX=eyeX;lastBatchZ=eyeZ;
+    const scale=profile.detailScale;
+    for(const b of batches) {
+      const dx=wrapDelta(b.x-eyeX),dz=wrapDelta(b.z-eyeZ),squared=dx*dx+dz*dz;
+      const mesh=b.mesh;
+      mesh.visible=squared<b.limitSq;
+      if(!mesh.visible)continue;
+      const x=Math.round((eyeX+dx-b.x)/(2*BOUND))*2*BOUND;
+      const z=Math.round((eyeZ+dz-b.z)/(2*BOUND))*2*BOUND;
+      if(mesh.position.x!==x || mesh.position.z!==z) {
+        mesh.position.x=x;mesh.position.z=z;
+        if(!mesh.matrixAutoUpdate)mesh.updateMatrix();
+      }
+      const data=mesh.userData;
+      if(data.nearGeometry)mesh.geometry=data.farGeometry && squared>b.nearLimitSq?data.farGeometry:data.nearGeometry;
+      if(data.foliageCount) {
+        // Thin interleaved sprays across the grove, keeping colour and shape on the bough.
+        const distance=Math.sqrt(squared)-b.radius;
+        const fade=THREE.MathUtils.smoothstep(distance,85*scale,135*scale);
+        const outer=THREE.MathUtils.smoothstep(distance,b.foliageMiddle,b.foliageMiddle+65*scale);
+        mesh.count=Math.ceil(data.foliageCount*(1-.60*fade-.20*outer));
+      }
+    }
+  }
   const powder = seasonalWeather(scene), festival=createMochiPounding(scene);
   yield;
   festival.root.position.set(POUNDING.x,h(POUNDING.x,POUNDING.z)+.012,POUNDING.z);
@@ -2038,7 +2068,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
     regionalDuty:()=>regionalPeople?.duty,
     regionalActor:id=>regionalPeople?.actor(id),
     regionalNpcPenetration:(...args)=>regionalPeople?.penetration(...args)??0,
-    setLivingWorld(w,book){regionalWorld=w;regionalPeople??=createRegionalPeople(scene,book);homestead.setLivingWorld(w);},
+    setLivingWorld(w,book){regionalWorld=w;regionalPeople??=createRegionalPeople(scene,book,stageRoutePaint);homestead.setLivingWorld(w);},
     setConstructionSite:homestead.setConstructionSite,
     updateBathFruits:homestead.updateBathFruits,
     setOccupiedBed:homestead.setOccupiedBed,
@@ -2063,7 +2093,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
       painter.sway.value = time;
       if (camera) {
         const valleyView=atmosphere.update(time, player, camera, profile);
-        terrain.update(camera,valleyView,profile);
+        terrain.update(camera,valleyView,profile,{traveller:player,time:voyageTime});
         updateKyo(time,player,camera);
         updateKiyomizu(voyageTime,player,bellStrike);
         updateLamps(time,player);
@@ -2082,29 +2112,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         homestead.update(time,camera.position,player);
         localScenery.update(regionalWorld,player);
         if(regionalWorld)regionalPeople.update(regionalWorld,player,time);
-        for (const b of batches) {
-          const dx=wrapDelta(b.x-camera.position.x), dz=wrapDelta(b.z-camera.position.z);
-          const x=Math.round((camera.position.x+dx-b.x)/(2*BOUND))*2*BOUND;
-          const z=Math.round((camera.position.z+dz-b.z)/(2*BOUND))*2*BOUND;
-          if(b.mesh.position.x!==x || b.mesh.position.z!==z) {
-            b.mesh.position.x=x; b.mesh.position.z=z;
-            if (!b.mesh.matrixAutoUpdate) b.mesh.updateMatrix();
-          }
-          const squared=dx*dx+dz*dz;
-          const data=b.mesh.userData;
-          b.mesh.visible=squared<b.limitSq;
-          if(data.nearGeometry) b.mesh.geometry=data.farGeometry && squared>(73+b.radius)**2?data.farGeometry:data.nearGeometry;
-          if(data.foliageCount && b.mesh.visible) {
-            // Thin the interleaved sprays a few at a time as the grove recedes.
-            const distance=Math.sqrt(squared)-b.radius;
-            const fade=THREE.MathUtils.smoothstep(distance,85,135);
-            // Retain a distributed fifth of the original sprays in the outer
-            // band. Their painted colour, shape and position stay on the bough.
-            const middle=Math.max(135,b.baseRange,profile.landmarkDetailRange);
-            const outer=THREE.MathUtils.smoothstep(distance,middle,middle+65);
-            b.mesh.count=Math.ceil(data.foliageCount*(1-.60*fade-.20*outer));
-          }
-        }
+        updateBatches(camera.position);
         powder(time,camera,atmosphere.climate.value.x);
       }
       festival.root.visible=(player.x-POUNDING.x)**2+(player.z-POUNDING.z)**2<105**2;

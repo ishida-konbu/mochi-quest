@@ -79,7 +79,9 @@ GitHub Pages で遊んでいた場合は、同じブラウザで[旧版の手引
 
 ゲームの開発では、本体と[非公開の設計Wiki](https://github.com/ishida-konbu/mochi-quest-design)を参照します。作業手順は [AGENTS.md](AGENTS.md) にあります。
 
-リポジトリの直下で `python3 -m http.server 8080` を実行し、[作品選択ページ](http://localhost:8080/)を開きます。Node.js 22 で `npm test` を実行すると両作品のゲームロジックを検証できます。外部パッケージのインストールは不要です。
+Macでローカル版を試すには、Finderで [ゲーム起動.command](ゲーム起動.command) を開きます。Python 3 が必要です。ターミナルからはリポジトリの直下で `python3 tools/serve-local.py` を実行し、[Mochi Quest 2](http://127.0.0.1:8791/two/) を開きます。同じアドレスを使うとローカル版の旅の記録を引き継げます。別のアドレスで遊んだ記録は「旅の手引き → 旅の記録」でファイルに書き出して取り込めます。
+
+Node.js 22 で `npm test` を実行すると両作品のゲームロジックを検証できます。テスト用の外部パッケージは不要です。
 
 本番は Cloudflare Workers Static Assets の Worker `mochi-quest` です。Cloudflare Workers Builds が GitHub の `ishida-konbu/mochi-quest` の `main` への push を受け取り、リポジトリ直下で `npm run build` と `npx wrangler deploy` を順に実行します。ビルドでは先に全テストを実行し、失敗した場合は公開を止めます。
 

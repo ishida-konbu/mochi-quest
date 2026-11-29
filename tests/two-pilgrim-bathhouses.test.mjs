@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { RETREATS,sitePoint } from '../two/retreat-layout.js';
 import { bathEnclosure } from '../two/bath-enclosures.js';
 import { hasPilgrimBathhouse,pilgrimRoofPoint,yardFixture } from '../two/pilgrim-lodge-plan.js';
+import { createPilgrimBathhouses } from '../two/pilgrim-bathhouses.js';
 import { SNOW_SPRING,springLevel,waterDepth,groundHeight,canOccupy,staticVolumeAt } from '../two/terrain.js';
+import { Scene, Texture, TextureLoader } from '../two/vendor/three.module.min.js';
 
 const sites=[...RETREATS.filter(hasPilgrimBathhouse),SNOW_SPRING];
 
@@ -97,4 +99,25 @@ test('Sakai journals saved under the former bath name reopen in the dry steam ro
     assert.equal(resumed.state.player.bathPose.action,'steam');
     assert.equal(resumed.state.player.bathPose.wet,false);
   }
+});
+
+test('the Sakai stove keeps one light slot before loading, after arrival and after leaving',t=>{
+  t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
+  const site=sites.find(q=>q.kind==='sakai');
+  const scene=new Scene(),update=createPilgrimBathhouses(scene);
+  const light=scene.children.find(child=>child.isPointLight);
+  assert.ok(light);
+  assert.equal(light.intensity,0);
+  update(site);
+  const [x,z]=sitePoint(site,.11,steamRoom.v-steamRoom.d/2+.67+.55);
+  assert.ok(Math.hypot(light.position.x-x,light.position.z-z)<.001);
+  assert.equal(light.position.y,springLevel(site)+1.28);
+  assert.equal(light.intensity,3.1);
+  const slots=[];
+  scene.traverseVisible(object=>{if(object.isPointLight)slots.push(object);});
+  assert.deepEqual(slots,[light]);
+  update({x:0,z:0});
+  assert.equal(light.intensity,0);
+  assert.equal(light.visible,true);
+  assert.equal(light.parent,scene);
 });

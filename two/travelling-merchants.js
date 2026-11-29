@@ -181,8 +181,8 @@ function marketBoat(index,skiff) {
   const row=ferryCrew(root,index,!skiff);
   return {root,row};
 }
-export function createTravellers(scene) {
-  const horse=capitalHorse(scene), walkers=createRoadMerchants(scene);
+export function createTravellers(scene,stagePaint) {
+  const horse=capitalHorse(scene,stagePaint), walkers=createRoadMerchants(scene,stagePaint);
   let body;
   const carts=CARRIAGES.map(journey=>({journey,figure:null}));
   const boats=SKIFFS.filter(skiff=>skiff.index!==undefined).map(skiff=>{

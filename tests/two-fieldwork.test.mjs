@@ -242,7 +242,7 @@ test('real leaf and basket keep their identity from countertop to hand, through 
 });
 
 
-test('a conclusion entered from the same conversation brings the summoned witness to the counter',t=>{
+function stubStoryPaint(t) {
   t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
   const pen=new Proxy({},{get:()=>()=>pen});
   const canvas=globalThis.document,path=globalThis.Path2D;
@@ -252,6 +252,56 @@ test('a conclusion entered from the same conversation brings the summoned witnes
     if(canvas)globalThis.document=canvas;else delete globalThis.document;
     if(path)globalThis.Path2D=path;else delete globalThis.Path2D;
   });
+}
+test('the capital teahouse prepares the actual shelf and apron before its speakers arrive', t=>{
+  stubStoryPaint(t);
+  const scene=new Group(), book={index:0,current:()=>CHAPTERS[0],ready:()=>false,inventory:()=>[],deliveredItems:()=>[],has:()=>false};
+  let collect;
+  const world=createStoryWorld(scene,book,undefined,undefined,undefined,undefined,(_key,_priority,parts)=>{collect=parts;});
+  const tea=locationFor('kyo','teahouse');
+  const visitor={x:tea.x,y:tea.y,z:tea.z+55,grounded:false,buffs:{}};
+  world.update(0,visitor);
+  const parts=collect();
+  assert.ok(parts.some(part=>part.name==='腰に結った仕事布'));
+  assert.ok(parts.some(part=>part.material.isMeshPhysicalMaterial));
+  assert.ok(!world.speakers().some(s=>s.site===tea));
+  assert.ok(parts.every(part=>!scene.getObjectById(part.id)));
+  visitor.z=tea.z+43;
+  world.update(1,visitor);
+  assert.ok(world.speakers().some(s=>s.site===tea));
+  assert.ok(parts.every(part=>scene.getObjectById(part.id)===part));
+});
+
+test('the Kyoto market prepares the grouped tray and shared pastry on the shelf used after re-entry', t=>{
+  stubStoryPaint(t);
+  const scene=new Group(), market=locationFor('kyo','market'), requests=[];
+  const book={index:0,current:()=>CHAPTERS[0],ready:()=>false,inventory:()=>[],deliveredItems:()=>[],has:()=>false};
+  const stage=(key,priority,collect,opening)=>{if(key===market)requests.push({collect,opening});};
+  const world=createStoryWorld(scene,book,undefined,undefined,undefined,undefined,stage);
+  const visitor={x:market.x+70,y:market.y,z:market.z,grounded:false,buffs:{}};
+  world.update(0,visitor);
+  assert.equal(requests.length,0);
+  visitor.x=market.x+55;
+  world.update(1,visitor);
+  assert.equal(requests[0].opening,false);
+  const parts=requests[0].collect();
+  assert.equal(parts.length,2);
+  const tray=parts.find(mesh=>Array.isArray(mesh.material));
+  assert.equal(new Set(tray.geometry.groups.map(group=>group.materialIndex)).size,2);
+  assert.ok(tray.material.some(material=>material.map));
+  assert.ok(parts.some(mesh=>mesh.name==='花の重ね餅' && mesh.material.map));
+  assert.ok(parts.every(mesh=>!scene.getObjectById(mesh.id)));
+  for(const [time,offset] of [[2,40],[3,70],[4,40]]) {
+    visitor.x=market.x+offset;
+    world.update(time,visitor);
+    assert.equal(world.speakers().some(s=>s.site===market),offset<45);
+    assert.ok(parts.every(mesh=>offset<45 ? scene.getObjectById(mesh.id)===mesh : !scene.getObjectById(mesh.id)));
+  }
+  assert.equal(requests.at(-1).opening,true);
+});
+
+test('a conclusion entered from the same conversation brings the summoned witness to the counter',t=>{
+  stubStoryPaint(t);
   let ready=false;
   const book={index:0,current:()=>CHAPTERS[0],ready:()=>ready,inventory:()=>[],deliveredItems:()=>[],has:()=>false};
   const world=createStoryWorld(new Group(),book);

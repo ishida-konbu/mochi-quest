@@ -50,7 +50,7 @@ export function regionalWorkerMark(site,index) {
   return { x,z,origins };
 }
 
-export function createRegionalPeople(scene,notebook) {
+export function createRegionalPeople(scene,notebook,stagePaint) {
   const group = new Group();
   group.name='各地の仕事庭の住人';
   scene.add(group);
@@ -60,6 +60,25 @@ export function createRegionalPeople(scene,notebook) {
   const actors=new Map();
   const contact = createStoryCollisions();
   let recordedMinute=-1, recordedChapter=-1;
+  function character(resident) {
+    if(!resident.model) {
+      resident.model=createRegionalCharacter(resident.npc);
+      resident.model.userData.regionalNpcId=resident.npc.id;
+    }
+    return resident.model;
+  }
+  function prepareCostume(resident) {
+    const parts=[],seen=new Set();
+    character(resident).traverseVisible(part=>{
+      if(!part.isMesh)return;
+      const materials=Array.isArray(part.material)?part.material:[part.material];
+      if(!materials.some(material=>material.visible))return;
+      const key=part.type+'-'+materials.map(material=>material.id).join(',')+'-'+part.geometry.hasAttribute('color');
+      if(seen.has(key))return;
+      seen.add(key);parts.push(part);
+    });
+    return parts;
+  }
   function update(world,player,time,book=notebook) {
     if (!world.npcState) return;
     const minute=Math.floor(world.worldMinute), chapter=book?.index;
@@ -72,28 +91,34 @@ export function createRegionalPeople(scene,notebook) {
     const figures=[];
     for (const { site:home,residents } of sites) {
       const site=home.region==='inari'?regionalSiteFor('inari',world):home;
-      const close = Math.abs(player.y-site.y)<17 &&
-        Math.hypot(wrapDelta(site.center.x-player.x),wrapDelta(site.center.z-player.z)) < 50;
-      const visible = !siteOccupied(site,world.structures) && localVisible(world,site.region,true) && close;
+      const distance=Math.hypot(wrapDelta(site.center.x-player.x),wrapDelta(site.center.z-player.z));
+      const close=distance<50;
+      // The capital yard's first costumes are expensive to construct together.
+      // Prepare detached rigs on approach. Duty and contacts begin at 50 m.
+      const approaching=stagePaint && site.region==='kyo' && distance<75;
+      const eligible=(close || approaching) && Math.abs(player.y-site.y)<17 &&
+        !siteOccupied(site,world.structures) && localVisible(world,site.region,true);
       for (const resident of residents) {
         const { npc,index } = resident;
-        const busy = visible && busyInStory(book,npc.id);
-        const state = visible && regionalRoutine(npc,world.worldMinute,busy);
-        if (state) syncRegionalRoutine(world,npc,busy);
-        if (!state || state.slot === 'story' || state.slot === 'rest') {
-          if (resident.model) resident.model.visible=false;
+        const busy = eligible && busyInStory(book,npc.id);
+        const state = eligible && regionalRoutine(npc,world.worldMinute,busy);
+        if (close && state) syncRegionalRoutine(world,npc,busy);
+        const working=state && state.slot!=='story' && state.slot!=='rest';
+        if (!close || !working) {
+          if(resident.model?.parent)resident.model.visible=false;
+          if(approaching && working && !resident.model?.parent)
+            stagePaint(resident,(distance-50)/25,()=>prepareCostume(resident),false);
           continue;
         }
         if (resident.site!==site) {resident.site=site;resident.mark=regionalWorkerMark(site,index);}
         const mark=resident.mark;
         if (!mark) {if(resident.model)resident.model.visible=false;continue;}
-        if (!resident.model) {
-          resident.model=createRegionalCharacter(npc);
-          resident.model.userData.regionalNpcId=npc.id;
-          group.add(resident.model);
-          actors.set(npc.id,resident.model);
+        const model=character(resident);
+        if (!model.parent) {
+          group.add(model);
+          actors.set(npc.id,model);
         }
-        const model=resident.model, [dx,dz]=mark.origins[state.slot];
+        const [dx,dz]=mark.origins[state.slot];
         if (!model.visible || resident.slot === undefined) {
           resident.previous=[dx,dz];
           resident.at=[dx,dz];

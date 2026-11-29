@@ -194,6 +194,7 @@ let nextFrame = 0,
   wake,
   ink,
   contextLost = false,
+  contextRevision = 0,
   playable = false;
 const keys = new Set(),
   stick = { id: null, x: 0, y: 0 },
@@ -670,6 +671,7 @@ const audioSettings = createAudioSettings({
   onSceneryQualityChange(value) {
     sceneryQuality = value;
     world?.setSceneryQuality(value);
+    ink?.setSceneryQuality(value);
     persistSettings();
   },
   goalUpEnabled: miniMap.settings.goalUp,
@@ -1562,6 +1564,7 @@ function drawScene() {
   bathReflection(p, photoMode ? photoTime : state.time, camera);
   const focusDistance = photoMode ? Math.max(0.3, camera.position.distanceTo(aim) - 0.55) : 0;
   ink.draw(scene, focusDistance, scrollCoverage(p.x,p.z), photoMode ? photoTime : state.time);
+  if(playable)ink.routePaint.advance(scene);
 }
 function quietWorld() {
   return document.hidden || contextLost || (dialog.open && dialogKind!=='living');
@@ -1725,6 +1728,8 @@ function blockGameplay(blocked) {
 function onContextLost(event) {
   event.preventDefault();
   contextLost = true;
+  contextRevision++;
+  ink?.routePaint.reset();
   cooking.resetClock();
   tasting.resetClock();
   sleeping.resetClock();
@@ -1766,18 +1771,18 @@ async function boot() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    ink = createInkPass(renderer, camera);
+    ink = createInkPass(renderer, camera, sceneryQuality);
     settingsForLighting();
     resize();
     updateCamera(1, true);
     setLoadingCaption(state.region + 'の景色をひらいています…');
     const arrivalAssets = Promise.all([loadRiceModel(), loadMapPaper(), setRiverStones(scene, state.objects)]);
-    const preparingWorld = prepareWorld(scene, camera, sceneryQuality);
+    const preparingWorld = prepareWorld(scene, camera, sceneryQuality, ink.routePaint.request);
     [world] = await Promise.all([finishInSlices(preparingWorld, preparation.signal), arrivalAssets]);
     world.setLivingWorld(state.livingWorld,game.notebook);
     state.regionalNpcPenetration=world.regionalNpcPenetration;
     world.setSceneryQuality(sceneryQuality);
-    storyWorld = createStoryWorld(scene, game.notebook, game.storyCollisions, () => actors?.hero, site => dialogue.pickupAt(site),world.regionalDuty);
+    storyWorld = createStoryWorld(scene, game.notebook, game.storyCollisions, () => actors?.hero, site => dialogue.pickupAt(site),world.regionalDuty,ink.routePaint.request);
     storyWorld.update(state.time, p);
     meadow = createMeadow(scene, state.objects, coarse, state.npcs);
     wake = createWake(scene);
@@ -1785,7 +1790,7 @@ async function boot() {
     applyClimateLights(hemisphere, sun, bounce, p, state.time);
     wake(p, state.time);
     setLoadingCaption('旅の仲間を描いています…');
-    actors = createActors(scene, renderer);
+    actors = createActors(scene, renderer, ink.routePaint.request);
     actors.update(state, 0, camera);
     await actors.prepare();
     bathReflection = createBathReflection(renderer, scene, actors.hero);
@@ -1798,7 +1803,12 @@ async function boot() {
       drawScene();
       if (renderer.getContext().isContextLost()) continue;
       const pending = paint.waitFor(renderer, scene, ink.paper);
-      if (!pending) break;
+      if (!pending) {
+        const revision=contextRevision;
+        await finishInSlices(ink.routePaint.prepareOpening(scene),preparation.signal);
+        if (revision!==contextRevision || renderer.getContext().isContextLost()) continue;
+        break;
+      }
       await pending;
     }
     updateHUD();
@@ -1815,6 +1825,7 @@ async function boot() {
     requestAnimationFrame(frame);
   } catch (error) {
     preparation.abort();
+    ink?.routePaint.reset();
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
     playable = false;

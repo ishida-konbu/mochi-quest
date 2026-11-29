@@ -29,7 +29,7 @@ test('the thinned woodland preserves bamboo groves and crown forms and leaves ro
   }
 });
 
-test('a stationary view gains painted crowns at each scenery setting with the same close trees and bamboo shafts', t => {
+test('changing scenery in place extends the detailed woodland while preserving bamboo and the painted horizon', t => {
   t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture());
   const scene=new T.Scene(), preparation=prepareForest(scene,{value:0});
   let step;
@@ -50,9 +50,9 @@ test('a stationary view gains painted crowns at each scenery setting with the sa
   const light=counts(SCENERY_PROFILES.light), normal=counts(SCENERY_PROFILES.normal), beautiful=counts(SCENERY_PROFILES.beautiful);
   assert.ok(light.near>0 && light.stems>0);
   assert.ok(light.far<normal.far && normal.far<beautiful.far);
-  for(const setting of [normal,beautiful]){
-    assert.equal(setting.near,light.near);assert.equal(setting.stems,light.stems);
-  }
+  assert.ok(normal.near>light.near && normal.stems>0 && beautiful.stems>0);
+  assert.equal(beautiful.near,normal.near);
+  for(const mesh of near)assert.ok(mesh.count<=mesh.instanceMatrix.count, 'the extended band fits the instance buffer');
   assert.deepEqual(counts(SCENERY_PROFILES.light),light);
 
   // From an ordinary lowland road, the same individual crown must survive

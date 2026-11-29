@@ -56,3 +56,20 @@ test('a cached image can reach the opening material in the promise callback afte
   await pending;
   watch.close();
 });
+
+test('a decoded resident sheet opens the view even if an unrelated download stays pending', async t => {
+  const manager = new LoadingManager(), watch = watchArrivalPaint(manager);
+  t.after(() => watch.close());
+  const sheet = new Texture();
+  const renderer = openingView({ uniforms: { map: { value: sheet } } }, {});
+  manager.itemStart('distant.webp');
+  manager.itemStart('residents.webp');
+  const pending = watch.waitFor(renderer, { environment: {} });
+  // ImageLoader resolves loadAsync before itemEnd. Its promise continuation
+  // fills the shared atlas after the manager has reported progress.
+  manager.itemEnd('residents.webp');
+  await Promise.resolve();
+  sheet.image = {};
+  await pending;
+  manager.itemEnd('distant.webp');
+});

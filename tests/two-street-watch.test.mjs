@@ -5,8 +5,11 @@ import { watchClock } from '../two/kyo-layout.js';
 import { WORLD_DAY_SECONDS, SECONDS_PER_MINUTE, DAY_MINUTES, worldNight } from '../two/world-clock.js';
 import { STREET_BEATS,streetWatchPose } from '../two/street-watch-layout.js';
 import { terrainHeight,groundHeight,solidHeightAt } from '../two/terrain.js';
-import { COURT } from '../two/retreat-layout.js';
+import { COURT, COURT_BRAZIERS } from '../two/retreat-layout.js';
 import { watchPose } from '../two/court-patrol.js';
+import { dressCourtWatch } from '../two/court-watch.js';
+import { createStreetWatch } from '../two/street-watch.js';
+import { Scene, Texture, TextureLoader } from '../two/vendor/three.module.min.js';
 import { watchFooting } from '../two/watch-footing.js';
 
 test('each Kyoto quarter keeps a day watch and lights both street braziers by hand at dusk',()=>{
@@ -77,5 +80,43 @@ test('the sandals hold their planted footprint and clear every tread on entering
         previous={middle,pair:pair.map(f=>({...f}))};
       }
     }
+  }
+});
+
+test('culled Kyoto watch groups keep their light slots and relight at the same hearths on return', t=>{
+  t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
+  const previous=globalThis.document;
+  globalThis.document={createElement:()=>({getContext:()=>({
+    createRadialGradient:()=>({addColorStop(){}}),fillRect(){},
+  })})};
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+  const cases=[
+    {name:'京の評定所の夜回り',count:2,view:{x:COURT.x,z:COURT.z+25},
+      hearths:COURT_BRAZIERS.map(([x,z])=>[COURT.x+x,COURT.z+z]),
+      build:scene=>dressCourtWatch(scene,{shapes:{}},{put(){}})},
+    {name:'洛中の辻番',count:1,view:STREET_BEATS[0].hearths[0],
+      hearths:STREET_BEATS.flatMap(beat=>beat.hearths.map(({x,z})=>[x,z])),
+      build:scene=>createStreetWatch(scene,{shapes:{},part(){},lamps:{hearth(){}}})},
+  ];
+  for(const {name,count,view,hearths,build} of cases){
+    const scene=new Scene(),update=build(scene),watch=scene.getObjectByName(name);
+    function lights(){
+      const result=[];
+      scene.traverseVisible(object=>{if(object.isPointLight)result.push(object);});
+      return result;
+    }
+    const slots=lights();
+    assert.equal(slots.length,count,name);
+    update(0,{x:view.x,z:view.z,worldMinute:0});
+    assert.equal(watch.visible,true,name);
+    assert.ok(slots.every(light=>light.intensity>0 && hearths.some(([x,z])=>
+      Math.hypot(light.position.x-x,light.position.z-z)<.001)),name);
+    update(0,{x:0,z:0,worldMinute:0});
+    assert.equal(watch.visible,false,name);
+    assert.deepEqual(lights(),slots,name);
+    assert.ok(slots.every(light=>light.intensity===0),name);
+    update(0,{x:view.x,z:view.z,worldMinute:0});
+    assert.deepEqual(lights(),slots,name);
+    assert.ok(slots.every(light=>light.intensity>0),name);
   }
 });

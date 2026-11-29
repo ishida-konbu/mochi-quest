@@ -1868,7 +1868,7 @@ function within(entity, player, limit) {
   return wrapDelta(entity.x - player.x) ** 2 + wrapDelta(entity.z - player.z) ** 2 < limit * limit;
 }
 
-export function createActors(scene, renderer) {
+export function createActors(scene, renderer, stageRoutePaint) {
   const root = group(scene, '旅の仲間');
   const h = makeHero(), steamClock={value:0};
   const dangoBrush = createDangoBrush(root);
@@ -1955,7 +1955,11 @@ export function createActors(scene, renderer) {
     record.mesh.removeFromParent();
     restingNpcs.set(record.entity.id,record);
     if (restingNpcs.size>40) {
-      const oldest=restingNpcs.keys().next().value;
+      const ids=restingNpcs.keys();
+      let oldest=ids.next().value;
+      // There is only one dragon. Keep its reusable deformed buffers alive
+      // while a pending paint task may refer to its parked rig.
+      if(canStageDragon && restingNpcs.get(oldest).entity.type==='dragon')oldest=ids.next().value;
       const evicted=restingNpcs.get(oldest);
       evicted.limbs.flight?.dispose();
       evicted.mesh.getObjectByName('絵巻の一枚皮')?.skeleton?.dispose();
@@ -1965,9 +1969,37 @@ export function createActors(scene, renderer) {
 
   // The first camera pose selects its real rigs and portraits before boot waits
   // for their paint. Other districts use the same builders on first encounter.
-  let firstPose = true;
+  let firstPose = true, openingDragon=false, dragonInkRequested=false;
+  const canStageDragon=stageRoutePaint && typeof globalThis.requestIdleCallback==='function' &&
+    renderer?.extensions?.has('KHR_parallel_shader_compile');
+  function requestDragonInk() {
+    if(dragonInkRequested)return;
+    dragonInkRequested=true;
+    preloadBeastCoats(['dragon']).catch(()=>{});
+  }
   function prepare() {
-    return Promise.all([preparePlates(), readyBeastCoats()]);
+    const openingCoats=readyBeastCoats();
+    if(openingDragon)requestDragonInk();
+    return Promise.all([preparePlates(), openingCoats]);
+  }
+
+  function stageDragon(n, priority) {
+    if(firstPose)openingDragon=true;
+    else requestDragonInk();
+    const existing=npcs.get(n.id) || restingNpcs.get(n.id);
+    if(!npcs.has(n.id))stageRoutePaint(n,priority,()=>{
+      let record=npcs.get(n.id) || restingNpcs.get(n.id);
+      if(!record) {
+        record=makeNPC(n,new THREE.Group());record.entity=n;
+        park(record);
+      }
+      const {skin,plume}=record.limbs.flight;
+      return [plume.mesh,skin.mesh,skin.contour].filter(Boolean);
+    });
+    if(existing) {
+      const skin=existing.limbs.flight.skin.mesh;
+      if(skin.material.map?.image)stageRoutePaint(skin.material.map,priority,()=>[skin]);
+    }
   }
 
   let warmedCrowd, warmScheduled=false;
@@ -2024,6 +2056,10 @@ export function createActors(scene, renderer) {
     viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const eye=camera.matrixWorldInverse.elements;
     const focalPixels=(viewport?.height || window.innerHeight)*camera.projectionMatrix.elements[5]*.5;
+    // A turn can put a large animal near the edge of the lens, where its
+    // forward depth is smaller than the direct distance to the same animal.
+    const lens=camera.projectionMatrix.elements;
+    const projectionReach=Math.hypot(1,1/lens[0],1/lens[5]);
     visible.length=0; selected.clear();
     for (const n of state.nearbyNpcs) {
       if(n.mounted || n.scrollFauna || n.seaResident || n.atMortar) continue;
@@ -2035,6 +2071,15 @@ export function createActors(scene, renderer) {
       const x=p.x+dx,z=p.z+dz,scale=n.stature||1;
       const center=view.y+(spec?.center??(n.type==='turtle'?.78:VILLAGERS.center))*scale;
       const span=(spec?beastFrame(n.type):VILLAGERS.frameY)*scale;
+      if(canStageDragon && n.type==='dragon' && distance<spec.skyRange*.8 &&
+        distance<Math.max(spec.rigNear,span*focalPixels*projectionReach/96)+45) {
+        // Leave a wide lead for a turn without preparing a dragon on the
+        // opposite side of the player. Use the camera's nearest world image.
+        const dx=wrapDelta(view.x-camera.position.x),dy=center-camera.position.y;
+        const dz=wrapDelta(view.z-camera.position.z);
+        const depth=-(eye[2]*dx+eye[6]*dy+eye[10]*dz);
+        if(depth>-.3*Math.hypot(dx,dy,dz))stageDragon(n,.5+.15*distance/spec.skyRange);
+      }
       actorBounds.center.set(x,center,z);
       actorBounds.radius=span*.65;
       if (!viewFrustum.intersectsSphere(actorBounds)) continue;

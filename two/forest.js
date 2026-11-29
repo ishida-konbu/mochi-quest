@@ -65,6 +65,7 @@ export function* prepareForest(scene, clock, boughs) {
   const wrapped=i=>(i%cellsAcross+cellsAcross)%cellsAcross;
   const key=(i,j)=>wrapped(i)*cellsAcross+wrapped(j);
   const totals=new Uint16Array(TREE_FORM_COUNT),cameraCells=new Map(),groves=new Map();
+  const maxDetailScale=Math.max(...Object.values(SCENERY_PROFILES).map(profile=>profile.detailScale));
   const bambooStands=[];
   for(const t of trees){
     const col=cellAt(t.x),row=cellAt(t.z),k=key(col,row);
@@ -76,7 +77,7 @@ export function* prepareForest(scene, clock, boughs) {
     const hillReach=bamboo ? THREE.MathUtils.clamp(3.2*t.h,25,34) : THREE.MathUtils.clamp(5.4*t.h,30,58);
     const reach=THREE.MathUtils.lerp(FAR,hillReach,wash);
     const detailStart=THREE.MathUtils.lerp(fadeStart,hillFadeStart,wash)*reach;
-    const nearRadius=reach+STEP+1;
+    const nearRadius=reach*maxDetailScale+STEP+1;
     const ground=treeGround(t);
     grove.floor=Math.min(grove.floor,ground);
     grove.top=Math.max(grove.top,ground+t.h);
@@ -329,7 +330,7 @@ export function* prepareForest(scene, clock, boughs) {
       crown.radius=grove.radius+range*.031;
       if(!view.intersectsSphere(crown))continue;
       for(const record of grove.trees) {
-        const {tree,ground,rotation,wash,dye,bambooWash,detailStart,reach,tint:brightness}=record;
+        const {tree,ground,rotation,wash,dye,bambooWash,tint:brightness}=record;
         const dx=wrapDelta(tree.x-eye.x), dz=wrapDelta(tree.z-eye.z);
         const d2=dx*dx+dz*dz+(ground-eye.y)**2;
         if(d2>rangeSq || isTimberHidden(tree)) continue;
@@ -339,6 +340,8 @@ export function* prepareForest(scene, clock, boughs) {
         // turn between updates. A newly visible branch cannot pop at the edge.
         crown.radius=tree.h*1.2+STEP+1+Math.sqrt(d2)*.031;
         if(!view.intersectsSphere(crown))continue;
+        const reach=record.reach*profile.detailScale;
+        const detailStart=record.detailStart*profile.detailScale;
         if(d2<(reach+STEP+1)**2) {
           const mesh=near[tree.form], idx=mesh.count++;
           transform.position.set(x,ground,z);transform.rotation.y=rotation;transform.scale.setScalar(tree.h);

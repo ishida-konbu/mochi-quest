@@ -127,14 +127,14 @@ export function createPeachOrchard(scene) {
   const distant=batch(plane,mat,N,false),dummy=new T.Object3D(),colour=new T.Color(),up=new T.Vector3();
   const tints=['#ffffff','#fff3f3','#ffe5eb','#fff3e0','#f7d5e4','#fff8f2'];
   const frustum=new T.Frustum(),projection=new T.Matrix4(),lastProjection=new T.Matrix4(),lastRotation=new T.Quaternion(),bounds=new T.Sphere();
-  let lastX=Infinity,lastZ=Infinity,lastY=Infinity,lastRange=0,lastTimber;
+  let lastX=Infinity,lastZ=Infinity,lastY=Infinity,lastProfile,lastTimber;
   return (camera,profile=SCENERY_PROFILES[DEFAULT_SCENERY_QUALITY])=>{
     if(!camera)return;
     const {x,y,z}=camera.position,range=profile.treeRange;
     if(Math.hypot(x-lastX,y-lastY,z-lastZ)<.38 && Math.abs(lastRotation.dot(camera.quaternion))>.99995 &&
-      lastProjection.equals(camera.projectionMatrix) && range===lastRange && lastTimber===timberRevision())return;
+      lastProjection.equals(camera.projectionMatrix) && profile===lastProfile && lastTimber===timberRevision())return;
     lastTimber=timberRevision();
-    lastRange=range;
+    lastProfile=profile;
     lastX=x;lastY=y;lastZ=z;lastRotation.copy(camera.quaternion);lastProjection.copy(camera.projectionMatrix);
     camera.updateWorldMatrix(true,false);
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -146,21 +146,23 @@ export function createPeachOrchard(scene) {
       bounds.center.x=x+sx;bounds.center.z=z+sz;
       if(!frustum.intersectsSphere(bounds))continue;
       for(const tree of stand.trees){
-        const dx=wrapDelta(tree.x-x),dz=wrapDelta(tree.z-z),dist=Math.hypot(dx,dz,y-tree.y-CROWN_MID*tree.size);
+        const dx=wrapDelta(tree.x-x),dz=wrapDelta(tree.z-z),rise=y-tree.y-CROWN_MID*tree.size;
+        const horizontal=Math.hypot(dx,dz),dist=Math.hypot(horizontal,rise);
         if(dist>range || isTimberHidden(tree))continue;
-        colour.set(tints[tree.seed%tints.length]);
-        if(dist<(60+tree.size*8)){
+        if(dist<(60+tree.size*8)*profile.detailScale){
           bounds.center.set(x+dx,tree.y+CROWN_MID*tree.size,z+dz);bounds.radius=CROWN_SPAN*.58*tree.size;
           if(!frustum.intersectsSphere(bounds))continue;
+          colour.set(tints[tree.seed%tints.length]);
           dummy.position.set(x+dx,tree.y,z+dz);dummy.rotation.set(0,tree.turn,0);dummy.scale.setScalar(tree.size);dummy.updateMatrix();
           for(const [part,mesh] of crowns[tree.form].entries()){
             const index=mesh.count++;mesh.setMatrixAt(index,dummy.matrix);
             if(part)mesh.setColorAt(index,colour);
           }
         }else{
+          colour.set(tints[tree.seed%tints.length]);
           const face=Math.atan2(-dx,-dz),index=distant.count++;
           const view=((Math.round((face-tree.turn)/(PI*.5))%4)+4)%4;
-          const elevation=Math.atan2(y-tree.y-CROWN_MID*tree.size,Math.hypot(dx,dz));
+          const elevation=Math.atan2(rise,horizontal);
           let band=0;
           while(band+1<CROWN_ELEVATIONS.length && elevation>(CROWN_ELEVATIONS[band]+CROWN_ELEVATIONS[band+1])*.5)band++;
           // Pin the image of the root to the same contact as its 3-D trunk.
@@ -177,10 +179,14 @@ export function createPeachOrchard(scene) {
       }
     }
     for(const m of root.children)if(m.count){
-      m.instanceMatrix.needsUpdate=true;
-      if(m.instanceColor)m.instanceColor.needsUpdate=true;
+      for(const attribute of [m.instanceMatrix,m.instanceColor])if(attribute){
+        attribute.clearUpdateRanges();attribute.addUpdateRange(0,m.count*attribute.itemSize);
+        attribute.needsUpdate=true;
+      }
     }
     root.visible=distant.count>0 || crowns.some(parts=>parts[0].count>0);
-    cells.needsUpdate=true;
+    if(distant.count){
+      cells.clearUpdateRanges();cells.addUpdateRange(0,distant.count*cells.itemSize);cells.needsUpdate=true;
+    }
   };
 }

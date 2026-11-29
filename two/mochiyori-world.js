@@ -86,7 +86,7 @@ function seatsAt(site,cast) {
 
 const bounds = new Box3();
 const floor = new Vector3();
-export function createStoryWorld(scene, book, collisions, getHero = () => null, getPickup = () => null, duty = () => null) {
+export function createStoryWorld(scene, book, collisions, getHero = () => null, getPickup = () => null, duty = () => null, stagePaint) {
   let lastDuty;
   const group = new Group();
   group.name = 'もち寄り祭の仕事場';
@@ -404,6 +404,60 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
     }
     speakers.push({actor,person,site,index,external,anchor:new Vector3()});
   }
+  function tableFor(site,edition) {
+    const key=site.key+'-'+edition;
+    if(!tables.has(key))tables.set(key,createStoryStillLife(site.number,edition,site.place));
+    return tables.get(key);
+  }
+  function actorFor(person,festival) {
+    const version=person.id+(festival?'/festival':'');
+    if(!animals.has(version))animals.set(version,createStoryCharacter(person,{festivalGuest:festival}));
+    return animals.get(version);
+  }
+  const teahouse=locationFor('kyo','teahouse');
+  let teaChapter, teaPaint;
+  function prepareTeahouse(p) {
+    const distance=Math.hypot(wrapDelta(p.x-teahouse.x),wrapDelta(p.z-teahouse.z));
+    if(distance>65 || Math.abs(p.y-teahouse.y)>25)return;
+    if(teaChapter!==book.index || !teaPaint) {teaChapter=book.index;teaPaint={};}
+    stagePaint(teaPaint,Math.max(0,(distance-45)/20),()=>{
+      const cast=peopleAt(teahouse,book);
+      if(!cast.length)return [];
+      // These real meshes will also be used when the 45 m speaking and
+      // collision range is reached. Only lacquer, inlay and aprons need paint.
+      const parts=[],seen=new Set();
+      tableFor(teahouse,0).children[0].traverseVisible(part=>{
+        if(!part.material?.isMeshPhysicalMaterial || seen.has(part.material))return;
+        seen.add(part.material);
+        parts.push(part);
+      });
+      for(const person of cast) {
+        if(duty()?.ids.has(person.id))continue;
+        const apron=actorFor(person,false).getObjectByName('腰に結った仕事布');
+        if(apron?.isMesh)parts.push(apron);
+      }
+      return parts;
+    },false);
+  }
+  const market=locationFor('kyo','market');
+  function prepareMarketServing(p) {
+    const distance=Math.hypot(wrapDelta(p.x-market.x),wrapDelta(p.z-market.z));
+    if(distance>65 || Math.abs(p.y-market.y)>25)return;
+    stagePaint(market,Math.max(0,(distance-45)/20),()=>{
+      // The market and teahouse use the same lacquer shelf with different
+      // objects on it. The market tray has two grouped finishes; the two
+      // portions of mochi share their material and need one submission.
+      const table=tableFor(market,0);
+      const serving=table.children.find(child=>child.userData.storyEvidence==='food/'+market.number);
+      const parts=[], seen=new Set();
+      serving?.traverseVisible(mesh=>{
+        if(!mesh.isMesh || seen.has(mesh.material))return;
+        parts.push(mesh);
+        seen.add(mesh.material);
+      });
+      return parts;
+    },distance<=45);
+  }
   function rebuild(p) {
     group.clear();
     stations = []; speakers = [];
@@ -424,9 +478,7 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
       if (site.place!=='road-tea') {
         const edition = festival ? 8 : site.place==='court' && book.index>=5 ? 7 : 0;
         const pickup = getPickup(site);
-        const key = site.key+'-'+edition;
-        if (!tables.has(key)) tables.set(key,createStoryStillLife(site.number,edition,site.place));
-        const table = tables.get(key);
+        const table=tableFor(site,edition);
         table.position.set(site.x,site.y,site.z); table.rotation.y=site.yaw;
         group.add(table);
         work.dress(table,site);
@@ -436,9 +488,7 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
       for (const [i,person] of cast.entries()) {
         if(duty()?.ids.has(person.id))continue;
         const seat=seats[i];
-        const version=person.id+(festival?'/festival':'');
-        if (!animals.has(version)) animals.set(version,createStoryCharacter(person,{festivalGuest:festival}));
-        const actor=animals.get(version);
+        const actor=actorFor(person,festival);
         if(work.atHome(actor,seat)){
           actor.position.set(seat.x,seat.y,seat.z);actor.rotation.y=seat.yaw;
         }
@@ -486,6 +536,10 @@ export function createStoryWorld(scene, book, collisions, getHero = () => null, 
     get tidying(){return !!work.tidyingSite;},
     update(time,p) {
       visitor=p;passDetour=null;
+      if(stagePaint) {
+        prepareTeahouse(p);
+        prepareMarketServing(p);
+      }
       const key=duty()?.key;
       if(key!==lastDuty){lastDuty=key;revision++;}
       const walked=Math.hypot(p.x-lastX,p.z-lastZ,p.y-lastY);

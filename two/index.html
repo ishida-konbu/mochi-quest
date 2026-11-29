@@ -10,7 +10,7 @@
       content="十二個の桜餅が、渡し舟を下りたら十一個。鳥獣戯画の十七景を旅して、人と道具に残る手掛かりから七つの謎を解く。"
     />
     <script>
-      if (location.hash.startsWith('#mochi2=')) {
+      if (location.protocol !== 'file:' && location.hash.startsWith('#mochi2=')) {
         window.pendingMochiJourney = location.hash;
         history.replaceState(history.state, '', location.pathname + location.search);
       }
@@ -77,12 +77,12 @@
           "./living-resources.js": "./living-resources.js?v=homestead-1",
           "./living-book.js": "./living-book.js?v=life-actions-1",
           "./atlas-destinations.js": "./atlas-destinations.js?v=homestead-1",
-          "./scenery-quality.js": "./scenery-quality.js?v=island-horizon-2",
+          "./scenery-quality.js": "./scenery-quality.js?v=scenery-detail-1",
           "./travel-camera.js": "./travel-camera.js?v=life-actions-1",
           "./dango-roll.js": "./dango-roll.js?v=travel-camera-1",
           "./dango-brush.js": "./dango-brush.js?v=travel-camera-1",
           "./ferry-curtain.js": "./ferry-curtain.js?v=handscroll-arrival-1",
-          "./landscape-tiles.js": "./landscape-tiles.js?v=homestead-1",
+          "./landscape-tiles.js": "./landscape-tiles.js?v=staged-travel-1",
           "./travel-paint.js": "./travel-paint.js?v=handscroll-arrival-1",
           "./wood-contacts.js": "./wood-contacts.js?v=life-actions-1",
           "./story-model-contacts.js": "./story-model-contacts.js?v=emaki-funatabi-1",
@@ -92,7 +92,7 @@
           "./rock-forms.js": "./rock-forms.js?v=emaki-funatabi-1",
           "./rock-contact.js": "./rock-contact.js?v=emaki-funatabi-1",
           "./pilgrimage-trees.js": "./pilgrimage-trees.js?v=emaki-funatabi-1",
-          "./mochiyori-world.js": "./mochiyori-world.js?v=mochiyori-actions-1",
+          "./mochiyori-world.js": "./mochiyori-world.js?v=market-serving-1",
           "./mochiyori-progress.js": "./mochiyori-progress.js?v=mochiyori-actions-1",
           "./mochiyori-choreography.js": "./mochiyori-choreography.js?v=mochiyori-actions-1",
           "./mochiyori-story.js": "./mochiyori-story.js?v=mochiyori-actions-1",
@@ -125,7 +125,7 @@
           "./village-bath-courses.js": "./village-bath-courses.js?v=amimoto-yudono-1",
           "./suzuri-bathing-art.js": "./suzuri-bathing-art.js?v=suzuri-roji-1",
           "./pilgrim-bathing-plan.js": "./pilgrim-bathing-plan.js?v=amimoto-yudono-1",
-          "./pilgrim-bathing-effects.js": "./pilgrim-bathing-effects.js?v=amimoto-yudono-1",
+          "./pilgrim-bathing-effects.js": "./pilgrim-bathing-effects.js?v=scenery-detail-1",
           "./pilgrim-bathing-craft.js": "./pilgrim-bathing-craft.js?v=amimoto-yudono-1",
           "./bath-places.js": "./bath-places.js?v=amimoto-yudono-1",
           "./bath-gestures.js": "./bath-gestures.js?v=yumeguri-shohou-1",
@@ -139,7 +139,7 @@
           "./suzuri-courtyard-maple.js": "./suzuri-courtyard-maple.js?v=suzuri-court-2",
           "./pilgrim-roofcraft.js": "./pilgrim-roofcraft.js?v=yuya-emaki-1",
           "./pilgrim-lodge-plan.js": "./pilgrim-lodge-plan.js?v=amimoto-yudono-1",
-          "./pilgrim-bathhouses.js": "./pilgrim-bathhouses.js?v=amimoto-yudono-1",
+          "./pilgrim-bathhouses.js": "./pilgrim-bathhouses.js?v=scenery-detail-1",
           "./kyo-bath-roofs.js": "./kyo-bath-roofs.js?v=suzuri-roji-1",
           "./kyo-bath-layout.js": "./kyo-bath-layout.js?v=suzuri-roji-1",
           "./kyo-bath-art.js": "./kyo-bath-art.js?v=suzuri-roji-1",
@@ -173,7 +173,7 @@
           "./bath-enclosures.js": "./bath-enclosures.js?v=amimoto-yudono-1",
           "./bath-pavilion-art.js": "./bath-pavilion-art.js?v=amimoto-yudono-1",
           "./regional-bath-carpentry.js": "./regional-bath-carpentry.js?v=amimoto-yudono-1",
-          "./actors.js": "./actors.js?v=construction-1",
+          "./actors.js": "./actors.js?v=kyoto-frames-2",
           "./animal-scale-book.js": "./animal-scale-book.js?v=dragon-60m-1",
           "./animal-scale-residents.js": "./animal-scale-residents.js?v=dragon-60m-1",
           "./animal-motion.js": "./animal-motion.js?v=sculpted-tail-1",
@@ -185,17 +185,17 @@
           "./craftwork.js": "./craftwork.js?v=sakuragawa-yumeguri",
           "./crane-flight.js": "./crane-flight.js?v=3.3",
           "./dragon-anatomy.js": "./dragon-anatomy.js?v=dragon-60m-1",
-          "./dragon-flight.js": "./dragon-flight.js?v=kirin-zuiun-1",
+          "./dragon-flight.js": "./dragon-flight.js?v=kyoto-frames-1",
           "./festival.js": "./festival.js?v=living-world-1",
           "./forest-forms.js": "./forest-forms.js?v=3.3",
           "./forest-mesh.js": "./forest-mesh.js?v=life-actions-1",
           "./bamboo-culms.js": "./bamboo-culms.js?v=kyoto-groves-snow-1",
-          "./forest.js": "./forest.js?v=round-dough-1",
+          "./forest.js": "./forest.js?v=scenery-detail-1",
           "./game.js": "./game.js?v=life-actions-1",
           "./handscroll-beasts.js": "./handscroll-beasts.js?v=kirin-zuiun-1",
           "./inari-rain.js": "./inari-rain.js?v=inari-rain-1",
           "./inari-weather.js": "./inari-weather.js?v=inari-rain-1",
-          "./ink.js": "./ink.js?v=life-actions-1",
+          "./ink.js": "./ink.js?v=kyoto-frames-1",
           "./interface.js": "./interface.js?v=living-world-1",
           "./kagami-fern.js": "./kagami-fern.js?v=6.3",
           "./kagami-mochibana.js": "./kagami-mochibana.js?v=6.5",
@@ -206,7 +206,7 @@
           "./interiors.js": "./interiors.js?v=3.3",
           "./journey-transfer.js": "./journey-transfer.js?v=living-world-1",
           "./legend-flight.js": "./legend-flight.js?v=ryu-emaki-1",
-          "./map.js": "./map.js?v=mochiyori-actions-1",
+          "./map.js": "./map.js?v=arrival-recovery-1",
           "./mini-map.js": "./mini-map.js?v=mochiyori-actions-1",
           "./meadow-herbs.js": "./meadow-herbs.js?v=emaki-landscape-1",
           "./meadow-layout.js": "./meadow-layout.js?v=living-world-1",
@@ -217,7 +217,7 @@
           "./pigments.js": "./pigments.js?v=emaki-funatabi-1",
           "./places.js": "./places.js?v=hillside-1",
           "./predator-trails.js": "./predator-trails.js?v=winter-coast-1",
-          "./preparation.js": "./preparation.js?v=mochiyori-actions-1",
+          "./preparation.js": "./preparation.js?v=arrival-recovery-1",
           "./procession-view.js": "./procession-view.js?v=living-world-1",
           "./procession.js": "./procession.js?v=sakuragawa-yumeguri",
           "./resident-art.js": "./resident-art.js?v=mochiyori-2",
@@ -273,7 +273,7 @@
           "./ryugu-layout.js": "./ryugu-layout.js?v=ryugu-goten-1",
           "./market-highways.js": "./market-highways.js?v=kyoto-market-highways-1",
           "./trade-routes.js": "./trade-routes.js?v=kyoto-market-highways-1",
-          "./travelling-merchants.js": "./travelling-merchants.js?v=emaki-funatabi-1",
+          "./travelling-merchants.js": "./travelling-merchants.js?v=kyoto-frames-1",
           "./kyo-procession-art.js": "./kyo-procession-art.js?v=sakuragawa-yumeguri",
           "./kyo-scrollwork.js": "./kyo-scrollwork.js?v=4.1",
           "./pilgrimage-foxes.js": "./pilgrimage-foxes.js?v=ryugu-brush-1",
@@ -302,20 +302,20 @@
           "./otsu-beasts.js": "./otsu-beasts.js?v=otsu-eyes-1",
           "./otsu-eyes.js": "./otsu-eyes.js?v=otsu-eyes-1",
           "./otsu-hide.js": "./otsu-hide.js?v=6.2",
-          "./otsu-travellers.js": "./otsu-travellers.js?v=kyoto-market-highways-1",
+          "./otsu-travellers.js": "./otsu-travellers.js?v=kyoto-frames-1",
           "./wedding-visages.js": "./wedding-visages.js?v=6.2",
           "./scroll-fauna-art.js": "./scroll-fauna-art.js?v=ryugu-goten-1",
           "./scroll-fauna-view.js": "./scroll-fauna-view.js?v=handscroll-arrival-1",
           "./scroll-fauna.js": "./scroll-fauna.js?v=hillside-1",
           "./wayside-baths.js": "./wayside-baths.js?v=handscroll-arrival-1",
           "./costume-distance.js": "./costume-distance.js?v=5.0",
-          "./world.js": "./world.js?v=round-dough-1",
+          "./world.js": "./world.js?v=staged-travel-1",
           "./court-patrol.js": "./court-patrol.js?v=living-world-1",
-          "./court-watch.js": "./court-watch.js?v=living-world-1",
-          "./flowering-peaches.js": "./flowering-peaches.js?v=round-dough-1",
+          "./court-watch.js": "./court-watch.js?v=scenery-detail-1",
+          "./flowering-peaches.js": "./flowering-peaches.js?v=scenery-detail-1",
           "./heian-dress.js": "./heian-dress.js?v=ryugu-brush-1-otowa-1",
           "./kyo-market.js": "./kyo-market.js?v=emaki-landscape-1-otowa-1",
-          "./ocean-ship-art.js": "./ocean-ship-art.js?v=ryugu-brush-1",
+          "./ocean-ship-art.js": "./ocean-ship-art.js?v=staged-travel-1",
           "./ocean-voyage.js": "./ocean-voyage.js?v=boat-audio-1",
           "./rashomon.js": "./rashomon.js?v=mochiyori-actions-1",
           "./seaport-layout.js": "./seaport-layout.js?v=emaki-landscape-1",
@@ -324,18 +324,19 @@
           "./higashiyama.js": "./higashiyama.js?v=kyoto-open-basin-1",
           "./mountain-fires.js": "./mountain-fires.js?v=okuribi-wash-1",
           "./street-watch-layout.js": "./street-watch-layout.js?v=living-world-1",
-          "./street-watch.js": "./street-watch.js?v=living-world-1",
+          "./street-watch.js": "./street-watch.js?v=scenery-detail-1",
           "./rashomon-stone.js": "./rashomon-stone.js?v=rashomon-stone-1",
           "./goemon-bath-art.js": "./goemon-bath-art.js?v=amimoto-yudono-1",
           "./road-merchant-routes.js": "./road-merchant-routes.js?v=kyoto-market-highways-1",
-          "./road-merchants.js": "./road-merchants.js?v=kyoto-market-highways-1",
+          "./road-merchants.js": "./road-merchants.js?v=staged-travel-1",
           "./wayside-hut-art.js": "./wayside-hut-art.js?v=sakuragawa-yumeguri",
           "./wayside-hut-layout.js": "./wayside-hut-layout.js?v=amimoto-yudono-1",
           "./peach-haze.js": "./peach-haze.js?v=peach-ink-groves-1",
           "./peach-range.js": "./peach-range.js?v=handscroll-arrival-1",
           "./mountain-streams.js": "./mountain-streams.js?v=kaede-confluence-2",
           "./kaede-bedrock.js": "./kaede-bedrock.js?v=kaede-shimizu",
-          "./mountain-waterfalls.js": "./mountain-waterfalls.js?v=kaede-confluence-2",
+          "./mountain-waterfalls.js": "./mountain-waterfalls.js?v=staged-travel-1",
+          "./p5-people-art.js": "./p5-people-art.js?v=staged-travel-1",
           "./cascade-pigments.js": "./cascade-pigments.js?v=kaede-confluence-2",
           "./autumn-water-leaves.js": "./autumn-water-leaves.js?v=kaede-confluence-2",
           "./kaede-ground-drifts.js": "./kaede-ground-drifts.js?v=karakurenai-1",
@@ -373,10 +374,17 @@
         }
       }
     </script>
-    <link rel="modulepreload" href="./vendor/three.core.min.js" />
-    <link rel="modulepreload" href="./vendor/three.module.min.js" />
-    <link rel="modulepreload" href="./main.js?v=action-skip-1" />
-    <link rel="preload" as="fetch" crossorigin href="./assets/actors/nikkori/nikkori.glb?v=onsen-float" />
+    <template id="game-preloads">
+      <link rel="modulepreload" href="./vendor/three.core.min.js" />
+      <link rel="modulepreload" href="./vendor/three.module.min.js" />
+      <link rel="modulepreload" href="./main.js?v=kyoto-frames-1" />
+      <link rel="preload" as="fetch" crossorigin href="./assets/actors/nikkori/nikkori.glb?v=onsen-float" />
+    </template>
+    <script>
+      if (location.protocol !== 'file:') {
+        document.head.append(document.getElementById('game-preloads').content.cloneNode(true));
+      }
+    </script>
   </head>
   <body>
     <main id="stage">
@@ -615,23 +623,69 @@
       </div>
     </dialog>
     <script src="./loading-v3.js?v=ink-v5"></script>
-    <script type="module">
-      const loading = document.getElementById('loading');
-      for (const child of loading.parentElement.children) child.inert = child !== loading;
-      document.getElementById('load-retry').onclick = () => {
-        if (window.pendingMochiJourney) history.replaceState(history.state, '', window.pendingMochiJourney);
-        location.reload();
-      };
-      // Give the already-downloading loader a paint opportunity before evaluating the game.
-      await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))]);
-      import('./main.js?v=action-skip-1').catch(error => {
-        console.error('Mochi Quest 2', error);
-        document.getElementById('loading-copy').textContent = error.name === 'WebGLUnavailableError'
-          ? 'WebGL 2 を開始できませんでした。ブラウザのグラフィック設定を確認して、読み込み直してください。'
-          : '絵巻の読み込みが途中で止まりました。もう一度、読み込み直してください。';
-        document.getElementById('load-actions').hidden = false;
-        loading.hidden = false;
-      });
+    <script>
+      (() => {
+        const loading = document.getElementById('loading');
+        const actions = document.getElementById('load-actions');
+        const retry = document.getElementById('load-retry');
+        const status = document.getElementById('loading-copy');
+        for (const child of loading.parentElement.children) child.inert = child !== loading;
+        if (location.protocol === 'file:') {
+          const local = 'http://127.0.0.1:8791';
+          const instructions = 'Finder で「ゲーム起動.command」を開くと、ローカル版が始まります。';
+          status.textContent = instructions;
+          document.getElementById('mq-progress').hidden = true;
+          document.getElementById('mq-loading-label').parentElement.hidden = true;
+          document.getElementById('load-back').hidden = true;
+          loading.classList.add('mq-paused');
+          retry.textContent = 'ローカル版を開く';
+          retry.setAttribute('aria-describedby', 'loading-copy');
+          actions.hidden = false;
+          retry.onclick = async () => {
+            retry.disabled = true;
+            status.textContent = 'ローカル版を確認しています…';
+            try {
+              const response = await fetch(local + '/__mochi_quest_preview', {
+                credentials: 'omit',
+                redirect: 'error',
+                referrerPolicy: 'no-referrer',
+                signal: AbortSignal.timeout(2000),
+              });
+              const preview = await response.json();
+              const folder = decodeURIComponent(new URL('../', location.href).pathname).replace(/\/$/, '');
+              const folders = folder.endsWith('/dist') ? [folder, folder.slice(0, -5)] : [folder];
+              const fingerprints = await Promise.all(folders.map(async path => {
+                const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path));
+                return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+              }));
+              if (response.ok && preview.preview === 'mochi-quest-2' && fingerprints.includes(preview.checkout)) {
+                location.assign(local + '/two/');
+                return;
+              }
+            } catch {
+              // The launcher can open the game if this browser blocks file-to-loopback requests.
+            }
+            status.textContent = 'このフォルダのローカル版に接続できません。' + instructions;
+            retry.disabled = false;
+          };
+          return;
+        }
+        retry.onclick = () => {
+          if (window.pendingMochiJourney) history.replaceState(history.state, '', window.pendingMochiJourney);
+          location.reload();
+        };
+        // Give the already-downloading loader a paint opportunity before evaluating the game.
+        Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))])
+          .then(() => import('./main.js?v=kyoto-frames-1'))
+          .catch(error => {
+            console.error('Mochi Quest 2', error);
+            status.textContent = error.name === 'WebGLUnavailableError'
+              ? 'WebGL 2 を開始できませんでした。ブラウザのグラフィック設定を確認して、読み込み直してください。'
+              : '絵巻の読み込みが途中で止まりました。もう一度、読み込み直してください。';
+            actions.hidden = false;
+            loading.hidden = false;
+          });
+      })();
     </script>
     <noscript>JavaScript を有効にして遊んでください。</noscript>
   </body>

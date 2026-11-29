@@ -36,7 +36,7 @@ test('light scenery preserves the surveyed detail on arrival, at the summit, acr
     camera.lookAt(...target);
     camera.updateMatrixWorld();
     if(index===0)for(const _ of tiles.prepare(camera,SCENERY_PROFILES.light)) {}
-    tiles.update(camera,Number(summit),SCENERY_PROFILES.light);
+    tiles.update(camera,Number(summit),SCENERY_PROFILES.light,Infinity);
     assert.ok(visible.children.length<survey.length/2,'unused territory remains outside the scene');
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const drawn=new Map();
@@ -67,6 +67,20 @@ test('light scenery preserves the surveyed detail on arrival, at the summit, acr
       assert.equal(mesh.geometry.index.count,expected,'original detail at '+[x,z]);
     }
   }
+
+  const ridge=survey.find(tile=>tile.far && tile.far<tile.near);
+  assert.ok(ridge,'there is a hill with removable interior triangles');
+  const {center,radius}=ridge.sphere;
+  camera.position.set(center.x,center.y+15,center.z+radius+110);
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+  for(const [profile,expected] of [[SCENERY_PROFILES.light,ridge.far],
+    [SCENERY_PROFILES.normal,ridge.near],[SCENERY_PROFILES.beautiful,ridge.near]]) {
+    tiles.update(camera,0,profile,Infinity);
+    const mesh=visible.children.find(mesh=>mesh.visible &&
+      mesh.userData.nearGeometry?.boundingSphere.center.equals(center));
+    assert.equal(mesh?.geometry.index.count,expected,'the detail band follows the selected preset');
+  }
 });
 
 test('every scenery setting extends the forest floor with sparse, edge-matched tiles that promote on approach', () => {
@@ -77,7 +91,7 @@ test('every scenery setting extends the forest floor with sparse, edge-matched t
   camera.updateMatrixWorld();
 
   function view(profile) {
-    tiles.update(camera, 0, profile);
+    tiles.update(camera, 0, profile, Infinity);
     const result = new Map();
     for (const mesh of scene.children) {
       if (!mesh.visible) continue;
@@ -157,6 +171,43 @@ test('every scenery setting extends the forest floor with sparse, edge-matched t
   assert.equal(view(SCENERY_PROFILES.beautiful).get(key), full, 'a return uses the retained survey');
 });
 
+test('a cold turn shows complete compact ground while full surveys settle in bounded work', t => {
+  const scene=new T.Group(), tiles=createTerrainTiles(scene,new T.MeshBasicMaterial());
+  const camera=new T.PerspectiveCamera(57,1.6,.09,1500), profile=SCENERY_PROFILES.normal;
+  camera.position.set(0,7,70);
+  camera.lookAt(0,5,-40);
+  camera.updateMatrixWorld();
+  for(const _ of tiles.prepare(camera,profile)) {}
+  tiles.update(camera,0,profile,0);
+  const arrival=new Set(scene.children);
+
+  camera.lookAt(0,5,140);
+  camera.updateMatrixWorld();
+  tiles.update(camera,0,profile,0);
+  const turned=scene.children.filter(mesh=>!arrival.has(mesh) && mesh.visible);
+  assert.ok(turned.some(mesh=>mesh.userData.sparse),'compact ground is available before promotion');
+  assert.ok(turned.every(mesh=>mesh.userData.sparse || mesh.geometry.index.count===6));
+
+  let now=0;
+  t.mock.method(performance,'now',()=>++now);
+  // The work deadline expires mid-survey. Later frames must resume the same
+  // parcel so a short budget eventually produces a full mesh.
+  tiles.update(camera,0,profile,6);
+  assert.ok(turned.every(mesh=>scene.children.includes(mesh)));
+  for(let i=0;i<4;i++) tiles.update(camera,0,profile,6);
+  assert.equal(turned.filter(mesh=>!scene.children.includes(mesh)).length,1);
+
+  function tileLocation(mesh){
+    const {x,z}=(mesh.userData.nearGeometry || mesh.geometry).boundingSphere.center;
+    return `${x},${z}`;
+  }
+  const locations=new Set(turned.map(tileLocation));
+  tiles.update(camera,0,profile,Infinity);
+  const settled=scene.children.filter(mesh=>mesh.visible && locations.has(tileLocation(mesh)));
+  assert.deepEqual(new Set(settled.map(tileLocation)),locations,'terrain coverage matches the detailed view');
+  assert.ok(settled.some(mesh=>mesh.userData.nearGeometry));
+});
+
 test('missing travel paint can retry on later demand and keeps a single shared result', async t=>{
   let now=0, calls=0;
   t.mock.method(performance,'now',()=>now);
@@ -174,4 +225,41 @@ test('missing travel paint can retry on later demand and keeps a single shared r
   assert.equal(await retry,'ink');
   assert.equal(await use(),'ink');
   assert.equal(calls,2);
+});
+
+test('a moving passenger looking astern prepares the next footing between frames', t => {
+  const scene=new T.Group(), tiles=createTerrainTiles(scene,new T.MeshBasicMaterial());
+  const camera=new T.PerspectiveCamera(57,1.6,.09,1500);
+  const profile=SCENERY_PROFILES.normal, passenger={x:50,z:60};
+  camera.position.set(50,7,60);
+  camera.lookAt(50,5,-40);
+  camera.updateMatrixWorld();
+  for(const _ of tiles.prepare(camera,profile)) {}
+  const upcoming=()=>scene.children.find(mesh=>{
+    const geometry=mesh.userData.nearGeometry;
+    return geometry?.boundingSphere.center.x===50 && geometry.boundingSphere.center.z===150;
+  });
+  tiles.update(camera,0,profile,{traveller:passenger,time:30,budgetMs:0});
+  assert.equal(upcoming(),undefined);
+
+  // The boat moves the passenger without any walking input. Run the queued
+  // browser task independently of the frame; only the next update may attach it.
+  const tasks=[];
+  t.mock.method(globalThis,'setTimeout',callback=>tasks.push(callback));
+  t.mock.method(performance,'now',()=>0);
+  passenger.z+=.2;
+  camera.position.z+=.2;
+  camera.updateMatrixWorld();
+  tiles.update(camera,0,profile,{traveller:passenger,time:30+1/60});
+  assert.equal(tasks.length,1);
+  tasks.shift()();
+  assert.equal(upcoming(),undefined);
+  tiles.update(camera,0,profile,{traveller:passenger,time:30+2/60,budgetMs:0});
+  const prepared=upcoming();
+  assert.ok(prepared,'the full survey is ready before reaching the tile');
+
+  passenger.z=camera.position.z=102;
+  camera.updateMatrixWorld();
+  tiles.update(camera,0,profile,{traveller:passenger,time:35,budgetMs:0});
+  assert.equal(upcoming(),prepared,'the crossing reuses the prepared geometry');
 });

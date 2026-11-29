@@ -1,7 +1,7 @@
 // Seven full-scale shelters, each grounded on its own walkable floor. Their
 // front galleries look across the bath while the old traffic lanes stay clear.
 import * as T from './vendor/three.module.min.js';
-import { pilgrimBathInstallation } from './pilgrim-bathing-effects.js';
+import { createPotteryStoveLight, pilgrimBathInstallation } from './pilgrim-bathing-effects.js';
 import { RETREATS,sitePoint } from './retreat-layout.js';
 import { SNOW_SPRING,springLevel,wrapDelta } from './terrain.js';
 import { bathEnclosure } from './bath-enclosures.js';
@@ -521,11 +521,24 @@ export function createPilgrimBathhouses(scene){
     const r=item.plan.room,site=item.site;
     [item.x,item.z]=sitePoint(site,r.u,r.v);
     item.y=site.kind==='snow'?site.level+.52:springLevel(site);
+    if(site.kind==='sakai'){
+      // Keep the stove's light slot while the bathhouse is streamed out.
+      const light=createPotteryStoveLight();
+      const [x,z]=sitePoint(site,light.position.x,light.position.z);
+      item.stove={light,x,z,intensity:light.intensity};
+      light.position.y+=item.y;
+      light.intensity=0;
+      scene.add(light);
+    }
   }
   return (player,time=0)=>{
     for(const h of houses){
       const dx=wrapDelta(h.x-player.x),dz=wrapDelta(h.z-player.z);
-      if(dx*dx+dz*dz>158**2){if(h.group)h.group.visible=false;continue;}
+      if(dx*dx+dz*dz>158**2){
+        if(h.group)h.group.visible=false;
+        if(h.stove)h.stove.light.intensity=0;
+        continue;
+      }
       if(!h.group){
         const geo=pilgrimBathhouseGeometry(h.site.kind,h.plan.room,h.plan);
         const mesh=new T.Mesh(geo,scrollPigment());mesh.castShadow=mesh.receiveShadow=true;
@@ -538,6 +551,12 @@ export function createPilgrimBathhouses(scene){
         h.group.rotation.y=h.site.yaw;scene.add(h.group);
       }
       h.group.position.set(player.x+dx,h.y,player.z+dz);h.group.visible=true;
+      if(h.stove){
+        const {light,x,z,intensity}=h.stove;
+        light.position.x=player.x+wrapDelta(x-player.x);
+        light.position.z=player.z+wrapDelta(z-player.z);
+        light.intensity=intensity;
+      }
       const c=Math.cos(h.site.yaw),k=Math.sin(h.site.yaw),r=h.plan.room;
       h.installation.update(time,r.u-dx*c+dz*k,r.v-dx*k-dz*c);
     }

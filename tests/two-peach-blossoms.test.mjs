@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DoubleSide, PerspectiveCamera, Scene, Texture, TextureLoader } from '../two/vendor/three.module.min.js';
-import { createPeachOrchard, peachModel } from '../two/flowering-peaches.js';
+import { DoubleSide, Matrix4, PerspectiveCamera, Scene, Texture, TextureLoader } from '../two/vendor/three.module.min.js';
+import { CROWN_MID, createPeachOrchard, peachModel } from '../two/flowering-peaches.js';
 import { DISTRICTS } from '../two/geography.js';
+import { PEACH_TREES } from '../two/pilgrimage-layout.js';
 import { SCENERY_PROFILES } from '../two/scenery-quality.js';
+import { terrainMeshHeight } from '../two/terrain.js';
 
 test('each peach crown carries the inked boughs and blossom washes around its trunk',t=>{
   const files=new Map();
@@ -30,7 +32,7 @@ test('each peach crown carries the inked boughs and blossom washes around its tr
   }
 });
 
-test('changing scenery in place repaints the far orchard without growing its close models',t=>{
+test('changing scenery in place updates both the model band and the painted horizon of the orchard',t=>{
   t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
   const scene=new Scene(),update=createPeachOrchard(scene),camera=new PerspectiveCamera(57,1.6,.09,1500);
   const {x,z}=DISTRICTS.peach;
@@ -44,4 +46,23 @@ test('changing scenery in place repaints the far orchard without growing its clo
   const light=painted(SCENERY_PROFILES.light), normal=painted(SCENERY_PROFILES.normal), beautiful=painted(SCENERY_PROFILES.beautiful);
   assert.ok(light<normal && normal<beautiful);
   assert.equal(painted(SCENERY_PROFILES.light),light);
+
+  const tree=PEACH_TREES[0], ground=terrainMeshHeight(tree.x,tree.z);
+  const crownY=ground+CROWN_MID*tree.size, middle=(60+tree.size*8)*1.5;
+  camera.position.set(tree.x,crownY,tree.z+middle);
+  camera.lookAt(tree.x,crownY,tree.z);
+  camera.updateMatrixWorld();
+  const trunk=batches[(tree.form??tree.seed%5)*3], matrix=new Matrix4();
+  function hasTrunk(profile){
+    update(camera,profile);
+    for(let i=0;i<trunk.count;i++){
+      trunk.getMatrixAt(i,matrix);
+      if(Math.abs(matrix.elements[12]-tree.x)<.001 && Math.abs(matrix.elements[14]-tree.z)<.001)return true;
+    }
+    return false;
+  }
+  assert.equal(hasTrunk(SCENERY_PROFILES.light),false);
+  assert.equal(hasTrunk(SCENERY_PROFILES.normal),true);
+  assert.equal(hasTrunk(SCENERY_PROFILES.beautiful),true);
+  assert.equal(hasTrunk(SCENERY_PROFILES.light),false);
 });

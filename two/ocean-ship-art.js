@@ -287,18 +287,18 @@ function deckhand(template){
 function shipScene(ship,L){
   const root=new T.Group(),near=new T.Group();root.add(near);
   const mesh=(g,m,parent=root)=>{const o=new T.Mesh(g,m);o.receiveShadow=o.castShadow=true;parent.add(o);return o;};
-  mesh(L.hullG,L.hullM);mesh(L.main,L.pigments);
-  mesh(L.details,L.pigments,near);mesh(L.deckG,L.deckMat,near);
+  const hull=mesh(L.hullG,L.hullM),timber=mesh(L.main,L.pigments);
+  mesh(L.details,L.pigments,near);const deck=mesh(L.deckG,L.deckMat,near);
   mesh(L.holdG,L.deckMat,near);mesh(L.bulkheads,L.deckMat,near);
   const manifest=mesh(new T.PlaneGeometry(.51,.77),L.tallies,near);manifest.position.set(1.67,2.31,-8.228);
   const wake=mesh(L.wake,L.pigments);wake.receiveShadow=wake.castShadow=false;
-  for(const g of L.sailGs)mesh(g,L.sails[ship.color==='indigo'?1:0]);
+  const sails=L.sailGs.map(g=>mesh(g,L.sails[ship.color==='indigo'?1:0]));
   const chart=mesh(new T.PlaneGeometry(2.36,.98),L.scroll,near);chart.position.set(0,DECK_Y+1.36,-13.40);
   const board=mesh(L.board,L.pigments);root.name='交易船・'+ship.id;
   const crew=deckhand(L.deckhand);crew.name='水先の餅船頭';near.add(crew);crew.position.set(1.62,DECK_Y,10.3);crew.scale.setScalar(.90);
-  return {root,near,board,crew,wake};
+  return {root,near,board,crew,wake,outerPaint:[hull,timber,sails[0]],innerPaint:[deck,manifest,chart]};
 }
-export function createOceanShips(scene){
+export function createOceanShips(scene,stagePaint){
   library??=buildLibrary();
   const ships=FLEET.map(ship=>{const model=shipScene(ship,library);scene.add(model.root);return {...model,ship,pose:{}};});
   const hands=QUAY_MERCHANTS.map(merchant=>{
@@ -315,9 +315,14 @@ export function createOceanShips(scene){
         hand.rotation.set(.04+.048*bow,yaw+.19*Math.sin(time*.31+i),0,'YXZ');
       }
     }
-    for(const {ship,root,near,board,crew,wake,pose} of ships){
+    for(const {ship,root,near,board,crew,wake,pose,outerPaint,innerPaint} of ships){
       vesselPose(ship,time,pose);
       const dx=wrapDelta(pose.x-player.x),dz=wrapDelta(pose.z-player.z),d2=dx*dx+dz*dz;
+      if(stagePaint && d2<610**2) {
+        const distance=Math.sqrt(d2);
+        for(const part of outerPaint)stagePaint(part.material,distance/610,()=>[part]);
+        if(distance<125)for(const part of innerPaint)stagePaint(part.material,distance/125,()=>[part]);
+      }
       root.visible=d2<500**2;if(!root.visible)continue;
       root.position.set(player.x+dx,pose.y,player.z+dz);root.rotation.y=pose.yaw;
       near.visible=d2<91**2;board.visible=pose.docked;

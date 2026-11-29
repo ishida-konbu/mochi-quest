@@ -7,7 +7,7 @@ import { terrainHeight, wrapDelta } from './terrain.js';
 // hides as the illustrated menagerie; each retains its own four-beat gait.
 export function harnessBeast(parent,type,scale,z=0){
   const root=new T.Group(),horse=type==='horse';
-  root.name=horse?'都大路の白馬':'車を牽く牛';root.position.z=z;root.scale.setScalar(scale);parent.add(root);
+  root.name=horse?'都大路の白馬':'車を牽く牛';root.position.z=z;root.scale.setScalar(scale);parent?.add(root);
   const parts=otsuParts(type),joints=new Map();
   for(const p of parts){
     const mesh=new T.Mesh(p.geometry,p.material);mesh.position.fromArray(p.pivot);
@@ -43,13 +43,19 @@ export function harnessBeast(parent,type,scale,z=0){
   }};
 }
 
-export function capitalHorse(scene){
+export function capitalHorse(scene,stagePaint){
   let mounted;
+  const coat={}, model=()=>mounted??=harnessBeast(null,'horse',HORSE_SCALE);
   return (time,player)=>{
     const q=horsePose(time),dx=wrapDelta(q.x-player.x),dz=wrapDelta(q.z-player.z);
-    if(dx*dx+dz*dz>120**2){if(mounted)mounted.root.visible=false;return;}
-    mounted??=harnessBeast(scene,'horse',HORSE_SCALE);
-    const {root,pose}=mounted,y=terrainHeight(q.x,q.z);
+    const squared=dx*dx+dz*dz;
+    // All the limbs use the same painted coat and vertex layout. Nominate
+    // one real mesh and keep its rig detached until the usual display radius.
+    if(stagePaint && squared<150**2)
+      stagePaint(coat,Math.sqrt(squared)/150,()=>[model().root.getObjectByName('leg1,1')]);
+    if(squared>120**2){if(mounted)mounted.root.visible=false;return;}
+    const {root,pose}=model(),y=terrainHeight(q.x,q.z);
+    if(!root.parent)scene.add(root);
     root.visible=true;root.position.set(player.x+dx,y,player.z+dz);
     root.rotation.order='YXZ';root.rotation.y=q.yaw;
     root.rotation.x=-Math.atan2(terrainHeight(q.x+Math.sin(q.yaw),q.z+Math.cos(q.yaw))-y,1);

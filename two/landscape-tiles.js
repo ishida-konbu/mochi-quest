@@ -13,6 +13,7 @@ import { BOUND, TREES, wrapDelta, terrainHeight as h, regionAt, shoreDistance, r
 const {abs,min,max,cos,sin} = Math;
 const css = c => new THREE.Color(c);
 const span = 2*BOUND/TERRAIN_TILES;
+const detailBudgetMs = 3;
 const tributaryBounds=MOUNTAIN_STREAMS.map(({stations})=>({
   west:min(...stations.map(s=>s.x-s.width)),east:max(...stations.map(s=>s.x+s.width)),
   north:min(...stations.map(s=>s.z-s.width)),south:max(...stations.map(s=>s.z+s.width)),
@@ -91,20 +92,23 @@ export function createTerrainTiles(scene, mat) {
     return canopy;
   }
   const farIndices=horizonIndex(TERRAIN_SUBDIVISIONS);
-  function build({row,column,x:midX,z:midZ,peachTile}, sparse) {
-    // Deep ocean is a level shelf. Keep the fine lattice for shores, roads,
-    // palace and cliffs, without allocating a million detailed sea vertices.
-    const deep=shoreDistance(midX,midZ)<-span*1.6 &&
-      Math.hypot(midX-DISTRICTS.ryugu.x,midZ-DISTRICTS.ryugu.z)>span*1.8;
-    if(deep)sparse=false;
+  function* build({row,column,x:midX,z:midZ,peachTile,deep}, sparse) {
     const grid=deep ? 1 : TERRAIN_SUBDIVISIONS;
     const samples=sparse?farIndices.samples.length:(grid+1)**2;
     const p=[], ix=[], uv=[], col=[], surface=[], seasons=[], scroll=[], ridges=[];
+    const heightStride=grid+3;
+    const heights=sparse?new Float64Array(heightStride**2).fill(NaN):null;
+    const heightAt=(i,j,x,z)=>{
+      if(!heights)return h(x,z);
+      const key=(j+1)*heightStride+i+1;
+      if(Number.isNaN(heights[key]))heights[key]=h(x,z);
+      return heights[key];
+    };
     let ridgeTile=false;
     for (let slot=0; slot<samples; slot++) {
       const vertex=sparse?farIndices.samples[slot]:slot;
       const i=vertex%(grid+1),j=Math.floor(vertex/(grid+1));
-      const x=(column+i/grid)*span-BOUND, z=(row+j/grid)*span-BOUND, y=h(x,z);
+      const x=(column+i/grid)*span-BOUND, z=(row+j/grid)*span-BOUND, y=heightAt(i,j,x,z);
       p.push(x,y,z);
       uv.push(x/3.7,z/3.7);
       const r=regionAt(x,z), coast=shoreDistance(x,z);
@@ -129,6 +133,7 @@ export function createTerrainTiles(scene, mat) {
         const k=j*(grid+1)+i,l=k+grid+1;
         ix.push(k,l,k+1,k+1,l,l+1);
       }
+      if (slot%128===127) yield;
     }
     if(!deep && !sparse)springGround.refineTile(column,row,p,ix,[[uv,2],[col,3],[ridges,1],[surface,3],[scroll,1],[seasons,4]],h);
     // Sample after local refinement so the wet pigment stays on the same
@@ -153,8 +158,11 @@ export function createTerrainTiles(scene, mat) {
     if(!deep && (sparse || peachTile || ridgeTile)){
       const step=span/grid,normals=ground.attributes.normal;
       function surveyNormal(v){
+        const vertex=sparse?farIndices.samples[v]:v;
+        const i=vertex%(grid+1),j=Math.floor(vertex/(grid+1));
         const x=p[v*3],z=p[v*3+2];
-        const nx=h(x-step,z)-h(x+step,z),nz=h(x,z-step)-h(x,z+step),ny=2*step;
+        const nx=heightAt(i-1,j,x-step,z)-heightAt(i+1,j,x+step,z);
+        const nz=heightAt(i,j-1,x,z-step)-heightAt(i,j+1,x,z+step),ny=2*step;
         const length=Math.hypot(nx,ny,nz);
         normals.setXYZ(v,nx/length,ny/length,nz/length);
       }
@@ -193,8 +201,10 @@ export function createTerrainTiles(scene, mat) {
     const peach=PEACH_RANGE_BOUNDS,kyo=KYO_HILL_SHEET;
     const peachTile=x+half>peach.west && x-half<peach.east && z+half>peach.north && z-half<peach.south;
     const kyoTile=x+half>=kyo.x && x-half<=kyo.x+kyo.width && z+half>=kyo.z && z-half<=kyo.z+kyo.depth;
-    // Both surveys can require close terrain detail farther out than the plain.
-    tiles.push({row,column,x,z,peachTile,detailRange:peachTile || kyoTile?710:475,mesh:null});
+    // The deep shelf only needs its four corners. Shores and reefs retain the survey.
+    const deep=shoreDistance(x,z)<-span*1.6 &&
+      Math.hypot(x-DISTRICTS.ryugu.x,z-DISTRICTS.ryugu.z)>span*1.8;
+    tiles.push({row,column,x,z,peachTile,deep,detailRange:peachTile || kyoTile?710:475,mesh:null,compact:null});
   }
   const frustum=new THREE.Frustum(), matrix=new THREE.Matrix4(), box=new THREE.Box3();
   function survey(camera) {
@@ -205,8 +215,7 @@ export function createTerrainTiles(scene, mat) {
     box.max.set(x+half,ceiling,z+half);
     return frustum.intersectsBox(box);
   }
-  function load(tile,sparse) {
-    const next=build(tile,sparse);
+  function load(tile,next) {
     if(tile.mesh)unload(tile);
     tile.mesh=next;
     tile.mesh.visible=false;
@@ -225,7 +234,14 @@ export function createTerrainTiles(scene, mat) {
     if(data.sparse)mesh.geometry.setIndex(null);
     data.farGeometry?.dispose();
     (data.nearGeometry || mesh.geometry).dispose();
+    if(data.sparse)mesh.geometry.setIndex(farIndices.sparse);
     tile.mesh=null;
+  }
+  function buildNow(tile,sparse) {
+    const steps=build(tile,sparse);
+    let step;
+    do { step=steps.next(); } while (!step.done);
+    return step.value;
   }
   function* prepare(camera,profile=SCENERY_PROFILES[DEFAULT_SCENERY_QUALITY]) {
     if(camera)survey(camera);
@@ -233,75 +249,138 @@ export function createTerrainTiles(scene, mat) {
     const summit=eye && eye.y>10 && Math.hypot(eye.x-DISTRICTS.kyo.x,eye.z-DISTRICTS.kyo.z)<710;
     const range=summit?1350:profile.terrainRange;
     for(const tile of tiles) {
-      let sparse=false;
-      if(camera) {
-        const {x,z}=camera.position;
-        const dx=wrapDelta(tile.x-x), dz=wrapDelta(tile.z-z);
-        const squared=dx*dx+dz*dz;
-        if(squared>(range+maxRadius)**2 || !intersectsView(x+dx,z+dz))continue;
-        sparse=squared>(tile.detailRange+maxRadius)**2;
+      if(!eye) {
+        load(tile,yield* build(tile,false));
+        tile.mesh.visible=true;
+        yield;
+        continue;
       }
-      load(tile,sparse);
-      if(!camera)tile.mesh.visible=true;
+      const dx=wrapDelta(tile.x-eye.x), dz=wrapDelta(tile.z-eye.z);
+      const squared=dx*dx+dz*dz;
+      const close=nearFooting(dx,dz);
+      const tileRange=tile.deep?profile.terrainRange:range;
+      const inView=squared<(tileRange+maxRadius)**2 && intersectsView(eye.x+dx,eye.z+dz);
+      // Cache the compact survey so a sudden turn or map jump can show joined
+      // ground immediately, including areas outside the opening view.
+      if(!tile.deep)tile.compact=yield* build(tile,true);
+      if(inView || close) {
+        const sparse=!tile.deep && !close && squared>(tile.detailRange+maxRadius)**2;
+        load(tile,sparse?tile.compact:yield* build(tile,false));
+      }
       yield;
     }
   }
-  let nextTile=null, nextSparse=false, idlePending=false;
-  function warmNeighbour(deadline) {
-    idlePending=false;
-    if (!nextTile || nextTile.mesh || document.hidden || deadline && deadline.timeRemaining()<8) return;
-    load(nextTile,nextSparse);
-    nextTile=null;
+  function nearFooting(dx,dz) {
+    return max(abs(dx),abs(dz))<=half+12;
   }
-  function update(camera,valleyView,profile=SCENERY_PROFILES[DEFAULT_SCENERY_QUALITY]) {
+  function viewTile(tile,x,z,maxRange,skyline,profile) {
+    const mesh=tile.mesh, data=mesh.userData, near=data.nearGeometry || mesh.geometry;
+    const {center,radius}=near.boundingSphere;
+    const bx=wrapDelta(center.x-x), bz=wrapDelta(center.z-z), distanceSq=bx*bx+bz*bz;
+    const offsetX=Math.round((x+bx-center.x)/(2*BOUND))*2*BOUND;
+    const offsetZ=Math.round((z+bz-center.z)/(2*BOUND))*2*BOUND;
+    if(mesh.position.x!==offsetX || mesh.position.z!==offsetZ) {
+      mesh.position.set(offsetX,0,offsetZ);
+      mesh.updateMatrix();
+    }
+    const range=tile.deep?profile.terrainRange:maxRange;
+    mesh.visible=distanceSq<(range+radius)**2;
+    if(data.nearGeometry) {
+      const skylineDistance=skyline?385:data.highlands?710:475;
+      const nearHillDistance=73*profile.detailScale;
+      if(distanceSq>(skylineDistance+radius)**2)mesh.geometry=data.skylineGeometry;
+      else mesh.geometry=data.farGeometry && distanceSq>(nearHillDistance+radius)**2?data.farGeometry:near;
+    }
+  }
+  let pending=null, scheduled=false, lastTravellerX, lastTravellerZ, lastTime;
+  function advanceSurvey(job,deadline) {
+    while(performance.now()<deadline) {
+      const step=job.steps.next();
+      if(step.done){job.ready=step.value;break;}
+    }
+  }
+  function scheduleSurvey() {
+    if(scheduled)return;
+    scheduled=true;
+    const run=()=>{
+      scheduled=false;
+      if(pending && !pending.ready)advanceSurvey(pending,performance.now()+detailBudgetMs);
+    };
+    if(globalThis.scheduler?.postTask)globalThis.scheduler.postTask(run,{priority:'background'});
+    else setTimeout(run,0);
+  }
+  function update(camera,valleyView,profile=SCENERY_PROFILES[DEFAULT_SCENERY_QUALITY],options) {
+    // An explicit budget lets an offline survey finish synchronously.
+    const budgetMs=typeof options==='number'?options:options?.budgetMs;
+    const traveller=options?.traveller, time=options?.time;
     survey(camera);
     const {x,z}=camera.position, skyline=valleyView>.015;
     const extension=skyline?Math.min(1,valleyView*3):0;
     const maxRange=THREE.MathUtils.lerp(profile.terrainRange,1350,extension);
-    nextTile=null;
-    let nextDistance=Infinity;
+    // A passenger can be carried with zero walking velocity. Follow actual
+    // displacement, including across the seam, independently of camera yaw.
+    let leadX=0,leadZ=0;
+    if(traveller) {
+      const dt=time-lastTime;
+      const dx=wrapDelta(traveller.x-lastTravellerX), dz=wrapDelta(traveller.z-lastTravellerZ);
+      const distance=Math.hypot(dx,dz);
+      if(dt>0 && dt<.5 && distance>0 && distance<span/2) {
+        const horizon=Math.min(4/dt,span/distance);
+        leadX=wrapDelta(traveller.x-x)+dx*horizon;
+        leadZ=wrapDelta(traveller.z-z)+dz*horizon;
+      }
+      lastTime=time;lastTravellerX=traveller.x;lastTravellerZ=traveller.z;
+    }
+    const promotions=[];
     for(const tile of tiles) {
       const dx=wrapDelta(tile.x-x), dz=wrapDelta(tile.z-z), squared=dx*dx+dz*dz;
-      if(tile.mesh && squared>(maxRange+maxRadius+250)**2) {
-        unload(tile);
+      if(squared>(maxRange+maxRadius+250)**2) {
+        if(tile.mesh)unload(tile);
+        if(pending?.tile===tile)pending=null;
         continue;
       }
-      const sparse=squared>((skyline?385:tile.detailRange)+maxRadius)**2;
-      // Promote before a coarse tile can enter the detail band. Keep the survey
-      // until normal eviction, so a turn or a step back cannot rebuild it twice.
-      if(!tile.mesh || (tile.mesh.userData.sparse && !sparse)) {
-        if(squared>(maxRange+maxRadius)**2)continue;
-        if(intersectsView(x+dx,z+dz))load(tile,sparse);
-        else if(!tile.mesh) {
-          if(squared<nextDistance) { nextTile=tile; nextDistance=squared; nextSparse=sparse; }
-          continue;
+      if(pending?.tile===tile && pending.ready) {
+        load(tile,pending.ready);
+        pending=null;
+      }
+      if(!tile.mesh || tile.mesh.userData.sparse) {
+        const close=nearFooting(dx,dz);
+        const tileRange=tile.deep?profile.terrainRange:maxRange;
+        const inView=squared<(tileRange+maxRadius)**2 && intersectsView(x+dx,z+dz);
+        const approaching=(leadX!==0 || leadZ!==0) && nearFooting(dx-leadX,dz-leadZ);
+        if(close || inView || approaching) {
+          if(close || tile.deep) {
+            if(pending?.tile===tile)pending=null;
+            load(tile,buildNow(tile,false));
+          } else {
+            if(inView && !tile.mesh)load(tile,tile.compact ??= buildNow(tile,true));
+            if(approaching || squared<((skyline?385:tile.detailRange)+maxRadius)**2)
+              promotions.push({tile,priority:approaching?-1:squared});
+          }
         }
       }
-      const mesh=tile.mesh, data=mesh.userData, near=data.nearGeometry || mesh.geometry;
-      const bounds=near.boundingSphere;
-      const range=data.skylineGeometry || data.sparse?maxRange:profile.terrainRange;
-      const cx=bounds.center.x, cz=bounds.center.z;
-      const bx=wrapDelta(cx-x), bz=wrapDelta(cz-z), distanceSq=bx*bx+bz*bz;
-      const offsetX=Math.round((x+bx-cx)/(2*BOUND))*2*BOUND;
-      const offsetZ=Math.round((z+bz-cz)/(2*BOUND))*2*BOUND;
-      if(mesh.position.x!==offsetX || mesh.position.z!==offsetZ) {
-        mesh.position.set(offsetX,0,offsetZ);
-        mesh.updateMatrix();
-      }
-      mesh.visible=distanceSq<(range+bounds.radius)**2;
-      if(data.nearGeometry) {
-        // Render the additional horizon with the shared, edge-matched summit index.
-        const skylineDistance=skyline?385:data.highlands?710:475;
-        if(distanceSq>(skylineDistance+bounds.radius)**2)mesh.geometry=data.skylineGeometry;
-        else mesh.geometry=data.farGeometry && distanceSq>(73+bounds.radius)**2?data.farGeometry:near;
-      }
+      if(tile.mesh)viewTile(tile,x,z,maxRange,skyline,profile);
     }
-    // Put the next unseen parcel behind the camera in spare main-thread time.
-    // A turn or a journey jump always builds the required view before drawing.
-    if(nextTile && !idlePending && typeof window!=='undefined' && !document.hidden) {
-      idlePending=true;
-      if(window.requestIdleCallback)window.requestIdleCallback(warmNeighbour);
-      else window.setTimeout(warmNeighbour,80);
+    // Finish the current survey while it is useful, then favor the next
+    // footing on the route. Other visible parcels follow in distance order.
+    promotions.sort((a,b)=>a.priority-b.priority);
+    const continued=pending?promotions.findIndex(({tile})=>tile===pending.tile):-1;
+    if(continued<0)pending=null;
+    else if(continued>0)promotions.unshift(...promotions.splice(continued,1));
+    const deadline=budgetMs===undefined?0:performance.now()+budgetMs;
+    for(const {tile} of promotions) {
+      if(budgetMs===0)break;
+      pending ??= {tile,steps:build(tile,false)};
+      // The compact survey stays in the scene while the next parcel is built
+      // between frames. Commit at update time, with the current camera/LOD.
+      if(budgetMs===undefined){scheduleSurvey();break;}
+      advanceSurvey(pending,deadline);
+      if(pending.ready) {
+        load(tile,pending.ready);
+        viewTile(tile,x,z,maxRange,skyline,profile);
+        pending=null;
+      }
+      if(budgetMs!==Infinity)break;
     }
   }
   // Near and horizon LODs share this attribute. Repaint only the loaded
@@ -315,11 +394,15 @@ export function createTerrainTiles(scene, mat) {
           dirty.add(row*TERRAIN_TILES+col);
     }
     for(const id of dirty){
-      const mesh=tiles[id]?.mesh;
-      if(!mesh)continue;
-      const g=mesh.userData.nearGeometry || mesh.geometry,p=g.attributes.position,mix=g.attributes.terrainMix;
-      for(let i=0;i<p.count;i++)mix.setX(i,canopyAt(p.getX(i),p.getZ(i)));
-      mix.needsUpdate=true;
+      const tile=tiles[id];
+      if(!tile)continue;
+      if(pending?.tile===tile)pending=null;
+      for(const mesh of new Set([tile.mesh,tile.compact])) {
+        if(!mesh)continue;
+        const g=mesh.userData.nearGeometry || mesh.geometry,p=g.attributes.position,mix=g.attributes.terrainMix;
+        for(let i=0;i<p.count;i++)mix.setX(i,canopyAt(p.getX(i),p.getZ(i)));
+        mix.needsUpdate=true;
+      }
     }
   }
   return {prepare,update,refreshCanopy};

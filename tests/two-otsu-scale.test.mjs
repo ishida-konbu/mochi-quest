@@ -5,6 +5,8 @@ import { createGame } from '../two/game.js';
 import { SPECIES, recipientContact } from '../two/bestiary.js';
 import { SCROLL_FAUNA } from '../two/scroll-fauna.js';
 import { otsuParts } from '../two/otsu-beasts.js';
+import { capitalHorse } from '../two/otsu-travellers.js';
+import { horsePose } from '../two/traveller-positions.js';
 import { buildScrollBeast } from '../two/handscroll-beasts.js';
 import { batchActorParts } from '../two/actors.js';
 
@@ -49,4 +51,25 @@ test('notices thrown at ground level can reach the enlarged animals through a fo
     const shot={x:x*stature,y:.93,z:z*stature+2};
     assert.ok(Number.isFinite(recipientContact(n,shot,0,-1,3)),type);
   }
+});
+
+test('the capital horse stages its own coat and attaches the same rig only at drawing distance',t=>{
+  t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture());
+  const scene=new T.Scene(), requested=[];
+  const draw=capitalHorse(scene,(key,priority,collect)=>requested.push({key,priority,collect}));
+  const q=horsePose(0);
+  draw(0,{x:q.x+140,z:q.z});
+  assert.equal(requested.length,1);
+  assert.equal(scene.children.length,0);
+  const [leg]=requested[0].collect(), rig=leg.parent;
+  assert.equal(leg.name,'leg1,1');
+  assert.equal(rig.parent,null);
+  draw(0,{x:q.x+130,z:q.z});
+  assert.equal(scene.children.length,0);
+  draw(0,{x:q.x+100,z:q.z});
+  assert.equal(scene.getObjectByName('都大路の白馬'),rig);
+  assert.equal(rig.visible,true);
+  assert.equal(requested.at(-1).collect()[0],leg);
+  draw(0,{x:q.x+152,z:q.z});
+  assert.equal(rig.visible,false);
 });

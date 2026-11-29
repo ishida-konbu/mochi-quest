@@ -41,7 +41,7 @@ function dragonSkin(mesh) {
   const contour=mesh.getObjectByName('墨の輪郭');
   if(contour)contour.geometry=geometry;
   geometry.computeBoundingSphere();geometry.boundingSphere.radius+=1.2;
-  return {geometry,rest,normals,pos,normal};
+  return {mesh,contour,geometry,rest,normals,pos,normal};
 }
 const tangent=new T.Vector3(),bent=new T.Vector3(),vector=new T.Vector3(),second=new T.Vector3();
 const orientation=new T.Quaternion(), physical=new T.Matrix4().makeScale(1,1,dragonLengthScale);

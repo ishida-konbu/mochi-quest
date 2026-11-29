@@ -8,6 +8,14 @@ import { harborWindlass,windlass,winterTerraces } from './pilgrim-bath-reliefs.j
 import { brineGate,steamRoom,sluiceOpening } from './pilgrim-bathing-plan.js';
 
 const {PI,sin,cos}=Math;
+const potteryVent = steamRoom.v-steamRoom.d/2+.67;
+
+export function createPotteryStoveLight(){
+  const light=new T.PointLight(0xffba7a,3.1,4.9,1.8);
+  light.position.set(.11,1.28,potteryVent+.55);
+  return light;
+}
+
 function wetStream(parent,clock,knots,width,style='fall'){
   const curve=new T.CatmullRomCurve3(knots.map(k=>new T.Vector3(...k)),false,'catmullrom',.3);
   (parent.userData.fallingWater ??= []).push({points:curve.getPoints(38),width:width*.50});
@@ -83,11 +91,9 @@ function saltMarsh(parent,clock){
   };
 }
 function potterySteam(parent,clock){
-  const z=steamRoom.v-steamRoom.d/2+.67;
+  const z=potteryVent;
   ventSteam(parent,clock,[[-.44,1.32,z],[-1.95,1.04,z-.16],[.44,1.16,z],[1.95,1.04,z-.16],[.12,.08,-.46],[-1.03,.05,.14],[.97,.05,.23]],1.36,.36);
   ventSteam(parent,clock,[[.10,4.92,steamRoom.v-.64]],1.86,.44);
-  // Low, warm light reaches the slats through the kneeling-height stove.
-  const glow=new T.PointLight(0xffba7a,3.1,4.9,1.8);glow.position.set(.11,1.28,z+.55);parent.add(glow);
 }
 export function pilgrimBathInstallation(site){
   const root=new T.Group(),clock={value:0},geometry=pilgrimInstallationGeometry(site);

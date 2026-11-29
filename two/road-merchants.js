@@ -41,10 +41,11 @@ function makeMerchant(kind){
   return root;
 }
 
-export function createRoadMerchants(scene) {
+export function createRoadMerchants(scene,stagePaint) {
   const company=new T.Group();company.name='村々を往来する行商餅';scene.add(company);
   const distant=costumeDistance(company,ROAD_MERCHANTS.length),templates=new Map();
   const drawRadius=140;
+  const costumePaint=Array.from({length:names.length},()=>({}));
   const walkers=ROAD_MERCHANTS.map(merchant=>{
     // Reject a whole itinerary before locating the walker on its arc-length
     // table. Include the shoulder and the turnaround at both ends.
@@ -53,26 +54,40 @@ export function createRoadMerchants(scene) {
     return {merchant,costume:merchant.costume,figure:null,
       cx:(west+east)/2,cz:(north+south)/2,rx:(east-west)/2+pad,rz:(south-north)/2+pad};
   });
+  function figureFor(walker) {
+    const kind=walker.costume;
+    if(!walker.figure) {
+      if(!templates.has(kind))templates.set(kind,makeMerchant(kind));
+      walker.figure=templates.get(kind).clone();
+      walker.figure.visible=false;
+      company.add(walker.figure);
+      walker.head=walker.figure.getObjectByName('行商餅の首');
+      const face=dressedRiceFace(kind,0,townPortrait(kind));
+      face.scale.set(.423,.352,.347);face.position.set(0,.768-1.17,-.011);walker.head.add(face);
+    }
+    return walker.figure;
+  }
   return (time,player,camera)=>{
     distant.begin(time,player,camera);
     for(const walker of walkers){
       if(walker.figure)walker.figure.visible=false;
       if(Math.abs(wrapDelta(player.x-walker.cx))>walker.rx || Math.abs(wrapDelta(player.z-walker.cz))>walker.rz)continue;
       const {merchant}=walker,p=roadMerchantPose(merchant,time),dx=wrapDelta(p.x-player.x),dz=wrapDelta(p.z-player.z);
-      if(dx*dx+dz*dz>drawRadius*drawRadius)continue;
+      const d2=dx*dx+dz*dz;
+      if(d2>drawRadius*drawRadius)continue;
+      if(stagePaint && d2<36**2) {
+        stagePaint(costumePaint[walker.costume-2],Math.sqrt(d2)/36,()=>{
+          const parts=[];
+          figureFor(walker).traverse(part=>{if(part.isMesh)parts.push(part);});
+          return parts;
+        });
+      }
       const x=player.x+dx,z=player.z+dz,y=groundHeight(p.x,p.z),s=merchant.size;
       const phase=pi*p.travelled/merchant.stride,step=p.moving?Math.sin(phase):0;
       const bob=.028*step**2;
       if(!distant.close(walker,x,y+bob,z,p.yaw,s))continue;
       const kind=merchant.costume;
-      if(!walker.figure){
-        if(!templates.has(kind))templates.set(kind,makeMerchant(kind));
-        walker.figure=templates.get(kind).clone();company.add(walker.figure);
-        walker.head=walker.figure.getObjectByName('行商餅の首');
-        const face=dressedRiceFace(kind,0,townPortrait(kind));
-        face.scale.set(.423,.352,.347);face.position.set(0,.768-1.17,-.011);walker.head.add(face);
-      }
-      const rig=walker.figure,[torso,left,right]=rig.children;
+      const rig=figureFor(walker),[torso,left,right]=rig.children;
       rig.visible=true;rig.position.set(x,y,z);rig.rotation.y=p.yaw;rig.scale.setScalar(s);
       torso.position.y=bob;
       torso.rotation.set((kind===3?.075:.023)+.010*step**2,0,.022*step);

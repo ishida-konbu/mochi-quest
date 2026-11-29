@@ -277,7 +277,7 @@ function sprayGeometry(stream,style){
   g.setIndex(indices);g.computeBoundingSphere();g.boundingSphere.radius+=5;return g;
 }
 
-export function createMountainWaterfalls(scene){
+export function createMountainWaterfalls(scene,stagePaint){
   const clock={value:0},submerged={value:0},spray=sprayPigment(clock);
   const sites=MOUNTAIN_STREAMS.map(stream=>{
     const style=styles[stream.id],{lip}=stream.fall,root=new T.Group();
@@ -295,14 +295,20 @@ export function createMountainWaterfalls(scene){
     }
     scene.add(root);
     const reach=Math.max(...stream.stations.map(a=>hypot(a.x-lip.x,a.z-lip.z)))+245;
-    return {root,lip,reach};
+    const paint=root.children.map(mesh=>({material:mesh.material,collect:()=>[mesh]}));
+    return {root,lip,reach,paint};
   });
   return (time,_player,camera)=>{
     clock.value=time;
     submerged.value=camera.position.y<mountainStreamWaterAt(camera.position.x,camera.position.z)?1:0;
-    for(const {root,lip,reach} of sites){
+    for(const {root,lip,reach,paint} of sites){
       const dx=wrapDelta(lip.x-camera.position.x),dz=wrapDelta(lip.z-camera.position.z);
-      root.visible=dx*dx+dz*dz<reach*reach;
+      const squared=dx*dx+dz*dz;
+      if(stagePaint && squared<(reach+35)**2) {
+        const priority=Math.sqrt(squared)/430;
+        for(const part of paint)stagePaint(part.material,priority,part.collect);
+      }
+      root.visible=squared<reach*reach;
       if(root.visible){root.position.x=camera.position.x+dx;root.position.z=camera.position.z+dz;}
     }
   };
