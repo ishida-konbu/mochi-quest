@@ -4,6 +4,7 @@ type: system
 status: active
 updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-dynamic-hud-direction.md
   - ../raw/2026-11-29-startup-ink-v5.md
   - ../raw/2026-11-29-sakuragawa-camera.md
   - ../raw/2026-11-29-startup-loading-v3.md
@@ -72,6 +73,10 @@ sources:
 ## カメラ操作
 
 **UX-06 [DESIGN]** マウスホイールで視点を引ける距離の上限は、通常時24 m、会話中16 m、お顔カメラ10 mを基準とする。地形・建物に近いときはカメラの衝突判定に従って距離を短くする。
+
+## Dynamic HUD
+
+**UX-07 [REQ]** PC・スマホ共通のDynamic HUDを既定とする。通常のゲーム画面にはロゴを出さない。既存の起動絵巻と旅の手帖（一時停止）で使用する。表示・配置・設定と検証の詳細は [HUD-01〜06](dynamic-hud.md) を正本とする。UX-03の必須情報は状況依存・呼出による到達性を意味する。
 
 ## プレイテスト観点
 

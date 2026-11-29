@@ -4,6 +4,7 @@ type: governance
 status: active
 updated: 2026-11-29
 sources:
+  - ../raw/2026-11-29-dynamic-hud-direction.md
   - ../raw/2026-11-29-independent-artisan-direction.md
   - ../raw/2026-11-29-startup-loading-v3.md
   - ../raw/2026-11-27-corner-kitchen.md
@@ -81,6 +82,8 @@ sources:
 
 | D-38 | REQ | 起動時は承認済みロゴ、鳥獣戯画風の軽量HTMLアニメーション、既存の餅知識を使用。公開配備を承認 | [起動時の絵巻](user-experience.md) |
 | D-39 | REQ | 職人依頼を物語人物と別の、名前・人柄・日常・仕事・外見を持つ人物へ配役する。255件を各景の三分野51人が担当し、旧セーブの習得と個人の交流履歴を保持。本番反映は明示依頼済み | [独立した職人配役](npc-simulation.md)・[原指示](../raw/2026-11-29-independent-artisan-direction.md) |
+
+| D-40 | REQ | PC・スマホでDynamic HUDを既定とする。通常プレイのロゴ常時表示は撤回し、起動絵巻・旅の手帖で使う。設計と実装は独立ブランチ、本番配備は別承認 | [Dynamic HUD](dynamic-hud.md)・[原指示](../raw/2026-11-29-dynamic-hud-direction.md) |
 
 ## 未確定・要検証（OPEN）
 
