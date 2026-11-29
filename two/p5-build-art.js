@@ -30,7 +30,7 @@ import {drawPanel} from './p55-fittings.js';
 
 const grain='#b59872',pale='#dfc6a1',joint='#765d48',iron='#544d46',straw='#b6a679',stone='#91938b',tau=Math.PI*2;
 const palette={river:'#94795c',moon:'#a79569',shrine:'#937e4c',autumn:'#ab7351',inari:'#b54e3a',kyo:'#c0a47d',ryugu:'#809993',peach:'#a17c71',snow:'#ab9e88',todaiji:'#9c6e55',sakai:'#896751'};
-const cache=new Map();
+const installedGeometry=new Map();
 function surface(b,finish,color,nx,nz,fun){
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const corners=[[i,j],[i,j+1],[i+1,j+1],[i+1,j]].map(([u,v])=>[u/nx,v/nz]);
@@ -132,7 +132,7 @@ function productGeometry(d,record={},distant=false){
   }
   return geometry;
 }
-export function regionalGeometry(kind,record={},distant=false){
+export function regionalGeometry(kind,record={},distant=false,cache=installedGeometry){
   const d=defs[kind],key=[kind,distant,frameGeometryKey(d.part,record),hasGuestBlinds(record),bathLayoutKey(record.bathLayout),record.bedFit?.width,record.bedFit?.offset,record.surfaceUse??'',equipmentKey(record),record.length??3.2,!!record.open,record.bay?Object.values(record.bay).join(','):''].join('/');
   if(!cache.has(key))cache.set(key,productGeometry(d,record,distant));
   return cache.get(key);

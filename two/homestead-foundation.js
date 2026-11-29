@@ -13,13 +13,13 @@ function earth(site,x,z){
 // Raised buildings need a route from the actual earth to the sill. The top
 // landing is wide enough to stand in front of a chest or counter. Each flight
 // ends as soon as the next step can be taken on natural ground.
-function raisedFlights(kind,site){
+function raisedFlights(kind,site,regional=false){
   const floor=kind==='hut'||kind==='floor';
-  const plan=floor?[1.60,1.40,.18]:({camp:[.565,.86,.13],stand:[.89,.54,0],chest:[.56,.35,0]})[kind];
+  const plan=regional?[(site.frame?.width??3.2)/2,(site.frame?.depth??2.8)/2,.18]:floor?[1.60,1.40,.18]:({camp:[.565,.86,.13],stand:[.89,.54,0],chest:[.56,.35,0]})[kind];
   if(!plan)return [];
   const [halfX,halfZ,deck]=plan,choices=[];
-  const width=.84,run=.34,landing=.75,centerZ=kind==='camp'?.11:0;
-  const normals=[[0,1],[1,0],[-1,0],...(kind==='chest'?[[0,-1]]:[])];
+  const width=regional?1.12:.84,run=.34,landing=.75,centerZ=kind==='camp'?.11:0;
+  const normals=[[0,1],[1,0],[-1,0],...(regional||kind==='chest'?[[0,-1]]:[])];
   for(const [i,[nx,nz]] of normals.entries())for(const [j,offset] of [0,-.48,.48].entries()){
     const side=offset*Math.max(0,(nx?halfZ:halfX)-width/2),edge=nx?halfX:halfZ;
     const treads=[];
@@ -45,7 +45,7 @@ function raisedFlights(kind,site){
 // neighbour need only change the entrance when the preferred flight overlaps.
 export function entryFlights(kind,site){
   if(site.parentId)return [];
-  if(site.heightSteps>0)return raisedFlights(kind,site);
+  if(site.heightSteps>0 || site.floorLift>0)return raisedFlights(kind,site);
   const camp=kind==='camp',floor=kind==='floor'||kind==='hut';
   if(!camp && !floor)return [];
   const deck=camp?.13:.18,halfX=camp?.565:1.60,halfZ=camp?.86:1.40;
@@ -86,6 +86,16 @@ export function entryFlights(kind,site){
   return choices.sort((a,b)=>a.effort-b.effort);
 }
 
+export const regionalFloorFlights=site=>raisedFlights('floor',site,true);
+export function regionalFloorFlight(site){
+  if(!Number.isInteger(site.floorEntryBay))return null;
+  return regionalFloorFlights(site).find(flight=>flight.bay===site.floorEntryBay);
+}
+export function regionalFloorFoundationWood(site,flight){
+  const supports=Math.max(0,site.relief+(site.floorLift??0)-.12)*4;
+  const stringers=Math.max(0,flight.treads.length-1)*.77;
+  return Math.max(0,Math.ceil((supports+stringers)/2.4-1e-8));
+}
 export function outsideTreads(site,flight){
   const c=Math.cos(site.yaw),s=Math.sin(site.yaw);
   return flight?.treads.filter(t=>t.w>=.76 || t.d>=.76).map(t=>({
@@ -98,7 +108,7 @@ export function entryFlight(kind,site){
 }
 
 export function foundationMembers(kind,site){
-  if(!site || site.parentId || site.frame || !Object.hasOwn(stock,kind))return [];
+  if(!site || site.parentId || site.frame || site.floorEntryBay!==undefined || !Object.hasOwn(stock,kind))return [];
   const piers=foundationPiers(kind,site);
   // Existing saves predate the quote. Recreate visible timber from ground
   // contacts, also when a previously charged support has been reused uphill.
@@ -155,7 +165,7 @@ export function foundationMembers(kind,site){
   if(kind==='fence' && members.length)members.push({id:'sill',type:'sill',normal:[0,1]});
   const stair=entryFlight(kind,site);
   if(stair){
-    if(site.heightSteps){
+    if(site.heightSteps || site.floorLift){
       const [nx,nz]=stair.normal,high=stair.treads[0],low=stair.treads.at(-1);
       const point=(t,along,side,drop)=>[t.x+nx*along+nz*side,t.top-drop,t.z+nz*along-nx*side];
       stair.stringers=[];

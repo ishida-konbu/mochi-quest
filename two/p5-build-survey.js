@@ -2,8 +2,9 @@ import {validFrame,frameEdges,frameBounds,frameStairParts} from './p55-free-fram
 import {REGIONAL_MODULES as defs, movableGoods} from './p5-build-catalog.js';
 import {bathApron} from './p5-bath-profile.js';
 import {roofSockets} from './p5-build-ornaments.js';
-import {entryFlight,outsideTreads} from './homestead-foundation.js';
-import {packagePlan} from './p5-build-plan.js';
+import {entryFlight,outsideTreads,regionalFloorFlight,regionalFloorFlights,regionalFloorFoundationWood} from './homestead-foundation.js';
+import {MAX_FLOOR_LIFT} from './living-build-state.js';
+import {packageFootprint,packageConflict} from './p5-package-fit.js';
 
 export const fail=reason=>({ok:false,reason});
 export function point(p,x,z){
@@ -119,9 +120,10 @@ function blocked(world,def,p,modules,exceptions=new Set()){
     if(apron&&touches(apron,apron.w,apron.d,s,other.width,other.depth) ||
       adjacent&&touches(p,def.width,def.depth,adjacent,adjacent.w,adjacent.d) ||
       apron&&adjacent&&touches(apron,apron.w,apron.d,adjacent,adjacent.w,adjacent.d))return true;
-    if(!defs[s.kind] && !s.parentId && outsideTreads(s,entryFlight(s.kind,s)).some(t=>touches(p,def.width,def.depth,t,t.w,t.d,.12)))return true;
+    const flight=defs[s.kind]?regionalFloorFlight(s):entryFlight(s.kind,s);
+    if(!s.parentId && outsideTreads(s,flight).some(t=>touches(p,def.width,def.depth,t,t.w,t.d,.12)))return true;
     if(a==='floor' && b==='floor')return touches(p,def.width,def.depth,s,other.width,other.depth,-.045);
-    
+
     if(!p.parentId && s.parentId)return false;
     return touches(p,def.width,def.depth,s,other.width,other.depth,defs[s.kind] ? .08 : .12);
   });
@@ -132,6 +134,13 @@ export function measureRegional(world,def,pose,options,groundSurvey,modules){
   if(pose.frame && (!validFrame(pose.frame)||def.part!=='floor' || !Number.isInteger(pose.storey)||pose.storey<1||pose.storey>5))return fail('柱間と階数を選び直してください。');
   if(pose.frame){p.frame={...pose.frame};}
   if(pose.heightSteps)return fail('地域部材は測量した基礎か継ぎ手の高さに合わせます。');
+  const lift=pose.floorLift??0;
+  if(!Number.isFinite(lift) || lift<0 || lift>MAX_FLOOR_LIFT)
+    return fail('床の高さは地面から0〜2.4 mで入力してください。');
+  if(lift){
+    if(def.part!=='floor' || (p.storey??1)!==1)return fail('高さを指定できるのは地面に据える床だけです。');
+    p.floorLift=lift;
+  }
   const camp=world.structures.filter(s=>s.kind==='camp' && dist(s,p)<=24).sort((a,b)=>dist(a,p)-dist(b,p))[0];
   if(!camp)return fail('野営地を設け、その周り24 m以内の土地を選んでください。');
   const {part}=def;
@@ -180,18 +189,38 @@ export function measureRegional(world,def,pose,options,groundSurvey,modules){
   }
   const matching=def.stage?world.structures.find(s=>s.estate && s.campId===camp.id):null;
   if(matching)Object.assign(p,matching.estate);
+  if(part==='package'){
+    if(matching && world.structures.some(s=>s.campId===camp.id && s.estate && s.stage===def.stage))
+      return fail('この工区はすでに施工されています。');
+    const footprint=packageFootprint(def,p);
+    const grounds=def.stage?packageFootprint(defs[def.prefix+'package'],p):footprint;
+    const site=groundSurvey(world,def.id,p,options.state,false,grounds);
+    if(!site.ok)return site;
+    const estate=def.region==='kyo'&&def.rank===5;
+    if(estate && site.regionId!=='kyo')return fail('寝殿造は花の京の郊外に広い庭を取ります。');
+    const samePlot=new Set(matching?world.structures.filter(s=>s.estate && s.campId===camp.id).map(s=>s.id):[]);
+    const issue=packageConflict(world,site,footprint,options.state?.player,samePlot);
+    if(issue)return fail(issue);
+    if(site.relief>(estate?1.5:1.05))return fail('高低差が大きく踏み段が届きません。なだらかな場所を選んでください。');
+    return {...site,campId:camp.id,foundationWood:Math.ceil(Math.max(0,site.relief-.12)*footprint.floors*4/2.4),support:[]};
+  }
   const site=groundSurvey(world,def.id,p,options.state,false);
   if(!site.ok)return site;
-  if(def.region==='kyo' && def.rank===5 && part==='package' && site.regionId!=='kyo')return fail('寝殿造は花の京の郊外に広い庭を取ります。');
-  const samePlot=new Set();
-  if(matching){
-    if(world.structures.some(s=>s.campId===camp.id && s.estate && s.stage===def.stage))return fail('この工区はすでに施工されています。');
-    for(const s of world.structures)if(s.estate && s.campId===camp.id)samePlot.add(s.id);
-  }
-  if(blocked(world,{...def,...frameBounds(def,p)},p,modules,samePlot))return fail('別の設備に重なります。通れる余白を空けてください。');
+  if(blocked(world,{...def,...frameBounds(def,p)},p,modules))return fail('別の設備に重なります。通れる余白を空けてください。');
   if(options.state?.player && touches(p,frameBounds(def,p).width,frameBounds(def,p).depth,{...options.state.player,yaw:0},.6,.6))return fail('敷地の外へ出てから着工してください。');
-  const maxRelief=part==='package'&&def.region==='kyo'&&def.rank===5?1.5:part==='package'?1.05:part==='floor'?.85:.38;
+  if(part==='floor' && (p.floorLift || site.relief>.85)){
+    const flights=regionalFloorFlights(site).filter(f=>pose.floorEntryBay===undefined || f.bay===pose.floorEntryBay);
+    const flight=flights.find(f=>f.treads.every(t=>{
+      const q={...point(site,t.x,t.z),yaw:site.yaw};
+      const player=options.state?.player;
+      return !(player && touches(q,t.w,t.d,{...player,yaw:0},.6,.6)) &&
+        !blocked(world,{part:'floor',width:t.w,depth:t.d},q,modules) &&
+        options.clearRaisedTread(world,site,t,options.state);
+    }));
+    if(!flight)return fail(flights.length?'踏み段を掛ける場所を空けるか、枠の向きを変えてください。':'踏み段が地面に届く場所へ枠を動かすか、床の高さを調整してください。');
+    return {...site,campId:camp.id,floorEntryBay:flight.bay,foundationWood:regionalFloorFoundationWood(site,flight),support:[]};
+  }
+  const maxRelief=part==='floor'?.85:.38;
   if(site.relief>maxRelief)return fail('高低差が大きく踏み段が届きません。なだらかな場所を選んでください。');
-  const supports=part==='package'?packagePlan(def).filter(p=>defs[p.kind].part==='floor').length*4:4;
-  return {...site,campId:camp.id,foundationWood:Math.ceil(Math.max(0,site.relief-.12)*supports/2.4),support:[]};
+  return {...site,campId:camp.id,foundationWood:Math.ceil(Math.max(0,site.relief-.12)*4/2.4),support:[]};
 }

@@ -2144,8 +2144,15 @@ dialog[data-builder] .sheet {display:none;}
 .build-frame-options summary{cursor:pointer;font-weight:bold}
 .build-frame-options label{display:flex;gap:.4em;align-items:center;justify-content:space-between;margin:.25em 0}
 .build-frame-options select,.build-frame-level select{font:inherit;max-width:100%}
+.build-frame-number{display:inline-flex;align-items:center;gap:.25em;flex:none}
+.build-frame-number input{font:inherit;width:5.2em;max-width:100%;padding:.12em .25em}
+.build-frame-number input[aria-invalid="true"]{border-color:#924033}
 .build-frame-options p{margin:.5em 0}
-.build-frame-options[hidden],.build-frame-level[hidden]{display:none}
+.build-floor-lift{display:flex;align-items:center;justify-content:space-between;gap:.4em;margin:.4rem 0;font-size:.9em}
+.build-frame-options[hidden],.build-frame-level[hidden],.build-frame-toggle[hidden],.build-floor-lift[hidden]{display:none}
+@media (max-width:650px) and (orientation:portrait){
+  .build-ticket .build-frame-options,.build-ticket .build-floor-lift{grid-column:1/-1}
+}
 
 /* Life performances have only the exploration-style skip prompt. Keep the
    caption for assistive technology without covering the work or scenery. */

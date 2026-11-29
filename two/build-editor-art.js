@@ -19,7 +19,7 @@ export function blueprintImage(kind){
   if(!frame){
     const img=document.createElement('img');img.className='blueprint-art';img.alt='';img.width=200;img.height=120;
     img.loading='lazy';img.decoding='async';img.draggable=false;
-    if(['camp','hut','fence','floor','posts','wall','roof','chest','stand'].includes(kind)){
+    if(['camp','hut','fence','floor','posts','wall','roof','chest','stand','free-size'].includes(kind)){
       img.src=new URL('./assets/build-cards/'+kind+'.webp',import.meta.url).href;
     }
     return img;

@@ -82,7 +82,7 @@ function surveyFrame(kind,ok,terrain,layout,record) {
 function fitFoundation(mesh,kind,site){
   if(mesh.userData.foundationSite===site)return;
   mesh.userData.foundationSite=site;
-  const key=[kind,frameGeometryKey(regional[kind]?.part,site),site.parentId,site.x,site.y,site.z,site.yaw,site.foundationWood,site.entryBay].join('/');
+  const key=[kind,frameGeometryKey(regional[kind]?.part,site),site.parentId,site.x,site.y,site.z,site.yaw,site.foundationWood,site.entryBay,site.floorEntryBay].join('/');
   if(mesh.userData.foundationKey===key)return;
   removeFoundation(mesh);
   mesh.userData.foundationKey=key;
@@ -167,7 +167,7 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
   }
   const steamClock={value:0};
   let world=null,knownCuts=null,count=0,previewInk;
-  const previews=[];
+  const previews=[],framePreviews=new Map();
   let editorHidden=new Set();
   function releaseResident(mesh){
     if(mesh.userData.tub){
@@ -190,8 +190,20 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
     const frame=preview.userData.surveyFrame??preview.children[0];
     preview.userData.kitchen?.userData.dispose?.();frame.geometry.dispose();frame.material.dispose();preview.removeFromParent();
   }
+  function releaseUnusedFramePreviews() {
+    if(!framePreviews.size)return;
+    // Free-size dimensions create new meshes. Keep only those still used by
+    // the preview, separately from installed geometry shared across the world.
+    const active=new Set(previews.map(mesh=>mesh.geometry));
+    for(const [key,geometry] of framePreviews){
+      if(active.has(geometry))continue;
+      geometry.dispose();
+      framePreviews.delete(key);
+    }
+  }
   function clearPreview() {
     previews.splice(0).forEach(dropPreview);
+    releaseUnusedFramePreviews();
   }
   function setBuildingPreviews(sites) {
     if(!previewInk){
@@ -214,7 +226,11 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
       if(mesh?.userData.previewForm!==form){
         if(mesh)dropPreview(mesh);
         const ink=previewInk[Number(Boolean(p.ok))],def=regional[p.kind];
-        mesh=def?.part==='package'?planPreview(def,ink):new T.Mesh(geometry(p.kind,p.terrain,layout,site),ink);
+        if(def?.part==='package')mesh=planPreview(def,ink);
+        else {
+          const shape=def && site.frame ? regionalGeometry(p.kind,site,false,framePreviews) : geometry(p.kind,p.terrain,layout,site);
+          mesh=new T.Mesh(shape,ink);
+        }
         if(def?.part==='kitchen'){
           const kitchen=createRegionalKitchen(kitchenSite({...p,id:'preview-kitchen'}));
           kitchen.position.set(2.91,.018,-1.23);kitchen.rotation.y=0;mesh.add(kitchen);mesh.userData.kitchen=kitchen;
@@ -229,6 +245,7 @@ export function createHomesteadWorld(scene,refreshCanopy,pruneUnderstory) {
       count++;
     }
     previews.splice(count).forEach(dropPreview);
+    releaseUnusedFramePreviews();
     return previews;
   }
   function setBuildingPreview(site) {setBuildingPreviews(site?[site]:[]);}

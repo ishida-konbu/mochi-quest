@@ -8,6 +8,7 @@ import {REGIONAL} from './p5-catalog.js';
 import {learned,localVisible} from './p5-lessons.js';
 import {P5_RESOURCES} from './p5-resources.js';
 import {point,heading,fail} from './p5-build-survey.js';
+import {MAX_FLOOR_LIFT} from './living-build-state.js';
 
 const natural=n=>Number.isSafeInteger(n)&&n>=0;
 const object=o=>o!==null && typeof o==='object' && !Array.isArray(o);
@@ -79,6 +80,7 @@ export function installBill(w,def,site){
       ...(parentId?{parentId}:{}),support:supports??[],...(r.bay?{bay:r.bay}:{}),...(r.surfaceUse?{surfaceUse:r.surfaceUse}:{}),source:r.made?'made':'raw',costsPaid:costs,
       ...((r.length??site.length)?{length:r.length??site.length}:{}),
       ...(project?{project:idAt(0),planEdition:currentPlanEdition,planIndex:i,lotKind:def.id,lotPose:{x:site.x,z:site.z,yaw:site.yaw}}:{}),...(estate?{estate:{x:site.x,z:site.z,yaw:site.yaw},stage:r.stage}:{}),
+      ...(i===0&&!parentId&&site.floorEntryBay!==undefined?{floorEntryBay:site.floorEntryBay,...(site.floorLift?{floorLift:site.floorLift}:{})}:{}),
       ...(i===0&&site.foundationWood?{foundationWood:site.foundationWood}:{}),
       ...(i===0&&workFee(def)?{workFee:workFee(def)}:{})};
   });
@@ -149,6 +151,11 @@ export function validMakingState(w){
   for(const s of w.structures){
     if(!validEquipment(s))return false;
     const d=defs[s.kind];if(!d)continue;
+    if(s.floorEntryBay!==undefined || s.floorLift!==undefined){
+      if(d.part!=='floor'||s.parentId||s.project||(s.storey??1)!==1 ||
+        !Number.isInteger(s.floorEntryBay)||s.floorEntryBay<36||s.floorEntryBay>47 ||
+        s.floorLift!==undefined&&(!Number.isFinite(s.floorLift)||s.floorLift<=0||s.floorLift>MAX_FLOOR_LIFT))return false;
+    }
     if(s.frame!==undefined && (!validFrame(s.frame)||s.project||!['floor','post','beam','roof','wall','fitting'].includes(d.part) || s.source!=='raw' || !Number.isInteger(s.storey)||s.storey<1||s.storey>5))return false;
     if(!s.frame&&(s.storey!==undefined||s.stairRise!==undefined||s.bearing!==undefined))return false;
     const oldLot=s.project&&(s.planEdition??1)===1;

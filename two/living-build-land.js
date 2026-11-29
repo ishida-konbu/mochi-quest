@@ -1,10 +1,11 @@
 import {frameBounds} from './p55-free-frame.js';
 import {REGIONAL_MODULES} from './p5-build-catalog.js';
 import {measureRegional,bathApronAt} from './p5-build-survey.js';
+import {packageDistance} from './p5-package-fit.js';
 import {localVisible} from './p5-lessons.js';
 import {regionalSiteOverlap,ryuguWorkShore} from './p5-sites.js';
 import { BOUND, REGIONS, TIMBER_TREES, timberWood, BUILDINGS, nearRoad, terrainContactHeight, waterSurfaceAt, staticVolumeAt, terrainMeshHeight, treeGround, regionAt, wrapDelta } from './terrain.js';
-import { BUILD_MODULES, CAMP_REGIONS, MARKET_REGIONS, CAMP_RADIUS, ATTACHMENTS, HEIGHT_STEP, MAX_HEIGHT_STEPS, bedOnFloor, chestOnFloor } from './living-build-state.js';
+import { BUILD_MODULES, CAMP_REGIONS, MARKET_REGIONS, CAMP_RADIUS, ATTACHMENTS, HEIGHT_STEP, MAX_HEIGHT_STEPS, MAX_FLOOR_LIFT, bedOnFloor, chestOnFloor } from './living-build-state.js';
 import { LIVING_SITES } from './living-sites.js';
 import { STORY_SITES, storyLandParcels } from './story-sites.js';
 import { WAYSIDE_SITES } from './wayside-hut-layout.js';
@@ -12,7 +13,7 @@ import { portReserved } from './seaport-layout.js';
 import { reservedScenery } from './retreat-layout.js';
 import { animalRadius } from './village-paths.js';
 import { buildContacts, frameTouchesPlayer } from './living-build-contacts.js';
-import { entryFlight,entryFlights,outsideTreads } from './homestead-foundation.js';
+import { entryFlight,entryFlights,outsideTreads,regionalFloorFlight } from './homestead-foundation.js';
 import { foundationPiers, foundationWood } from './living-foundation.js';
 import { timberId } from './living-build-trees.js';
 import {campMattress} from './camp-bedding.js';
@@ -101,10 +102,10 @@ function inRectangle(p,q,w,d,pad=0) {
 }
 export function stumpCovered(world,tree) {
   return world.structures.some(s=>{
-    if(s.parentId || buildDistance(tree,s)>(s.frame||s.heightSteps?14:4))return false;
+    if(s.parentId || buildDistance(tree,s)>(s.frame||s.heightSteps||s.floorLift||s.floorEntryBay!==undefined?18:4))return false;
     const bounds=frameBounds(BUILD_MODULES[s.kind],s);
     if(inRectangle(tree,s,bounds.width,bounds.depth,.08))return true;
-    return outsideTreads(s,entryFlight(s.kind,s)).some(r=>inRectangle(tree,r,r.w,r.d,.08));
+    return outsideTreads(s,regionalFloorFlight(s)??entryFlight(s.kind,s)).some(r=>inRectangle(tree,r,r.w,r.d,.08));
   });
 }
 function footprint(s,kind) {
@@ -120,15 +121,15 @@ function overlap(a,b) {
   }
   return overlaps(a,a.w,a.d,b.w,b.d) && overlaps(b,b.w,b.d,a.w,a.d);
 }
-export function routeBlocked(state,p,r) {
-  if(state?.objects?.some(o=>buildDistance(o,p)<r+(o.type==='onsen'?5:2.5)))return true;
+export function routeBlocked(state,p,r,contains=(q,range)=>buildDistance(q,p)<range) {
+  if(state?.objects?.some(o=>contains(o,r+(o.type==='onsen'?5:2.5))))return true;
   for(const n of state?.npcs??[]) {
     if(['dragon','kirin','bird','hawk'].includes(n.type))continue;
     const pad=r+animalRadius(n)+.6;
-    if(!state.restoringBuild && buildDistance(n,p)<pad)return true;
+    if(!state.restoringBuild && contains(n,pad))return true;
     if(!Number.isFinite(n.homeX) || !Number.isFinite(n.homeZ))continue;
     const reach=(n.trail?1.24:2.06)*(n.radius||0)+pad;
-    if(Math.hypot(p.x-n.homeX,p.z-n.homeZ)<reach)return true;
+    if(contains({x:n.homeX,z:n.homeZ},reach))return true;
   }
   return false;
 }
@@ -140,7 +141,7 @@ function protectedPlot(p,r,region,restoring){
     (region.id==='autumn' && inRectangle(p,{x:279,z:-123},32,15,r)) ||
     BUILDINGS.some(b=>inRectangle(p,b,b.w,b.d,2+r)) || inRectangle(p,paddies,paddies.w,paddies.d,r);
 }
-function clearRaisedTread(world,site,t,state){
+export function clearRaisedTread(world,site,t,state){
   const p=localPoint(site,t.x,t.z),r=Math.hypot(t.w,t.d)/2,region=REGIONS[regionAt(p.x,p.z)];
   if(Math.abs(p.x)+r>=BOUND || Math.abs(p.z)+r>=BOUND || nearRoad(p.x,p.z,r+3.5) ||
      !CAMP_REGIONS.includes(region.id) || protectedPlot(p,r,region,state?.restoringBuild) || portReserved(p.x,p.z) ||
@@ -149,7 +150,80 @@ function clearRaisedTread(world,site,t,state){
   return y-waterSurfaceAt(p.x,p.z)>=.30 && !staticVolumeAt(p.x,p.z,y+.03,r,site.y+t.top-y+1.7,true) &&
     !nearbyTrees(p,r+2).some(t=>buildDistance(p,t)<=r+Math.min(2,t.h*.19) && !world.felledTrees.includes(timberId(t)));
 }
-export function groundSurvey(world,kind,p,state,legacyFoundation) {
+function packageGroundSurvey(world,p,state,shape){
+  const region=REGIONS[regionAt(p.x,p.z)],r=shape.radius;
+  if(['peach','ryugu'].includes(region.id) && !localVisible(world,region.id,region.id))
+    return failure('この土地ではまだ普請の許しを得ていません。');
+  if(!CAMP_REGIONS.includes(region.id))
+    return failure('この土地では野営や出店の許しがありません。桜川・棚田・蔵町の郊外などで探してください。');
+  const margin=.16;
+  const within=(q,n)=>buildDistance(p,q)<r+n && packageDistance(shape.contacts,q)<n;
+  if(routeBlocked(state,p,0,within))return failure('住人や動物が使う場所です。歩く道を空けてください。');
+  for(const tree of nearbyTrees(p,r+3)){
+    const id=timberId(tree);
+    if(!world.felledTrees.includes(id)&&within(tree,Math.min(2,tree.h*.19)))
+      return {ok:false,treeId:id,reason:'敷地に木が生えています。一本伐ると土地を見直せます。'};
+  }
+  const checks=radius=>({
+    road:nearRoad(p.x,p.z,radius+3.5+margin),
+    plot:protectedPlot(p,radius+margin,region,state?.restoringBuild),
+    workshop:!state?.restoringBuild && regionalSiteOverlap(p.x,p.z,radius+margin,world)
+  });
+  const siteChecks=checks(r);
+  if(!state?.restoringBuild && world.plots?.some(plot=>within(plot,1.7)))
+    return failure('市の店先や畑、職人の仕事場を空けてください。');
+  let lo=Infinity,hi=-Infinity,bank=false;
+  const checkLand=(q,{road,plot,workshop})=>{
+    if(Math.abs(q.x)>=BOUND||Math.abs(q.z)>=BOUND)return failure('ここは海図の境です。島の内側を選んでください。');
+    if(region.id==='ryugu'&&!ryuguWorkShore(q.x,q.z))
+      return failure('普請は許しを受けた浜の乾いた土地で行います。');
+    if(road&&nearRoad(q.x,q.z,3.5+margin))
+      return failure('ここは街道と荷車の通り道です。道端からもう少し離れてください。');
+    if(plot&&protectedPlot(q,margin,region,state?.restoringBuild))
+      return failure('ここは村の仕事場や旅人の立ち寄る場所です。外の空き地を探してください。');
+    if(workshop&&regionalSiteOverlap(q.x,q.z,margin,world))
+      return failure('市の店先や畑、職人の仕事場を空けてください。');
+    if(portReserved(q.x,q.z)||reservedScenery(q.x,q.z))
+      return failure('船着き場と湯場の敷地を空けてください。');
+    const ground=terrainContactHeight(q.x,q.z),freeboard=ground-waterSurfaceAt(q.x,q.z);
+    if(freeboard<.30)return failure('水が近すぎて足元が安定しません。岸の高い場所へ移してください。');
+    return {ok:true,ground,freeboard};
+  };
+  const samples=[];
+  for(const q of shape.probes){
+    const land=checkLand(q,siteChecks);
+    if(!land.ok)return land;
+    samples.push({...q,ground:land.ground});
+    lo=Math.min(lo,land.ground);hi=Math.max(hi,land.ground);bank ||= land.freeboard<1.4;
+  }
+  const relief=hi-lo,y=hi+(bank?.09:.015);
+  if(samples.some(q=>{
+    const bottom=Math.max(q.ground+.05,y+q.bottom+.03);
+    return y+q.top>bottom&&staticVolumeAt(q.x,q.z,bottom,.075,y+q.top-bottom,true);
+  }))return failure('岩や建物、木の枝がかかっています。何もない地面を探してください。');
+  const access=shape.access(y);
+  const accessRadius=access.reduce((max,t)=>Math.max(max,buildDistance(t,p)+Math.hypot(t.w,t.d)/2),0);
+  const accessChecks=checks(accessRadius);
+  const atAccess=(q,n)=>buildDistance(q,p)<accessRadius+n && packageDistance(access,q)<n;
+  if(routeBlocked(state,p,0,atAccess))return failure('住人や動物が使う場所です。歩く道を空けてください。');
+  if(!state?.restoringBuild && world.plots?.some(plot=>atAccess(plot,1.7)))
+    return failure('市の店先や畑、職人の仕事場を空けてください。');
+  for(const tread of access){
+    const points=[tread,...[-1,1].flatMap(u=>[-1,1].map(v=>localPoint(tread,u*tread.w/2,v*tread.d/2)))];
+    for(const q of points){
+      const land=checkLand(q,accessChecks);
+      if(!land.ok)return land;
+      const bottom=Math.max(land.ground+.05,tread.bottom+.015);
+      if(tread.top>bottom && staticVolumeAt(q.x,q.z,bottom,.075,tread.top-bottom,true))
+        return failure('踏み段や足場が岩や木と重なります。');
+    }
+  }
+  const terrain=region.id==='snow'?'snow':bank?'bank':relief>.18?'slope':'plain';
+  return {ok:true,...p,y,regionId:region.id,terrain,relief,
+    foundationWood:Math.ceil(Math.max(0,relief-.12)*shape.floors*4/2.4)};
+}
+export function groundSurvey(world,kind,p,state,legacyFoundation,packageShape) {
+  if(packageShape)return packageGroundSurvey(world,p,state,packageShape);
   const def=frameBounds(BUILD_MODULES[kind==='floor'?'hut':kind],p), r=.5*Math.hypot(def.width,def.depth);
   const region=REGIONS[regionAt(p.x,p.z)];
   if(!state?.restoringBuild && (regionalSiteOverlap(p.x,p.z,r,world) || world.plots?.some(plot=>buildDistance(plot,p)<r+1.7)))return failure('市の店先や畑、職人の仕事場を空けてください。');
@@ -186,23 +260,28 @@ export function groundSurvey(world,kind,p,state,legacyFoundation) {
   for(const pier of legacyFoundation?[]:foundationPiers(kind,p)) {
     lo=Math.min(lo,pier.groundY);hi=Math.max(hi,pier.groundY);
   }
-  const relief=hi-lo, lift=(p.heightSteps??0)*HEIGHT_STEP, y=hi+(bank?.09:.015)+lift;
+  const relief=hi-lo, lift=(p.heightSteps??0)*HEIGHT_STEP+(p.floorLift??0), y=hi+(bank?.09:.015)+lift;
   if(samples.some(q=>staticVolumeAt(q.x,q.z,q.y+.05,.38,(p.frame?p.frame.height+p.frame.rise+.26:3.7)+lift+(legacyFoundation?0:hi-q.y),true)))
     return failure('岩や建物、木の枝がかかっています。何もない地面を探してください。');
   const terrain=region.id==='snow'?'snow':bank?'bank':relief>.18?'slope':'plain';
   return {ok:true,...p,y,regionId:region.id,terrain,relief,
-    foundationWood:legacyFoundation?0:foundationWood(kind,relief,p.heightSteps),...(legacyFoundation?{legacyFoundation:true}:{})};
+    foundationWood:legacyFoundation?0:foundationWood(kind,relief,p.floorLift!==undefined?p.floorLift/HEIGHT_STEP:p.heightSteps),
+    ...(legacyFoundation?{legacyFoundation:true}:{})};
 }
 export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChest=true,reservedRoots=[],carriedCamp}={}) {
   if(!Object.hasOwn(BUILD_MODULES,kind) || !pose || ![pose.x,pose.z,pose.yaw??0].every(Number.isFinite))return failure('地面を選んでください。');
-  if(REGIONAL_MODULES[kind])return measureRegional(world,REGIONAL_MODULES[kind],pose,{state},groundSurvey,BUILD_MODULES);
+  if(REGIONAL_MODULES[kind])return measureRegional(world,REGIONAL_MODULES[kind],pose,{state,clearRaisedTread},groundSurvey,BUILD_MODULES);
   const source=sourceRecord ?? (excludeId && world.structures.find(s=>s.id===excludeId));
   const heightSteps=pose.heightSteps??source?.heightSteps??0;
   if(!Number.isSafeInteger(heightSteps) || heightSteps<0 || heightSteps>MAX_HEIGHT_STEPS)return failure('基礎の高さは地面から0〜2.4 mで調整できます。');
-  const p={...(heightSteps?{heightSteps}:{}),x:pose.x,z:pose.z,yaw:Math.atan2(Math.sin(pose.yaw||0),Math.cos(pose.yaw||0))};
+  const floorLift=pose.floorLift===undefined?(source?.floorLift??0):pose.floorLift;
+  if(!Number.isFinite(floorLift) || floorLift<0 || floorLift>MAX_FLOOR_LIFT || floorLift && (kind!=='floor' || heightSteps))
+    return failure('床の持ち上げは0〜2.4 mで入力してください。');
+  const raised=heightSteps>0 || floorLift>0;
+  const p={...(heightSteps?{heightSteps}:{}),...(floorLift?{floorLift}:{}),x:pose.x,z:pose.z,yaw:Math.atan2(Math.sin(pose.yaw||0),Math.cos(pose.yaw||0))};
   const existing=world.structures.filter(s=>s.id!==excludeId && (!excludeId || s.parentId!==excludeId));
   const quote=site=>({...site,foundationWoodDelta:site.foundationWood-(source?.foundationWood??0)});
-  const legacyFoundation=source && !source.parentId && source.foundationWood===undefined && !heightSteps &&
+  const legacyFoundation=source && !source.parentId && source.foundationWood===undefined && !raised &&
     buildDistance(source,p)<1e-7 && Math.abs(Math.sin((source.yaw-p.yaw)*.5))<1e-9;
   if(kind==='camp' && snapChest){
     const floor=nearest(existing.filter(s=>s.kind==='floor'),p,1.7);
@@ -248,15 +327,15 @@ export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChe
   for(const s of existing){
     if(s.parentId || buildDistance(s,site)>22)continue;
     const other=footprint(s,s.kind);
-    const flight=entryFlight(s.kind,s);
+    const flight=regionalFloorFlight(s)??entryFlight(s.kind,s);
     neighbours.push(other,...outsideTreads(s,flight));
     const apron=bathApronAt(REGIONAL_MODULES[s.kind],s);if(apron)neighbours.push(apron);
   }
   if(neighbours.some(rect=>overlap(root,rect)))return failure('別の設備と重なります。少し離して置いてください。');
   const flights=entryFlights(kind,site);
-  if(heightSteps && kind!=='fence' && !flights.length)return failure('踏み段が地面に届きません。高さを下げるか、場所を少し動かしてください。');
+  if(raised && kind!=='fence' && !flights.length)return failure('踏み段が地面に届きません。高さを調整するか、場所を少し動かしてください。');
   const same=source && buildDistance(source,site)<1e-7 && Math.abs(Math.sin((source.yaw-site.yaw)*.5))<1e-9;
-  const wanted=source?(same && (source.heightSteps??0)===heightSteps?source.entryBay:undefined):pose.entryBay;
+  const wanted=source?(same && (source.heightSteps??0)===heightSteps && (source.floorLift??0)===floorLift?source.entryBay:undefined):pose.entryBay;
   if(flights.length || wanted!==undefined){
     let obstructsPlayer=false;
     const flight=flights.find(f=>{
@@ -266,10 +345,10 @@ export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChe
       if(state?.player && treads.some(t=>inRectangle(state.player,t,t.w,t.d,.26))){
         obstructsPlayer=true;return false;
       }
-      return !heightSteps || f.treads.every(t=>clearRaisedTread(world,site,t,state));
+      return !raised || f.treads.every(t=>clearRaisedTread(world,site,t,state));
     });
     if(!flight)return failure(obstructsPlayer?'踏み段を掛けるところから少し離れてください。':'踏み段を掛ける場所が空いていません。少し離すか、向きを変えてください。');
-    if(heightSteps || flight!==flights[0] || wanted!==undefined)site.entryBay=flight.bay;
+    if(raised || flight!==flights[0] || wanted!==undefined)site.entryBay=flight.bay;
   }
   if(state?.player && inRectangle(state.player,p,BUILD_MODULES[kind].width,BUILD_MODULES[kind].depth,.43))
     return failure('自分の足元にかかります。少し先を選んでください。');

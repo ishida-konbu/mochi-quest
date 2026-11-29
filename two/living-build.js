@@ -1,16 +1,18 @@
 import {isShopFloor,shopPosition,counter} from './p55-shop-counter.js';
 import {REGIONAL_MODULES as regional} from './p5-build-catalog.js';
 import {packagePlan} from './p5-build-plan.js';
+import {packageFootprint} from './p5-package-fit.js';
 import {point} from './p5-build-survey.js';
 import {constructionBill,installBill} from './p5-build-account.js';
 import {regionalRemoval,removeRegional,regionalMove} from './p5-build-manage.js';
 import {P5_RESOURCES} from './p5-resources.js';
 import {regionalContacts} from './p5-sites.js';
 import {nearbyInstallation} from './p5-installation.js';
-import {groundSurvey} from './living-build-land.js';
-import { BUILD_MODULES, ATTACHMENTS, CAMP_RADIUS, MAX_CAMPS, MAX_STRUCTURES, MAX_WOOD, HEIGHT_STEP, bedOnFloor, chestOnFloor } from './living-build-state.js';
+import {clearRaisedTread,groundSurvey} from './living-build-land.js';
+import { BUILD_MODULES, ATTACHMENTS, CAMP_RADIUS, MAX_CAMPS, MAX_STRUCTURES, MAX_WOOD, HEIGHT_STEP, MAX_HEIGHT_STEPS, MAX_FLOOR_LIFT, bedOnFloor, chestOnFloor } from './living-build-state.js';
 import { buildDistance, surveySite, stumpCovered, timberTree } from './living-build-land.js';
 import { timberCut } from './homestead-timber-section.js';
+import { regionalFloorFlight, regionalFloorFoundationWood } from './homestead-foundation.js';
 import { buildContacts } from './living-build-contacts.js';
 import { bindFelledTrees } from './living-build-trees.js';
 import { DAY_MINUTES } from './world-clock.js';
@@ -57,15 +59,30 @@ export function validBuildLand(world,state) {
           const def=regional[s.lotKind];
           if(!def || !s.lotPose)return false;
           const key=[s.project,s.lotKind,s.lotPose.x,s.lotPose.z,s.lotPose.yaw].join('/');
-          if(!lots.has(key))lots.set(key,{land:groundSurvey(world,s.lotKind,s.lotPose,surveyState,false),rows:packagePlan(def,s.planEdition??1)});
-          const {land,rows}=lots.get(key),row=rows[s.planIndex];
-          if(!land.ok || !row || row.kind!==s.kind || land.regionId!==s.regionId)return false;
+          if(!lots.has(key)){
+            const edition=s.planEdition??1,grounds=def.stage?regional[def.prefix+'package']:def;
+            const shape=packageFootprint(grounds,s.lotPose,edition);
+            const land=groundSurvey(world,s.lotKind,s.lotPose,surveyState,false,shape);
+            lots.set(key,{land,rows:packagePlan(def,edition)});
+          }
+          const lot=lots.get(key),row=lot.rows[s.planIndex];
+          if(!row || row.kind!==s.kind)return false;
           const at=point(s.lotPose,row.x,row.z);
-          return Math.hypot(at.x-s.x,at.z-s.z)<.001 && Math.abs(s.y-land.y-(row.lift??0))<=.26 &&
+          const fits=land=>land.ok && land.regionId===s.regionId && Math.abs(s.y-land.y-(row.lift??0))<=.26;
+          // Older kits were levelled from the catalogue's whole rectangle.
+          // Keep their original height if the previous survey still matches.
+          const onLand=fits(lot.land) || fits(lot.legacy??=groundSurvey(world,s.lotKind,s.lotPose,surveyState,false));
+          return onLand && Math.hypot(at.x-s.x,at.z-s.z)<.001 &&
             Math.abs(Math.sin((s.yaw-s.lotPose.yaw-row.yaw)/2))<1e-7;
         }
         if(s.parentId)return true;
         const measured=groundSurvey(world,s.kind,s,surveyState,false);
+        if(s.floorEntryBay!==undefined){
+          const flight=regionalFloorFlight(s);
+          return measured.ok && measured.regionId===s.regionId && Math.abs(s.y-measured.y)<.025 && !!flight &&
+            (s.foundationWood??0)===regionalFloorFoundationWood(measured,flight) &&
+            flight.treads.every(t=>clearRaisedTread(world,s,t,surveyState));
+        }
         return measured.ok && measured.regionId===s.regionId && s.y>=measured.y-.26 && s.y-measured.y<=1.1;
       }
       if(s.parentId)return true;
@@ -137,12 +154,13 @@ export function finishConstruction(world,kind,pose,state,exit) {
 }
 
 function foundationRecord(site){
-  return {foundationWood:site.foundationWood,...(site.heightSteps?{heightSteps:site.heightSteps}:{})};
+  return {foundationWood:site.foundationWood,...(site.heightSteps?{heightSteps:site.heightSteps}:{}),
+    ...(site.floorLift?{floorLift:site.floorLift}:{})};
 }
 
 function movedStructure(source,site){
   if(site.legacyFoundation)return source;
-  const {parentId,foundationWood,heightSteps,entryBay,campId,...record}=source;
+  const {parentId,foundationWood,heightSteps,floorLift,entryBay,campId,...record}=source;
   return {...record,...transform(site),...(site.parentId?{parentId:site.parentId}:foundationRecord(site)),
     ...(site.campId?{campId:site.campId}:{}),...(site.entryBay!==undefined?{entryBay:site.entryBay}:{})};
 }
@@ -157,7 +175,7 @@ export function getMoveRoots(world,ids){
 
 function onSelectedSupport(structures,player){
   if(!player?.grounded || !Number.isFinite(player.y))return false;
-  const nearby=structures.filter(s=>buildDistance(s,player)<(s.heightSteps?14:4));
+  const nearby=structures.filter(s=>buildDistance(s,player)<(s.heightSteps||s.floorLift?14:4));
   return buildContacts(nearby).some(part=>{
     const dx=wrapDelta(player.x-part.x),dz=wrapDelta(player.z-part.z),c=Math.cos(part.yaw),sn=Math.sin(part.yaw);
     const u=Math.abs(dx*c-dz*sn),v=Math.abs(dx*sn+dz*c);
@@ -176,7 +194,7 @@ function familyPose(source,floor){
 }
 function groupTargets(world,roots,delta){
   const {dx=0,dz=0,yaw=0,heightSteps=0,pivot}=delta;
-  if(![dx,dz,yaw].every(Number.isFinite) || !Number.isSafeInteger(heightSteps) ||
+  if(![dx,dz,yaw].every(Number.isFinite) || !Number.isSafeInteger(heightSteps) || Math.abs(heightSteps)>MAX_HEIGHT_STEPS ||
       pivot && ![pivot.x,pivot.z].every(Number.isFinite))return null;
   const cx=pivot?.x??roots.reduce((n,s)=>n+s.x,0)/roots.length;
   const cz=pivot?.z??roots.reduce((n,s)=>n+s.z,0)/roots.length;
@@ -184,9 +202,14 @@ function groupTargets(world,roots,delta){
   const targets=new Map();
   for(const s of roots){
     const u=s.x-cx,v=s.z-cz,x=cx+dx+u*c+v*sn,z=cz+dz-u*sn+v*c;
-    const y=s.y+terrainContactHeight(x,z)-terrainContactHeight(s.x,s.z)+heightSteps*HEIGHT_STEP;
+    let floorLift=s.floorLift;
+    if(floorLift!==undefined && heightSteps)
+      floorLift=Math.max(0,Math.min(MAX_FLOOR_LIFT,Number((floorLift+heightSteps*HEIGHT_STEP).toPrecision(14))));
+    const offset=floorLift===undefined?heightSteps*HEIGHT_STEP:floorLift-s.floorLift;
+    const y=s.y+terrainContactHeight(x,z)-terrainContactHeight(s.x,s.z)+offset;
     const heading=s.yaw+yaw;
-    targets.set(s.id,{...s,x,y,z,yaw:Math.atan2(Math.sin(heading),Math.cos(heading)),heightSteps:(s.heightSteps??0)+heightSteps});
+    targets.set(s.id,{...s,x,y,z,yaw:Math.atan2(Math.sin(heading),Math.cos(heading)),
+      ...(floorLift===undefined?{heightSteps:(s.heightSteps??0)+heightSteps}:{floorLift})});
   }
   for(const s of world.structures)if(targets.has(s.parentId))targets.set(s.id,familyPose(s,targets.get(s.parentId)));
   return targets;

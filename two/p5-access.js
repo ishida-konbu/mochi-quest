@@ -1,4 +1,5 @@
 import {frameStairParts} from './p55-free-frame.js';
+import {regionalFloorFlight} from './homestead-foundation.js';
 import {bathApron} from './p5-bath-profile.js';
 import {bathEquipment} from './p5-bath-furnishings.js';
 import {equipmentOn} from './p5-equipment.js';
@@ -29,13 +30,25 @@ export function regionalAccess(s){
   if(!d||!['floor','bath','kitchen','fitting'].includes(d.part)||s.parentId&&!fitting)return result;
   const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
   const earth=(x,z)=>terrainContactHeight(s.x+x*c+z*sn,s.z-x*sn+z*c)-s.y;
-  if(s.frame && d.part==='floor'){
-    const {width,depth}=s.frame;
+  if(d.part==='floor' && (s.frame || s.floorEntryBay!==undefined)){
+    const {width,depth}=s.frame??d;
     for(const x of [-1,1])for(const z of [-1,1]){
       const u=x*(width/2-.11),v=z*(depth/2-.11),ground=earth(u,v)-.065;
       if(ground<-.085)result.push({x:u,z:v,w:.20,d:.20,top:-.073,bottom:ground,type:'support'});
     }
-    for(let i=1;i<=8;i++){
+    if(s.floorEntryBay!==undefined){
+      const flight=regionalFloorFlight(s);
+      if(flight){
+        const [nx,nz]=flight.normal;
+        for(const t of flight.treads){
+          result.push({...t,bottom:t.top-.071,type:'floor'});
+          for(const side of [-1,1]){
+            const x=t.x+nz*.43*side,z=t.z-nx*.43*side,bottom=earth(x,z)-.09;
+            if(bottom<t.top-.071)result.push({x,z,w:.081,d:.081,bottom,top:t.top-.071,type:'support'});
+          }
+        }
+      }
+    }else for(let i=1;i<=8;i++){
       const z=depth/2+(i-.5)*.35,h=.18-i*.16;
       if(earth(0,z)>h+.05)break;
       result.push({x:0,z,w:1.38,d:.35,bottom:h-.071,top:h,type:'floor'});

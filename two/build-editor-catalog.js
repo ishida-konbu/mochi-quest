@@ -22,8 +22,12 @@ export function knownBlueprints(world,here){
     .map(d=>({...d,group:groupOf(d.part),regionName:REGIONAL[d.region].name,fromStock:!learned(world,d.region,d.rank,'build')}));
   return [...basicRows,...rows.filter(d=>d.part==='package'),...rows.filter(d=>d.part!=='package')];
 }
+const freeSizeBlueprint={
+  id:'free-size',name:'フリーサイズ',region:'basic',rank:0,group:'frame',regionName:'旅の基本'
+};
 const costs=new Map();
 function catalogCost(d){
+  if(d===freeSizeBlueprint)return '床・柱・梁・屋根を寸法に合わせて普請';
   if(d.fromStock)return '手持ちの完成品を置く';
   if(!costs.has(d.id)){
     const bill=d.part==='package'?packageCost(d):d.bom;
@@ -90,11 +94,15 @@ export function createBlueprintCatalog(onAction){
     if(b.dataset.plan){showHousePlan(REGIONAL_MODULES[b.dataset.plan]);}
     else if(b.dataset.group){group=b.dataset.group;resetPage();}
     else if(b.dataset.page){pageIndex+=Number(b.dataset.page);render();grid.querySelector('button')?.focus();}
-    else if(b.dataset.blueprint){picked=b.dataset.blueprint;scrollAt=page.scrollTop;onAction('kind',picked);}
+    else if(b.dataset.blueprint){
+      picked=b.dataset.blueprint;
+      scrollAt=page.scrollTop;
+      onAction(picked===freeSizeBlueprint.id?'free-size':'kind',picked);
+    }
   });
   function setPlans(plans,keepPlace=false){
     const selectedRegion=region.value,selectedRank=rank.value;
-    rows=plans;
+    rows=[freeSizeBlueprint,...plans];
     if(!keepPlace){group='all';pageIndex=0;search.value='';picked=null;scrollAt=0;}
     const regions=new Map(plans.map(d=>[d.region,d.regionName]));
     region.replaceChildren(new Option('すべての地域',''),...Array.from(regions,([id,name])=>new Option(name,id)));
@@ -105,7 +113,7 @@ export function createBlueprintCatalog(onAction){
     rank.parentElement.hidden=!ranks.length;render();
   }
   function focus(){
-    const target=picked?Array.from(grid.querySelectorAll('[data-blueprint]')).find(b=>b.dataset.blueprint===picked):null;
+    const target=Array.from(grid.querySelectorAll('[data-blueprint]')).find(b=>b.dataset.blueprint===picked);
     (target??find('h2')).focus({preventScroll:true});page.scrollTop=scrollAt;
   }
   return {page,setPlans,focus};

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLivingWorld, readLivingWorld, validLivingWorld } from '../two/living-save.js';
-import { constructionSite, finishConstruction, moveStructure, placeStructure, removeStructure,
-  surveySite, validBuildLand } from '../two/living-build.js';
+import { closestTimberTrees, constructionSite, finishConstruction, moveStructure, moveStructureGroup, placeStructure, removeStructure,
+  surveySite, validBuildLand, withBuildTerrain } from '../two/living-build.js';
 import { foundationPiers, foundationWood } from '../two/living-foundation.js';
 import { MAX_WOOD } from '../two/living-build-state.js';
 import { canOccupy,groundHeight,terrainContactHeight } from '../two/terrain.js';
 import { entryFlight } from '../two/homestead-foundation.js';
 import { syncBuildTerrain } from '../two/living-build.js';
+import { createGame } from '../two/game.js';
 
 const flat={x:23,z:88,yaw:0}, gentle={x:158,z:131,yaw:0};
 const hillside={x:122,z:120,yaw:.3}, steep={x:124,z:124,yaw:.3};
@@ -166,4 +167,61 @@ test('a fence reserves its occupied ground and a steep hut keeps its alternative
   assert.equal(entryFlight('floor',copy.structures.find(s=>s.id===floor.id)).bay,floor.entryBay);
   copy.structures.find(s=>s.id===floor.id).entryBay=100;
   assert.equal(validLivingWorld(copy),false);
+});
+
+test('an ordinary board takes decimal lift on a real slope, keeps a walkable stair, and moves with its posts',()=>{
+  const game=createGame(),world=game.state.livingWorld,player=game.state.player;
+  const camp={x:98,z:-640,yaw:0},slope={x:96.5,z:-618,yaw:0};
+  world.wood=100;
+  for(const plot of [camp,slope])world.felledTrees.push(...closestTimberTrees(world,plot,64,13).map(tree=>tree.id));
+  withBuildTerrain(world,()=>{
+    ok(placeStructure(world,'camp',camp));
+    const base=constructionSite(world,'floor',slope);
+    assert.ok(base.relief>.9);
+    const lift=.73,pose={...slope,floorLift:lift};
+    const quote=constructionSite(world,'floor',pose);
+    assert.ok(quote.ok,quote.reason);
+    assert.equal(quote.y,base.y+lift);
+    const wood=world.wood;
+    const floor=ok(placeStructure(world,'floor',{...pose,entryBay:quote.entryBay}));
+    assert.equal(floor.floorLift,lift);
+    assert.equal(floor.heightSteps,undefined);
+    assert.equal(world.wood,wood-3-quote.foundationWood);
+    for(const invalid of [null,-.01,NaN,Infinity,2.41])
+      assert.equal(surveySite(world,'floor',{...slope,floorLift:invalid},{excludeId:floor.id}).ok,false);
+
+    const saved=readLivingWorld(15,JSON.parse(JSON.stringify(world)));
+    assert.ok(validBuildLand(saved,game.state));
+    assert.equal(saved.structures.find(s=>s.id===floor.id).floorLift,lift);
+    const forged=structuredClone(saved);
+    forged.structures.find(s=>s.id===floor.id).y+=.3;
+    assert.equal(validBuildLand(forged,game.state),false);
+
+    const flight=entryFlight('floor',floor),foot=flight.treads.at(-1);
+    assert.deepEqual(flight.normal,[0,1]);
+    assert.equal(flight.treads.length,5);
+    const x=floor.x+foot.x,z=floor.z+foot.z+foot.d/2+.49;
+    Object.assign(player,{x,z,y:terrainContactHeight(x,z),h:0});
+    let y=player.y;
+    for(let i=0;i<120&&player.z>floor.z+1.1;i++){
+      game.step(1/60,{z:-.6});
+      assert.ok(player.grounded&&Math.abs(player.y-y)<.35);
+      y=player.y;
+    }
+    assert.ok(player.z<floor.z+1.1);
+    assert.equal(player.y,floor.y+.18);
+    assert.equal(moveStructureGroup(world,[floor.id],{heightSteps:1},{state:game.state}).ok,false);
+
+    const posts=ok(placeStructure(world,'posts',slope));
+    const raised=moveStructureGroup(world,[posts.id],{heightSteps:1});
+    assert.ok(raised.ok,raised.reason);
+    const moved=world.structures.find(s=>s.id===floor.id);
+    assert.equal(moved.floorLift,.93);
+    assert.equal(world.structures.find(s=>s.id===posts.id).y,moved.y);
+    assert.ok(validBuildLand(world,game.state));
+    const lowered=moveStructureGroup(world,[floor.id],{heightSteps:-5});
+    assert.ok(lowered.ok,lowered.reason);
+    assert.equal(world.structures.find(s=>s.id===floor.id).floorLift,undefined);
+    assert.ok(validBuildLand(world,game.state));
+  });
 });

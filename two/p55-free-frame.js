@@ -1,9 +1,11 @@
 // Metres in the local coordinate system of one independently buildable bay.
 export const frameDefaults=Object.freeze({width:6,depth:5,height:3,eave:.5,rise:1,projection:0,roof:'full'});
-const ranges={width:[3,12,.5],depth:[3,12,.5],height:[2.5,4,.25],eave:[.25,2,.25],rise:[.5,3,.25],projection:[0,2,.25]};
+export const frameRanges=Object.freeze({
+  width:[3,12],depth:[3,12],height:[2.5,4],eave:[.25,2],projection:[0,2],rise:[.5,3]
+});
 export function validFrame(f){
   return !!f && Object.keys(f).length===7 && ['full','open','skirt'].includes(f.roof) &&
-    Object.entries(ranges).every(([k,[min,max,step]])=>Number.isFinite(f[k]) && f[k]>=min && f[k]<=max && Number.isInteger((f[k]-min)/step));
+    Object.entries(frameRanges).every(([key,[min,max]])=>Number.isFinite(f[key]) && f[key]>=min && f[key]<=max);
 }
 export function frameEdges(f){
   return [[0,-f.depth/2,Math.PI,f.width],[0,f.depth/2,0,f.width],
