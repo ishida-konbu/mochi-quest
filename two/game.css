@@ -93,6 +93,7 @@ p {
 .touch,
 #target,
 #context,
+.action-skip,
 #effects,
 #toast,
 #photo-dock,
@@ -290,7 +291,8 @@ i svg {
   white-space: nowrap;
 }
 .keyline kbd,
-#context kbd {
+#context kbd,
+.action-skip kbd {
   font: bold 10px var(--sans);
   padding: 1px 4px;
   border: 1px solid #d6cead;
@@ -300,6 +302,7 @@ i svg {
 }
 #toast,
 #context,
+.action-skip,
 #target {
   left: 50%;
   transform: translateX(-50%);
@@ -309,7 +312,8 @@ i svg {
   font: 600 13px var(--sans);
 }
 #toast,
-#context {
+#context,
+.action-skip {
   background: #383a2ce8;
   color: #fff5d9;
   border: 1px solid #ebe2c273;
@@ -669,7 +673,8 @@ dialog::backdrop {
     bottom: max(calc(env(safe-area-inset-bottom) + 80px), 88px);
   }
   .keyline,
-  #context kbd {
+  #context kbd,
+  .action-skip kbd {
     display: none;
   }
   #context {
@@ -1973,13 +1978,13 @@ dialog[data-living] #dialog-content { padding:0 clamp(14px,4vw,28px) 20px; color
   align-self:stretch; display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));
 }
-.cook-heading > div, .cook-strip, .cook-view button {
+.cook-heading > div, .cook-strip, .cook-view button:not(.action-skip) {
   background:#f5edd8 url('../assets/ui/paper.png'); border:1px solid #938469;
 }
 .cook-heading > div {padding:5px 14px 7px; border-inline-start:4px solid #934835;max-width:min(63vw,35rem);}
 .cook-place {display:block;font-size:11px;letter-spacing:.1em;color:#6f513d;}
 .cook-heading h2 {margin:1px 0 0;font:700 clamp(15px,2vw,21px)/1.3 var(--min);overflow-wrap:anywhere;}
-.cook-view button {
+.cook-view button:not(.action-skip) {
   pointer-events:auto; font:600 13px/1.4 var(--min); color:inherit;
   min-height:36px; padding:5px 10px; border-radius:2px; cursor:pointer;
 }
@@ -2000,7 +2005,7 @@ dialog[data-living] #dialog-content { padding:0 clamp(14px,4vw,28px) 20px; color
   .cook-strip {display:flex;flex-wrap:wrap;column-gap:6px;row-gap:3px;justify-content:center;padding:6px 8px;width:fit-content;}
   .cook-step {width:100%;text-align:center;font-size:14px;}
   .cook-progress {display:none;}
-  .cook-view button {min-height:40px;font-size:12px;}
+  .cook-view button:not(.action-skip) {min-height:40px;font-size:12px;}
 }
 @media(max-height:470px) and (orientation:landscape) {
   .cook-heading {padding-top:4px;}
@@ -2141,3 +2146,12 @@ dialog[data-builder] .sheet {display:none;}
 .build-frame-options select,.build-frame-level select{font:inherit;max-width:100%}
 .build-frame-options p{margin:.5em 0}
 .build-frame-options[hidden],.build-frame-level[hidden]{display:none}
+
+/* Life performances have only the exploration-style skip prompt. Keep the
+   caption for assistive technology without covering the work or scenery. */
+.action-caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none;}
+.cook-view .action-skip {bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));pointer-events:auto;white-space:nowrap;z-index:2;}
+@media (pointer:coarse) {
+  .cook-view .action-skip {min-height:44px;min-width:88px;}
+  #context {min-height:44px;}
+}

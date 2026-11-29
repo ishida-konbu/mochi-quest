@@ -1,4 +1,5 @@
 import {createWorkbenchView} from './workbench-view.js';
+import {handleActionSkipKey} from './action-skip.js';
 import {createHouseWalkingCamera} from './house-walking-camera.js';
 import { createCookingPerformance } from './cooking-performance.js';
 import { createRegionalTastingView } from './p5-tasting.js';
@@ -901,7 +902,10 @@ $('send').onpointerdown = (e) => {
   e.preventDefault();
   action('throw');
 };
-$('context').onclick = () => action(nearbyAction()?.action || 'interact');
+$('context').onclick = () => {
+  if(chopping.active){chopping.skip();return;}
+  action(nearbyAction()?.action || 'interact');
+};
 const bindings = new Set([
   'ArrowLeft',
   'ArrowRight',
@@ -935,6 +939,7 @@ const bindings = new Set([
 document.addEventListener('keydown', (e) => {
   if (!playable || contextLost) return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (handleActionSkipKey(e,[chopping,construction,cooking,sleeping,tasting])) return;
   if (!dialog.open && speech.handleKey(e)) return;
   if (!bindings.has(e.code)) return;
   if(chopping.active && e.code!=='KeyQ' && e.code!=='KeyR'){e.preventDefault();return;}
@@ -1289,8 +1294,8 @@ function updateHUD() {
   const chapter = game.notebook.current();
   $('story-volume').textContent = chapter ? chapterLabel(game.notebook.index+1) + (game.notebook.index ? '　·　もち寄り帖' : '　·　旅控え') : '結び　·　もち寄り帖';
   $('story-title').textContent = chapter?.title || '祭のあとの一服';
-  const near = nearbyAction();
-  $('context').hidden = !near || chopping.active || dialog.open || photoMode || speech.active;
+  const near = chopping.active ? {label:'スキップ'} : nearbyAction();
+  $('context').hidden = !near || dialog.open || photoMode || (!chopping.active && speech.active);
   if (near) $('context').querySelector('span').textContent = near.label;
   const deg = -THREE.MathUtils.radToDeg(yaw),
     base = Math.round(deg / 15),

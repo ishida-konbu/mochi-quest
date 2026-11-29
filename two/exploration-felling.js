@@ -311,26 +311,32 @@ export function createExplorationFelling({scene,player,hero,commit,impact,done,c
     run={group,performer,axe,chips,top,plan,tree,time:0,next:0,travelBody,wasVisible:travelBody.visible,result:null};
     update(0);return true;
   }
-  function update(dt){
+  function update(dt,skipSound=false){
     if(!run)return;
     const r=run;r.time+=Math.max(0,Math.min(.13,dt));
     const f=r.plan.sample(r.time),actual=r.performer.update(f);r.travelBody.visible=false;
     poseFellingAxe(r.axe,f,actual[0]);
     r.axe.visible=f.draw>.045;
     while(r.next<3 && r.time>=r.plan.impactTimes[r.next]){
-      impact?.(r.next+1);r.next++;
+      if(!skipSound)impact?.(r.next+1);
+      r.next++;
     }
     if(!r.result)r.top.bite(f.biteDepth);
     r.chips.update(r.time,r.next);
     if(r.next===3 && !r.result)r.result=commit(r.tree);
-    else if(r.result?.ok)r.top.update((r.time-r.plan.cutAt)/2.20);
+    else if(r.result?.ok && !skipSound)r.top.update((r.time-r.plan.cutAt)/2.20);
     if(r.time>=r.plan.duration){
       if(!player.mount && !player.skiff)player.heading=r.plan.bearing+f.heading;
       if(r.plan.landingY!==null)Object.assign(player,{y:r.plan.landingY,grounded:true,h:0,vy:0});
       finish();
     }
   }
-  return {start,update,close:finish,get active(){return !!run;},
+  function skip(){
+    if(!run)return;
+    run.time=run.plan.duration;
+    update(0,true);
+  }
+  return {start,update,skip,close:finish,get active(){return !!run;},
     get cut(){return run?.plan.stem;},
     get bearing(){return run?.plan.bearing;},
     get atTrunk(){

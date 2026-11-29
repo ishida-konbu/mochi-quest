@@ -6,6 +6,7 @@ import { hokoraCarpentry } from './kaede-hokora-mesh.js';
 import { regionalVessel } from './story-tableware.js';
 import { groundHeight, staticVolumeAt } from './terrain.js';
 import { createTastingRig, easeTaste } from './p5-tasting-rig.js';
+import { createActionSkipButton } from './action-skip.js';
 
 const tasteDuration=3.85, biteTime=2.21;
 const canceled=() => ({ok:false,reason:'お餅を手元に戻しました。'});
@@ -52,10 +53,9 @@ export function createRegionalTastingView({scene,camera,dialog,actorFor,enter,dr
   let run=null;
   const overlay=document.createElement('section');
   overlay.className='cook-view';
-  overlay.innerHTML='<header class="cook-heading"><div><span class="cook-place"></span><h2 id="tasting-title"></h2></div><button type="button" data-tasting-back>試食をやめる</button></header>'+
-    '<div class="cook-strip"><div class="cook-step" role="status"></div><div class="cook-progress" aria-hidden="true"><i></i></div></div>';
-  const back=overlay.querySelector('button'), name=overlay.querySelector('.cook-place');
-  const title=overlay.querySelector('h2'), line=overlay.querySelector('.cook-step'), bar=overlay.querySelector('i');
+  overlay.innerHTML='<div class="action-caption"><span class="cook-place"></span><h2 id="tasting-title"></h2><div class="cook-step" role="status"></div></div>';
+  const name=overlay.querySelector('.cook-place'),title=overlay.querySelector('h2'),line=overlay.querySelector('.cook-step');
+  const skipButton=createActionSkipButton(skip);overlay.append(skipButton);
 
   function finish(returnToBook) {
     const current=run;
@@ -85,11 +85,9 @@ export function createRegionalTastingView({scene,camera,dialog,actorFor,enter,dr
     draw(() => rig.apply(elapsed));
     const wording=elapsed<.53?'お餅を試食台へ':elapsed<2.12?'餅を確かめる':elapsed<2.75?'ひと口味わう':'味と香りを確かめる';
     if(line.textContent!==wording)line.textContent=wording;
-    bar.style.transform='scaleX('+Math.min(1,elapsed/tasteDuration)+')';
     if(elapsed>=biteTime && !run.result) {
       run.result=run.commit();
       if(!run.result.ok){finish(true);return;}
-      back.textContent='暮らし帖へ戻る';
     }
     if(elapsed>=tasteDuration)finish(true);
   }
@@ -136,7 +134,6 @@ export function createRegionalTastingView({scene,camera,dialog,actorFor,enter,dr
     run={actor,bounds,rig,display,meal,geometry,shot,elapsed:0,last:null,commit,done,result:null};
     name.textContent=npc.name+'の試食';
     title.textContent=recipe.name;
-    back.textContent='試食をやめる';
     delete dialog.dataset.living;
     dialog.dataset.performance='';
     dialog.dataset.tasting='';
@@ -145,7 +142,7 @@ export function createRegionalTastingView({scene,camera,dialog,actorFor,enter,dr
     document.getElementById('stage').classList.add('performing');
     enter();
     drawFrame();
-    back.focus({preventScroll:true});
+    skipButton.focus({preventScroll:true});
     return true;
   }
 
@@ -157,9 +154,9 @@ export function createRegionalTastingView({scene,camera,dialog,actorFor,enter,dr
     run.elapsed+=dt;
     drawFrame();
   }
-  back.onclick=()=>finish(true);
+  function skip(){if(run){run.elapsed=tasteDuration;drawFrame();}}
   dialog.addEventListener('cancel',event=>{
     if(run){event.preventDefault();finish(true);}
   });
-  return { start, frame, close:()=>finish(false), resetClock(){ if(run)run.last=null; }, get active(){return !!run;} };
+  return { start, frame, skip, close:()=>finish(false), resetClock(){ if(run)run.last=null; }, get active(){return !!run;} };
 }

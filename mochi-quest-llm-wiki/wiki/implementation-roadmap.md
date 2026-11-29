@@ -136,6 +136,10 @@ D-37で、3工房とも正方形の筵に調理台の四脚を載せる。調理
 
 [交易・拠点の実装と検版](../raw/2026-11-25-phase-3-4-verification.md)
 
+## 生活アクションの操作統一（D-40）
+
+[UX-07](user-experience.md) と [T-UX-03](acceptance-tests.md) に従い、フェーズ2・4・5.5の実演操作札を統一した。フェーズの進捗や物語の優先順位は変更しない。[実装と未検証項目](../raw/2026-11-29-action-skip-verification.md)。
+
 ## 関連ページ
 
 - [ゲーム全体](game-vision.md)

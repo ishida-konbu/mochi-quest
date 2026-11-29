@@ -21,7 +21,7 @@
       });
     </script>
     <link rel="icon" href="../assets/ui/seal.svg" />
-    <link rel="stylesheet" href="./game.css?v=life-actions-1" />
+    <link rel="stylesheet" href="./game.css?v=action-skip-1" />
     <link rel="stylesheet" href="./life-book.css" />
     <link rel="stylesheet" href="./life-bag.css" />
     <link rel="stylesheet" href="./life-kitchen.css" />
@@ -31,7 +31,7 @@
       {
         "imports": {
           "./cooking-prop-models.js": "./cooking-prop-models.js?v=round-dough-1",
-          "./cooking-performance.js": "./cooking-performance.js?v=round-dough-1",
+          "./cooking-performance.js": "./cooking-performance.js?v=action-skip-1",
           "./living-site-art.js": "./living-site-art.js?v=round-dough-1",
           "./living-layout.js": "./living-layout.js?v=round-dough-1",
           "./cooking-motion.js": "./cooking-motion.js?v=round-dough-1",
@@ -39,10 +39,10 @@
           "./timber-axe-mouth.js": "./timber-axe-mouth.js?v=round-dough-1",
           "./camp-sleep-body.js": "./camp-sleep-body.js?v=round-dough-1",
           "./falling-timber.js": "./falling-timber.js?v=round-dough-1",
-          "./exploration-felling.js": "./exploration-felling.js?v=round-dough-1",
+          "./exploration-felling.js": "./exploration-felling.js?v=action-skip-1",
           "./cooking-performer.js": "./cooking-performer.js?v=round-dough-1",
           "./cooking-arms.js": "./cooking-arms.js?v=round-dough-1",
-          "./camp-sleep-view.js": "./camp-sleep-view.js?v=round-dough-1",
+          "./camp-sleep-view.js": "./camp-sleep-view.js?v=action-skip-1",
           "./camp-sleep-motion.js": "./camp-sleep-motion.js?v=round-dough-1",
           "./camp-cover.js": "./camp-cover.js?v=round-dough-1",
           "./camp-bedding.js": "./camp-bedding.js?v=round-dough-1",
@@ -67,7 +67,7 @@
           "./living-build-contacts.js": "./living-build-contacts.js?v=round-dough-1",
           "./living-build-state.js": "./living-build-state.js?v=life-actions-2",
           "./living-build-trees.js": "./living-build-trees.js?v=round-dough-1",
-          "./living-construction-view.js": "./living-construction-view.js?v=life-actions-1",
+          "./living-construction-view.js": "./living-construction-view.js?v=action-skip-1",
           "./living-save.js": "./living-save.js?v=life-actions-1",
           "./living-build.js": "./living-build.js?v=life-actions-1",
           "./living-build-land.js": "./living-build-land.js?v=round-dough-1",
@@ -375,7 +375,7 @@
     </script>
     <link rel="modulepreload" href="./vendor/three.core.min.js" />
     <link rel="modulepreload" href="./vendor/three.module.min.js" />
-    <link rel="modulepreload" href="./main.js?v=round-dough-1" />
+    <link rel="modulepreload" href="./main.js?v=action-skip-1" />
     <link rel="preload" as="fetch" crossorigin href="./assets/actors/nikkori/nikkori.glb?v=onsen-float" />
   </head>
   <body>
@@ -473,7 +473,7 @@
         </div>
         <div id="effects" aria-live="polite"></div>
       </section>
-      <button id="context" hidden><kbd>E</kbd> <span></span></button>
+      <button id="context" type="button" aria-keyshortcuts="E" hidden><kbd aria-hidden="true">E</kbd> <span></span></button>
       <div class="mode-dock" role="group" aria-label="餅モード">
         <div class="dock-label">変身</div>
         <div id="modes"></div>
@@ -624,7 +624,7 @@
       };
       // Give the already-downloading loader a paint opportunity before evaluating the game.
       await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))]);
-      import('./main.js?v=round-dough-1').catch(error => {
+      import('./main.js?v=action-skip-1').catch(error => {
         console.error('Mochi Quest 2', error);
         document.getElementById('loading-copy').textContent = error.name === 'WebGLUnavailableError'
           ? 'WebGL 2 を開始できませんでした。ブラウザのグラフィック設定を確認して、読み込み直してください。'

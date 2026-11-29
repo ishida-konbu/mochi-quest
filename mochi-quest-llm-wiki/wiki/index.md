@@ -13,6 +13,8 @@
 
 ## 世界・生活・クラフト
 
+生活アクションの実演中の操作は [UX-07](user-experience.md) に統一。[原指示](../raw/2026-11-29-action-skip-direction.md)・[変更と検証範囲](../raw/2026-11-29-action-skip-verification.md)を参照。
+
 職人配役の最新変更は [NPC-04](npc-simulation.md)、[原指示](../raw/2026-11-29-independent-artisan-direction.md)、[実装と検証記録](../raw/2026-11-29-independent-artisan-verification.md)を参照。旧物語の人物から独立した51人へ手ほどきを割り当てる。
 
 - [十七景・地域資源・探索](world-regions.md) — 地域IDと伝統餅を既存実装から保持し、風土と交通、資源、技法、需要、遊びを接続する。資源・技法の欄は追加する設計案で、配置済みという意味ではない。

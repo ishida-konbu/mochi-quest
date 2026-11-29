@@ -7,6 +7,7 @@ import {campCover,drapeCover} from './camp-cover.js';
 import {SLEEP_DURATION,sleepApproach,sleepMotion} from './camp-sleep-motion.js';
 import {visibleWorkArea} from './build-craft-scene.js';
 import {worldClockLabel} from './world-clock.js';
+import {createActionSkipButton} from './action-skip.js';
 
 const lerp=T.MathUtils.lerp,clamp=T.MathUtils.clamp;
 const clockFormat=n=>worldClockLabel(Math.floor(n));
@@ -114,9 +115,10 @@ function bedLens(scene,r,camera){
 }
 
 export function createCampSleepView({scene,camera,player,dialog,enter,draw,leave,canStand,getRoof}){
-  const overlay=document.createElement('section');overlay.className='cook-view';overlay.style.justifyContent='flex-end';
-  overlay.innerHTML='<div class="cook-strip"><div><strong class="cook-step" id="camp-sleep-step" role="status"></strong><span class="camp-sleep-time"></span></div><div class="cook-controls"><button type="button" data-rest="back">取りやめる</button><button type="button" data-rest="wake">起きるまで進める</button></div></div>';
-  const status=overlay.querySelector('strong'),clock=overlay.querySelector('span'),wake=overlay.querySelector('[data-rest=wake]');
+  const overlay=document.createElement('section');overlay.className='cook-view';
+  overlay.innerHTML='<div class="action-caption"><strong id="camp-sleep-step" role="status"></strong><span class="camp-sleep-time"></span></div>';
+  const status=overlay.querySelector('strong'),clock=overlay.querySelector('span');
+  const skipButton=createActionSkipButton(skip);overlay.append(skipButton);
   let run;
   function finish(outcome){
     if(!run)return;
@@ -153,7 +155,7 @@ export function createCampSleepView({scene,camera,player,dialog,enter,draw,leave
     enter(bed);
     delete dialog.dataset.living;dialog.dataset.sleeping='';dialog.dataset.performance='';
     dialog.setAttribute('aria-labelledby','camp-sleep-step');document.getElementById('stage').classList.add('performing');
-    dialog.append(overlay);bedLens(scene,run,camera);render(0);wake.focus({preventScroll:true});return true;
+    dialog.append(overlay);bedLens(scene,run,camera);render(0);skipButton.focus({preventScroll:true});return true;
   }
   function frame(now){
     if(!run)return;
@@ -161,8 +163,8 @@ export function createCampSleepView({scene,camera,player,dialog,enter,draw,leave
     run.elapsed=Math.min(run.motion.duration,run.elapsed+dt);render(dt);
     if(run.elapsed>=run.motion.duration)finish('wake');
   }
-  wake.onclick=()=>finish('wake');overlay.querySelector('[data-rest=back]').onclick=()=>finish('back');
+  function skip(){if(run)finish('wake');}
   dialog.addEventListener('cancel',e=>{if(run){e.preventDefault();finish('back');}});
-  return {start,frame,resize(){if(run){bedLens(scene,run,camera);render(0);}},close:()=>finish('close'),
+  return {start,frame,skip,resize(){if(run){bedLens(scene,run,camera);render(0);}},close:()=>finish('close'),
     resetClock(){if(run)run.last=null;},get active(){return Boolean(run);}};
 }

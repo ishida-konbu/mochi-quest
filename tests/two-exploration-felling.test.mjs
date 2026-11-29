@@ -342,3 +342,20 @@ test('the axe opens a measurable V at both strikes while the planted trunk remai
     assert.deepEqual(stem.geometry.attributes.position.array,native);
   });g.dispose();m.dispose();
 });
+
+// Early and late skips must use the existing felling transaction at most once.
+test('skipping a felling action before or after impact commits once and restores the traveller',async t=>{
+  await loadTravellerModel(t);
+  t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture());
+  const cut=timberCut(birch);
+  for(const late of [false,true]){
+    const scene=new T.Scene(),player={...footing(cut.x,cut.z+1.7),mode:'normal',buffs:{}};
+    const hero=new T.Group();let commits=0,receipts=0;
+    const action=createExplorationFelling({scene,player,hero:()=>hero,commit:()=>{commits++;return {ok:true};},done:r=>{assert.ok(r.ok);receipts++;}});
+    assert.ok(action.start(birch));
+    if(late){for(let i=0;i<1000 && action.active && !commits;i++)action.update(1/60);assert.equal(commits,1);assert.ok(action.active);}
+    else assert.equal(commits,0);
+    action.skip();action.skip();action.update(1/60);
+    assert.equal(commits,1);assert.equal(receipts,1);assert.equal(action.active,false);assert.equal(hero.visible,true);
+  }
+});
