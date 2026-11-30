@@ -1,4 +1,8 @@
-import {planarReflection} from './planar-reflection.js';
+import {GOSHO_FALLS_WALK} from './gosho-planting-layout.js';
+import {dressGoshoPlantings} from './gosho-plantings.js';
+import {clearWaterPigment} from './clear-water-pigment.js';
+import {dressGoshoStream} from './gosho-stream-art.js';
+import {nearGoshoStream} from './gosho-stream-layout.js';
 import * as T from './vendor/three.module.min.js';
 import { GARDEN_PINES,GOSHO_BRIDGE,GOSHO_POND,GOSHO_WALKS,gardenBridgePoint,goshoShorePoint } from './gosho-garden-layout.js';
 
@@ -6,19 +10,25 @@ const {atan2,cos,sin,PI}=Math;
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
 
 function ribbon(points,width,groundAt){
-  const positions=[],uv=[],indices=[];
+  const positions=[],uv=[],edge=[],indices=[];
   const curve=new T.CatmullRomCurve3(points.map(([x,z])=>vec(x,0,z)),false,'centripetal');
   const length=curve.getLength(),n=Math.ceil(length/.65);
   for(let i=0;i<=n;i++){
     const p=curve.getPointAt(i/n),t=curve.getTangentAt(i/n);
     for(let j=0;j<=6;j++){
       const w=(j/6-.5)*width,x=p.x+t.z*w,z=p.z-t.x*w;
-      positions.push(x,groundAt(x,z)+.038,z);uv.push(w*.87,i/n*length*.87);
-      if(i<n && j<6){const a=i*7+j;indices.push(a,a+7,a+1,a+1,a+7,a+8);}
+      positions.push(x,groundAt(x,z)+.038,z);uv.push(w*.87,i/n*length*.87);edge.push(Math.abs(j/3-1));
     }
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<6;j++){
+    const a=i*7+j,b=a+8,x=(positions[a*3]+positions[b*3])*.5,z=(positions[a*3+2]+positions[b*3+2])*.5;
+    // The trail climbs onto the planks. Its dirt print must end at the
+    // creek banks instead of continuing across the bed below the bridge.
+    if(!nearGoshoStream(x,z,.29))indices.push(a,a+7,a+1,a+1,a+7,a+8);
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setAttribute('pathEdge',new T.Float32BufferAttribute(edge,1));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 
@@ -73,55 +83,43 @@ function plantedBanks(p,groundAt,random){
     }
   }
 }
-function pondSurface(clock,mirror){
-  const q=GOSHO_POND,pos=[q.x,q.level,q.z],idx=[];
+function pondSurface(clock){
+  const q=GOSHO_POND,pos=[q.x,q.level,q.z],uv=[.5,0],idx=[];
   for(let i=0;i<144;i++){
     const v=goshoShorePoint(i*PI/72,1.045);
-    pos.push(v.x,q.level,v.z);idx.push(0,1+(i+1)%144,1+i);
+    pos.push(v.x,q.level,v.z);uv.push(.5+(v.x-q.x)/(2.1*q.rx),v.z-q.z);
+    idx.push(0,1+(i+1)%144,1+i);
   }
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-  const m=new T.MeshPhongMaterial({color:'#588478',shininess:74,specular:'#a8c5ae',transparent:true,opacity:.71,depthWrite:false,side:T.DoubleSide});
-  m.onBeforeCompile=s=>{
-    s.uniforms.pondTime=clock;s.uniforms.pondImage=mirror.texture;s.uniforms.pondView=mirror.projection;
-    s.uniforms.pondVisible=mirror.visible;
-    s.vertexShader='varying vec2 gardenUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngardenUv=position.xz;');
-    s.fragmentShader='varying vec2 gardenUv;uniform float pondTime,pondVisible;uniform mat4 pondView;uniform sampler2D pondImage;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      vec2 p=gardenUv, c=p-vec2(91.4,-832.5);
-      float a=sin(p.x*2.8+p.y*3.7+pondTime*1.55+.8*sin(p.y*.82-pondTime*.45));
-      float b=sin(p.y*5.2-p.x*.54-pondTime*1.32);
-      float r=sin(length(c)*13.-pondTime*3.6)*exp(-.66*length(c));
-      normal=normalize(normal+mat3(viewMatrix)*vec3(.035*a+.058*r,0.,.026*b));
-      float angle=1.-max(0.,dot(normal,normalize(vViewPosition)));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.58,.50),.51*angle+.045*(a+b));
-      diffuseColor.a=.50+.40*angle;
-    `).replace('#include <opaque_fragment>',`
-      if(pondVisible>.5){
-        vec4 projected=pondView*vec4(gardenUv.x,${GOSHO_POND.level},gardenUv.y,1.);
-        vec2 screen=projected.xy/projected.w*.5+.5+vec2(a*.0017,b*.0014);
-        if(all(greaterThan(screen,vec2(0.))) && all(lessThan(screen,vec2(1.)))){
-          vec4 image=texture2D(pondImage,screen);
-          float sheen=(.30+.58*angle)*image.a;
-          outgoingLight=mix(outgoingLight,image.rgb,sheen);
-          diffuseColor.a+=sheen*(1.-diffuseColor.a);
-        }
-      }
-      #include <opaque_fragment>
-    `);
-  };
-  const mesh=new T.Mesh(g,m);mesh.renderOrder=4;mesh.receiveShadow=true;mesh.name='御池・入江と中島';return mesh;
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();
+  const mesh=new T.Mesh(g,clearWaterPigment(clock,true));
+  mesh.renderOrder=4;mesh.receiveShadow=true;mesh.name='御池・入江と中島';
+  return mesh;
 }
 
 export function createGoshoGarden(p,art,groundAt){
   const group=new T.Group(),clock={value:0};
-  const mirror=planarReflection(4,384,256);mirror.visible={value:0};
-  const sphere=new T.Sphere(vec(GOSHO_POND.x,GOSHO_POND.level,GOSHO_POND.z),21);
-  const frustum=new T.Frustum(),vp=new T.Matrix4(),lastCamera=new T.Vector3(Infinity,0,0);
-  let lastCapture=-Infinity,lit=false;
-  group.name='御所の池庭';group.add(pondSurface(clock,mirror));
+  group.name='御所の池庭';group.add(pondSurface(clock));
   const surface=new T.MeshLambertMaterial({map:art.trail,color:'#d1c3a7',side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const earthen=surface.clone();earthen.color.set('#b1af98');
+  const mossy=surface.clone();mossy.color.set('#879472');
+  for(const path of [earthen,mossy]){
+    path.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute float pathEdge; varying float edgeBlend;\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nedgeBlend=pathEdge;');
+      shader.fragmentShader='varying float edgeBlend;\n'+shader.fragmentShader
+        .replace('#include <map_fragment>',`#include <map_fragment>
+          float margin=smoothstep(.68,1.,edgeBlend);
+          float grit=sin(vMapUv.y*14.+1.4*sin(vMapUv.y*6.3))+sin(37.*vMapUv.y+9.*vMapUv.x);
+          if(edgeBlend>.955+.030*grit)discard;
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.80,.65),margin*(.74+.11*grit));
+        `);
+    };
+  }
   for(const walk of GOSHO_WALKS){
-    const mesh=new T.Mesh(ribbon(walk.points,walk.w,groundAt),surface);
+    const mesh=new T.Mesh(ribbon(walk.points,walk.w,groundAt),walk===GOSHO_FALLS_WALK?mossy:walk.w<2?earthen:surface);
     mesh.receiveShadow=true;group.add(mesh);
   }
   // Small graded beach stones, scattered above and below the waterline on one shore.
@@ -135,6 +133,7 @@ export function createGoshoGarden(p,art,groundAt){
   }
   for(const q of GARDEN_PINES)courtPine(p,q,groundAt);
   plantedBanks(p,groundAt,random);
+  dressGoshoPlantings(p,group,art,groundAt,random);
   const {width}=GOSHO_BRIDGE,pt=(t,u=0,off=0)=>{
     const q=gardenBridgePoint(t,u,groundAt);return vec(q.x,q.y+off,q.z);
   };
@@ -153,19 +152,6 @@ export function createGoshoGarden(p,art,groundAt){
       p.part('ball',q.x,q.y+.96,q.z,.10,.135,.10,'#646e5f',0,0,0,p.solid,true,true);
     }
   }
-  function reflect(renderer,scene,camera,time,detail){
-    mirror.visible.value=0;
-    if(!detail || !group.visible || camera.position.y<=GOSHO_POND.level+.05 ||
-      camera.position.distanceToSquared(sphere.center)>95**2)return;
-    camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    if(!frustum.intersectsSphere(sphere))return;
-    if(!lit){scene.traverse(o=>{if(o.isLight)o.layers.enable(4);});lit=true;}
-    if(time<lastCapture || time-lastCapture>.12 || camera.position.distanceToSquared(lastCamera)>.75){
-      mirror.draw(renderer,scene,camera,GOSHO_POND.level);
-      lastCapture=time;lastCamera.copy(camera.position);
-    }
-    mirror.visible.value=1;
-  }
-  return {group,clock,reflect};
+  dressGoshoStream(p,groundAt);
+  return {group,clock};
 }

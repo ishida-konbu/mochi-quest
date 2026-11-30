@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js';
 
 const {abs,cos,sin,PI}=Math;
 const tau=PI*2;
-let shade;
+let shade,litPaper;
 export function processionLanternShade(){
   if(shade)return shade.clone();
   // Rib spacing follows the paper over the swelling belly between the lacquered collars.
@@ -37,7 +37,16 @@ export function processionLanternShade(){
   const map=new T.DataTexture(data,width,height);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
-  const paper=new T.MeshStandardMaterial({map,roughness:.94,emissive:'#ffb665',emissiveMap:map,emissiveIntensity:0});
+  const paper=new T.MeshStandardMaterial({map,color:'#a6a99f',roughness:.94,emissiveIntensity:0});
+  litPaper=paper.clone();
+  litPaper.color.set('#ffe4ac');
+  litPaper.emissive.set('#ffb665');
+  litPaper.emissiveMap=map;
+  litPaper.emissiveIntensity=1.48;
   shade=new T.Mesh(g,paper);shade.name='蛇腹の和紙と三つ米紋';
   return shade.clone();
+}
+
+export function setProcessionLanternLight(mesh,lit){
+  mesh.material=lit?litPaper:shade.material;
 }

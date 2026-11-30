@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
+import { clearWaterPigment } from './clear-water-pigment.js';
 import { createIseBridgeTorii } from './ise-shrine.js';
 import { sculpture } from './pilgrimage-pigment.js';
 import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RIVER, iseRiverHalfWidth, iseRiverLevel, iseRiverX } from './ise-landscape.js';
@@ -22,25 +23,7 @@ function waterRibbon(clock) {
   g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.setIndex(indices);g.computeVertexNormals();
-  const m=new THREE.MeshPhongMaterial({color:'#80b7ad',side:THREE.DoubleSide,
-    shininess:82,specular:'#a4c9bd',transparent:true,depthWrite:false});
-  m.onBeforeCompile=shader=>{
-    shader.uniforms.iseFlow=clock;
-    shader.vertexShader='varying vec2 streamUv;\n'+shader.vertexShader
-      .replace('#include <uv_vertex>','#include <uv_vertex>\nstreamUv=uv;');
-    shader.fragmentShader='varying vec2 streamUv; uniform float iseFlow;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        float u=streamUv.x, z=streamUv.y;
-        float wave=sin(z*2.3-iseFlow*2.8+sin(u*25.+z*.19)*.73);
-        float crossing=sin(z*1.32-iseFlow*1.39-u*19.);
-        float glint=smoothstep(.77,.995,wave*crossing);
-        float edge=smoothstep(.34,.50,abs(u-.5));
-        float shallow=1.-smoothstep(218.,253.,z);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.84,.75),.43*glint+.16*edge);
-        diffuseColor.a=(.33+.21*glint-.09*edge)*shallow;
-      `);
-  };
-  const water=new THREE.Mesh(g,m);
+  const water=new THREE.Mesh(g,clearWaterPigment(clock));
   water.name=ISE_NAME+'の清流';water.renderOrder=4;
   return water;
 }

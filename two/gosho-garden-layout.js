@@ -1,3 +1,4 @@
+import {GOSHO_FALLS_WALK} from './gosho-planting-layout.js';
 const {abs,atan2,cos,hypot,max,min,sin,PI}=Math;
 const clamp=n=>max(0,min(1,n));
 const ease=n=>{const t=clamp(n);return t*t*(3-2*t);};
@@ -38,9 +39,10 @@ export function goshoWaterAt(x,z,groundAt){
   return groundAt(x,z)<GOSHO_POND.level?GOSHO_POND.level:-Infinity;
 }
 export const GOSHO_WALKS=[
+  GOSHO_FALLS_WALK,
   {w:6.1,points:[[141,-848],[128,-848],[118,-848],[111,-848],[103,-849]]},
   {w:3.2,points:[[104,-849],[94,-849],[86,-850],[81,-852],[81,-854.55]]},
-  {w:1.62,points:[[118,-848],[113,-845],[107,-842],[102,-837],[100,-830],[96,-822],[88,-818],[82,-817],[72,-817],[62,-817.7],[55,-821],[53,-828],[53.8,-835],[57,-842],[63,-846],[73,-848],[84,-849.8]]},
+  {w:1.62,points:[[118,-848],[113,-845],[107,-842],[102,-837],[100,-830],[96,-822],[88,-818],[82,-817],[72,-817],[62,-818.65],[55,-821],[53,-828],[53.8,-835],[57,-842],[63,-846],[73,-848],[84,-849.8]]},
   {w:1.45,points:[[83.9,-817.2],[81.4,-820.7]]},
 ];
 export function distanceToWalk(x,z,walk){

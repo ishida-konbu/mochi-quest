@@ -1,9 +1,10 @@
 import * as T from './vendor/three.module.min.js';
-import { GOSHO_GATE, GOSHO_GALLERY, GOSHO_HALL, GOSHO_ROOF_GABLE, GOSHO_ROOF_HIP,
-  GOSHO_ROOF_SHOULDER, GOSHO_WALL, GOSHO_WING, goshoDeckHeight, goshoDeckRails,
+import { GOSHO_BED_LAMP, GOSHO_GATE, GOSHO_GALLERY, GOSHO_HALL, GOSHO_ROOF_GABLE, GOSHO_ROOF_HIP,
+  GOSHO_ROOF_SHOULDER, GOSHO_SCREEN_DEPTH, GOSHO_SLEEP_SCREENS, GOSHO_WALL, GOSHO_WING, goshoDeckHeight, goshoDeckRails,
   goshoGateHeight, goshoGatePoint, goshoGatePosts, goshoGateRoof, goshoHallPosts,
   goshoHallScreens, goshoRoofProfile, goshoStairPosts, goshoStairs, goshoWalls } from './gosho-layout.js';
 import { barkRoofMaterial, goshoSurface, karahafuGable, karahafuRoof, shindenGable, shindenRoof } from './gosho-roofs.js';
+import { dressGoshoBed } from './gosho-bedroom.js';
 
 const wood='#8e6949', dark='#5d4637', light='#baa078', bright='#d2af74';
 const bark='#d2c1b3', plaster='#e3cda6', silk='#a99055', copper='#b29962', bronze='#6d6956';
@@ -134,6 +135,29 @@ function drawRoof(p,f,q,deck){
   box(q.x,high+.25,q.z,crown+.69,.11,main?.33:.23,light);
 }
 
+function drawShoji(p,f,screens,deck){
+  for(const [i,screen] of screens.entries()){
+    const {x,z,width:w,height:h,yaw}=screen,c=cos(yaw),s=sin(yaw);
+    function tile(u,y,v,w,h,d,tint,mat=p.wood){
+      f.box(x+c*u+s*v,deck+y,z-s*u+c*v,w,h,d,tint,mat,yaw);
+    }
+    const paper=['#e8d9b7','#e5d8b6','#ebdfc2','#e7dabd'];
+    const frame=GOSHO_SCREEN_DEPTH-.006;
+    tile(0,h/2,0,w-.075,h-.115,.043,paper[i%paper.length],p.solid);
+    for(const side of [-1,1]){
+      tile(side*(w/2-.028),h/2,0,.056,h,frame,wood);
+      tile(0,side>0?h-.044:.044,0,w,.088,frame,dark);
+    }
+    for(const side of [-1,1]){
+      const depth=.036*side;
+      for(const u of [-.25,0,.25])tile(w*u,h/2,depth,.025,h-.12,.058,light);
+      for(let j=1;j<10;j++)
+        tile(0,h*j/10,depth,w-.043,j===3?.060:.024,.052,j===3?wood:light);
+      if(i%2===0)tile(w*.39,h*.31,.068*side,.081,.132,.008,'#746252',p.bronze);
+    }
+  }
+}
+
 function frameHall(p,f,q,deck,groundAt){
   const {part,post,box,link}=f,main=q===GOSHO_HALL,w=q.width,d=q.depth,y=deck+q.wallHeight;
   box(q.x,deck-.18,q.z,w,.27,d,dark);
@@ -161,19 +185,7 @@ function frameHall(p,f,q,deck,groundAt){
       box(x,deck-.53,q.z,.33,.36,d,wood);
     }
   }
-  for(const screen of goshoHallScreens(q)){
-    const {x,z,width,height,kind}=screen;
-    const paper=kind==='paper',stiles=paper?5:7,y=deck+height/2;
-    box(x,y,z,width,height,.083,paper?'#ecdfba':'#9a8059',paper?p.solid:p.boarding);
-    for(const side of [-1,1]){
-      box(x,y+side*(height-.10)/2,z,width+.14,.13,.19,wood);
-      box(x+side*(width-.03)/2,y,z,.12,height,.18,wood);
-    }
-    for(let j=1;j<stiles;j++)
-      box(x+width*(j/stiles-.5),y,z,.044,height,.135,wood);
-    for(let j=1;j<(paper?5:13);j++)
-      box(x,deck+height*j/(paper?5:13),z,width,.044,.141,paper?light:dark);
-  }
+  drawShoji(p,f,goshoHallScreens(q),deck);
   if(q!==GOSHO_GALLERY){
     for(const side of [-1,1]){
       const width=main?3.18:2.56,x=q.x+side*w*.232,z=q.z+d*.33;
@@ -234,14 +246,18 @@ function deckDetails(p,f,deck,groundAt){
     box(x,deck+.021,z,2.09,.042,2.88,i%2?'#a8a074':'#b7a47a',p.boarding);
     for(const side of [-1,1])box(x+side*1.035,deck+.041,z,.068,.014,2.89,'#6d725d');
   }
-  for(const x of [GOSHO_HALL.x-6.95,GOSHO_HALL.x+6.95,GOSHO_WING.x]){
-    const z=x===GOSHO_WING.x?GOSHO_WING.z-2.25:GOSHO_HALL.z-2.88;
-    part('kasa',x,deck+.20,z,.31,.28,.31,'#71634d',p.bronze);
-    box(x,deck+.53,z,.34,.42,.34,'#fff',p.lamps.shoji);
-    part('kasa',x,deck+.76,z,.36,.23,.36,bronze,p.bronze);
-    for(const u of [-.17,.17])for(const v of [-.17,.17])
-      box(x+u,deck+.54,z+v,.048,.44,.048,wood);
-    p.lamps.covered(x,deck+.57,z,.29,deck,false);
+  for(const {x,z} of [GOSHO_BED_LAMP,{x:GOSHO_HALL.x+6.95,z:GOSHO_HALL.z-2.88},
+    {x:GOSHO_WING.x,z:GOSHO_WING.z-2.25}]){
+    box(x,deck+.076,z,.45,.141,.45,'#74604a');
+    box(x,deck+.42,z,.37,.50,.37,'#fff',p.lamps.shoji);
+    box(x,deck+.702,z,.45,.075,.45,bronze,p.bronze);
+    for(const u of [-.199,.199])for(const v of [-.199,.199])
+      box(x+u,deck+.404,z+v,.045,.63,.045,wood);
+    for(const side of [-1,1]){
+      box(x,deck+.395,z+side*.204,.41,.028,.031,wood);
+      box(x+side*.204,deck+.395,z,.031,.028,.41,wood);
+    }
+    p.lamps.covered(x,deck+.43,z,.29,deck,false);
   }
 }
 
@@ -320,5 +336,7 @@ export function dressGoshoArchitecture(p,groundAt){
   drawGoshoWalls(p,frame,groundAt);
   for(const hall of [GOSHO_HALL,GOSHO_WING,GOSHO_GALLERY])frameHall(p,frame,hall,deck,groundAt);
   deckDetails(p,frame,deck,groundAt);
+  drawShoji(p,frame,GOSHO_SLEEP_SCREENS,deck);
+  dressGoshoBed(p,deck);
   drawKarahafu(p,frame,groundAt);
 }

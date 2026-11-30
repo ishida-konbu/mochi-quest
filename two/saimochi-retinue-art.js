@@ -7,7 +7,7 @@ import { surfaceGrain } from './scroll-sculpt.js';
 import { saimochiServingFloor } from './saimochi-pilgrimage.js';
 import { dressedRiceFace } from './mochi-model.js';
 import { hojichaCup, isuzuMochi } from './isuzu-mochi-art.js';
-import { processionLanternShade } from './saimochi-paper-lantern.js';
+import { processionLanternShade, setProcessionLanternLight } from './saimochi-paper-lantern.js';
 import { paintTeaStand, teaTableHeight, paintBrazier, paintIronKettle, paintHearthSlab, hearthHeight,
   teaHearth, spoutMouth, cakePositions, turns, cups, paintTravelChest, paintCarryingPole,
   paintChestLid, paintBeanStand } from './saimochi-utensils.js';
@@ -126,15 +126,21 @@ export function saimochiAttendant(i){
   return {root,setPose(q,time,chest){
     const stride=time*8.9+i*.83,wave=sin(stride)*q.pace;
     const resting=q.phase==='estate-rest',lowering=q.phase==='lowering'||q.phase==='lifting';
+    const speaking=(q.speaking??0)*(.5+.5*sin(time*4.1+i));
+    const listening=(q.listening??0)*.046*Math.sin(time*2.7+i);
+    const lanternLight=q.lantern && q.lit;
     const bend=lowering && chest ? T.MathUtils.clamp(q.y+.82-chest.y,0,.66):0;
     torso.position.y=.024*abs(wave)-bend*.77-(resting?.21:0);
-    torso.rotation.x=bend*.53+(resting?.065:0);
+    torso.rotation.x=bend*.53+(resting?.065:0)+listening+.046*speaking;
+    face.rotation.y=.035*speaking*sin(time*3.1+i);
     torso.rotation.z=.029*wave;
     torso.updateMatrix();
     torsoInverse.copy(torso.matrix).invert();
     for(const [k,side] of sideByIndex.entries()){
       const {arm,hand,palm,lantern,halo,shade}=arms[k],holdsLamp=q.side===side;
-      arm.rotation.set(holdsLamp?-.29*Number(q.lit):.25*side*wave,holdsLamp?-side*.11:0,0,'YXZ');
+      const carriedLamp=holdsLamp && q.lantern;
+      arm.rotation.set(carriedLamp?-.29*Number(lanternLight):.25*side*wave-speaking*(side===1?.52:.17),
+        carriedLamp?-side*.11:-side*.28*speaking,0,'YXZ');
       hand.position.copy(arm.position).negate();
       if(!holdsLamp && chest && (q.carrying || lowering)){
         const s=sin(chest.yaw),c=cos(chest.yaw);
@@ -147,12 +153,12 @@ export function saimochiAttendant(i){
         gripAxis.copy(grip).applyQuaternion(turnBack.copy(arm.quaternion).invert()).sub(palm).clampLength(0,.22);
         hand.position.add(gripAxis);
       }
-      lantern.visible=holdsLamp;
+      lantern.visible=carriedLamp;
       lantern.rotation.x=-arm.rotation.x+.054*cos(stride)*q.pace;
       lantern.rotation.z=-arm.rotation.z+.075*sin(stride)*q.pace;
-      shade.material.emissiveIntensity=q.lit?1.48:0;
-      halo.visible=holdsLamp && Boolean(q.lit);
-      halo.material.opacity=q.lit?.83+.10*sin(time*6.2+i):0;
+      setProcessionLanternLight(shade,carriedLamp && lanternLight);
+      halo.visible=Boolean(carriedLamp && lanternLight);
+      halo.material.opacity=halo.visible?.83+.10*sin(time*6.2+i):0;
       shoes[k].position.y=.078*Math.max(0,side*wave);
       shoes[k].position.z=resting?.14:cos(stride)*q.pace*side*.174;
       shoes[k].rotation.x=-.19*side*wave;

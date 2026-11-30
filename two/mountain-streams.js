@@ -54,7 +54,7 @@ const surveys=[
 const clamp01=t=>Math.min(1,Math.max(0,t));
 const ease=t=>{t=clamp01(t);return t*t*(3-2*t);};
 const lerp=(a,b,t)=>a+(b-a)*t;
-function resample({id,name,lip,water,riverPool=false}){
+export function surveyMountainStream({id,name,lip,water,riverPool=false}){
   const stations=[];
   let lipIndex=0;
   for(let i=0;i<water.length-1;i++){
@@ -81,7 +81,7 @@ function resample({id,name,lip,water,riverPool=false}){
   const dx=toe.x-lipStation.x,dz=toe.z-lipStation.z,run=Math.hypot(dx,dz);
   return {id,name,stations,lipIndex,toeIndex,riverPool,fall:{lip:lipStation,toe,run,fx:dx/run,fz:dz/run}};
 }
-export const MOUNTAIN_STREAMS=surveys.map(resample);
+export const MOUNTAIN_STREAMS=surveys.map(surveyMountainStream);
 
 // A streamline on the falling water, including the sheet's forward bow.
 // The painted veil and the leaves it carries share this profile from lip to toe.

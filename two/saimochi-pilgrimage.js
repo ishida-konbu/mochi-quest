@@ -6,8 +6,10 @@ import { ISE_BRIDGE_TORII } from './ise-bridge-torii-layout.js';
 import { ISE_PRAYER } from './ise-landscape.js';
 import { ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
 import { DAY_MINUTES, INITIAL_WORLD_MINUTE, SECONDS_PER_MINUTE } from './world-clock.js';
+import { inGoshoEstate } from './gosho-layout.js';
+import { SAIMOCHI_BED_TRANSITION, saimochiBedPose, saimochiBedroomRoute, saimochiEstateLeisure } from './saimochi-estate-rest.js';
 import { estateFooting, estateFootpath, SAIMOCHI_ESTATE_ARRIVAL, SAIMOCHI_ESTATE_DEPARTURE, SAIMOCHI_HOME,
-  SAIMOCHI_HOME_BINS, SAIMOCHI_HOME_ESCORT, SAIMOCHI_HOME_REST, SAIMOCHI_OX_REST } from './saimochi-estate-travel.js';
+  SAIMOCHI_HOME_BINS, SAIMOCHI_HOME_ESCORT, SAIMOCHI_OX_REST } from './saimochi-estate-travel.js';
 
 const { atan2, cos, sin, min, max, PI }=Math;
 const speed=1.65, runup=5, footSpeed=1.38, shrineYaw=ISE_SHRINE.yaw+PI;
@@ -123,8 +125,7 @@ for(const member of party){
 }
 
 const homePoint=(along,lateral=0)=>offset(SAIMOCHI_HOME,lateral,along);
-const homeSteps=homePoint(-3.72), homeSeat=[SAIMOCHI_HOME_REST.x,SAIMOCHI_HOME_REST.z];
-const homePersonRoute=estateFootpath(homeSteps,0,homeSeat);
+const homeSteps=homePoint(-3.72), homePersonRoute=saimochiBedroomRoute(homeSteps);
 const cabinetRoutes=stations.map((s,i)=>estateFootpath(homePoint(s.along),i===0?1.65:-1.65,SAIMOCHI_HOME_BINS[i],true));
 const homeMemberRoutes=party.map((member,i)=>{
   const seat=SAIMOCHI_HOME_ESCORT[i];
@@ -136,11 +137,13 @@ const homeMemberRoutes=party.map((member,i)=>{
 });
 const oxRoute=measureRoute([homePoint(3.78),[117.8,-859.1],[118.8,-861.6],[SAIMOCHI_OX_REST.x,SAIMOCHI_OX_REST.z]]);
 const homeMemberDelay=[0,0,8.5,3.4,0,0,3.6,5.1];
-const homeWalkTime=max(homePersonRoute.length/footSpeed,...cabinetRoutes.map(r=>r.length/footSpeed),
+const homeWalkTime=max(...cabinetRoutes.map(r=>r.length/footSpeed),
   ...homeMemberRoutes.flatMap((r,i)=>party[i].carrier?[]:[r.length/footSpeed+homeMemberDelay[i]]));
 const travel=SAIMOCHI_ROUTE.length/speed+runup, returnTravel=SAIMOCHI_RETURN_ROUTE.length/speed+runup;
 const down=6.4, setDown=8, pray=10, restTime=108, pivot=12;
-const homeSettle=down+homeWalkTime, homeRest=homeSettle+9;
+const homeSettle=down+homeWalkTime, homeStoreroom=homeSettle+9;
+const bedBegin=down+homePersonRoute.length/footSpeed;
+const homeRest=max(homeStoreroom,bedBegin+SAIMOCHI_BED_TRANSITION);
 const arrive=travel, walk=arrive+down;
 const partyRoutes=[approach,reverseApproach,...stations.map(s=>s.route),...party.flatMap(a=>a.route?[a.route]:[])];
 const walkTime=max(...partyRoutes.map(r=>r.length))/footSpeed;
@@ -174,7 +177,8 @@ export function saimochiItinerary(worldMinute){
   else if(minute<arrivalMinute)phase=(1+arriving/entry.ride)*travel;
   else if(minute>=returnMinute && minute<homeMinute)phase=returnStart+(minute-returnMinute)*SECONDS_PER_MINUTE/entry.returnRide*returnTravel;
   else if(minute>=homeMinute)phase=home+(minute-homeMinute)*SECONDS_PER_MINUTE;
-  return {minute,arrivalMinute,departureMinute,returnMinute,homeMinute,visit:entry.visit,
+  const nextPrepareMinute=cycle*circuit+(second?circuit+starts[0]:starts[1]);
+  return {minute,arrivalMinute,departureMinute,returnMinute,homeMinute,nextPrepareMinute,visit:entry.visit,
     visitId:Math.floor(arrivalMinute/DAY_MINUTES),phase,trip:cycle*2+Number(second)};
 }
 function tripDistance(t,length,duration) {
@@ -329,14 +333,16 @@ function estatePoses(cart){
   const back=cart.phase<0,t=back?-cart.phase:cart.phase-home;
   let person;
   if(t<down)person=stairPose(cart,back?down-t:t,back,homeSteps,estateFooting(...homeSteps));
-  else if(t<homeSettle)person=homeWalking(homePersonRoute,t,back,'estate-walk');
-  else person=homeStand(...homeSeat,SAIMOCHI_HOME_REST.yaw,'rest');
+  else if(t<bedBegin)person=homeWalking(homePersonRoute,t,back,'estate-walk');
+  else person=saimochiBedPose(t-bedBegin);
+  const leisure=!back && t>=homeRest ? saimochiEstateLeisure(t-homeRest,(cart.nextPrepareMinute-cart.minute)*SECONDS_PER_MINUTE) : null;
   const chests=stations.map((station,i)=>{
     const route=cabinetRoutes[i],onGround=t>=homeSettle+2.7;
     const p=homeWalking(route,t,back && t<homeSettle,'estate-carry');
     return {id:station.id,...p,y:p.y+carryHeight*(1-ease((t-homeSettle)/2.7)),carried:!onGround,serving:false};
   });
   const attendants=party.map((member,i)=>{
+    if(leisure)return leisure[i];
     const route=homeMemberRoutes[i],seat=SAIMOCHI_HOME_ESCORT[i];
     if(!member.carrier)return t>=homeSettle?homeStand(...seat,0,'estate-rest'):homeWalking(route,t,back,'estate-walk',down+homeMemberDelay[i]);
     const [index,end]=member.carrier,chest=chests[index];
@@ -346,7 +352,7 @@ function estatePoses(cart){
       return {...p,pace:chest.pace,hands:1,side};
     }
     if(t<homeSettle+2.7)return homeStand(...route.points[0],chest.yaw,back?'lifting':'lowering');
-    if(t<homeRest)return homeWalking(route,t,back,'estate-walk',homeSettle+2.7);
+    if(t<homeStoreroom)return homeWalking(route,t,back,'estate-walk',homeSettle+2.7);
     return homeStand(...seat,0,'estate-rest');
   });
   const oxTime=max(0,t-down);
@@ -363,7 +369,8 @@ export function saimochiPose(worldMinute,cart=carriagePose(null,0,saimochiCarria
   const chests=estate?.chests??stations.map(station=>chestPose(cart,station));
   const attendants=party.map((member,i)=>{
     const p=estate?.attendants[i]??memberPose(cart,member,chests),chest=member.carrier&&chests[member.carrier[0]];
-    return {...p,id:member.id,role:member.role,side:p.side??member.side,lit,
+    const lantern=!cart.estate && !inGoshoEstate(p.x,p.z);
+    return {...p,id:member.id,role:member.role,side:p.side??member.side,lantern,lit:lantern&&lit,
       chestId:chest?.id,carrying:p.phase==='carrying'?chest.id:null,serviceReady:p.phase==='serving'};
   });
   return {cart,person:estate?.person??personPose(cart),attendants,chests,ox:estate?.ox??null};

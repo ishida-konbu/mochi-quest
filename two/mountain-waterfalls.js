@@ -12,6 +12,7 @@ const styles={
   'kaede-spring':{splits:[-1,-.76,-.17,.56,1],notch:.039,spray:180,seed:7631,spring:true},
   maple:{splits:[-1,-.42,.37,1],notch:.116,apron:3.4,spray:145,seed:762},
   sakura:{splits:[-1,-.75,-.27,.17,.72,1],notch:.081,apron:2.3,spray:95,seed:146},
+  'gosho-stream':{splits:[-1,-.48,.27,1],notch:.052,apron:.89,spray:48,seed:855,mouthFade:2.2},
   peach:{splits:[-1,-.49,.57,1],notch:.117,apron:4.9,spray:185,seed:914},
 };
 
@@ -50,7 +51,8 @@ function surfaceGeometry(stream,style){
       for(let j=0;j<=cols;j++){
         const u=2*j/cols-1;
         const extent=u<0?left:right;
-        const fade=(i===0||i===stations.length-1?.14:1)*smooth((1-Math.abs(u))/.10);
+        const finish=style.mouthFade?smooth((lengths.at(-1)-lengths[i])/style.mouthFade):1;
+        const fade=(i===0||i===stations.length-1?.14:1)*smooth((1-Math.abs(u))/.10)*finish;
         point(a.x+u*extent*a.nx,a.y+.028,a.z+u*extent*a.nz,u,lengths[i]-lengths[lipIndex],i===lipIndex?.23:0,fade);
       }
       if(i<end)quad(row,cols);
@@ -277,9 +279,10 @@ function sprayGeometry(stream,style){
   g.setIndex(indices);g.computeBoundingSphere();g.boundingSphere.radius+=5;return g;
 }
 
-export function createMountainWaterfalls(scene,stagePaint){
+export function createMountainWaterfalls(scene,stagePaint,localStream,localWaterAt=()=>-Infinity){
   const clock={value:0},submerged={value:0},spray=sprayPigment(clock);
-  const sites=MOUNTAIN_STREAMS.map(stream=>{
+  const streams=localStream?[...MOUNTAIN_STREAMS,localStream]:MOUNTAIN_STREAMS;
+  const sites=streams.map(stream=>{
     const style=styles[stream.id],{lip}=stream.fall,root=new T.Group();
     root.name=stream.name;root.userData.waterfallId=stream.id;root.position.set(lip.x,lip.y,lip.z);
     for(const [name,part,geo,material] of [
@@ -300,7 +303,8 @@ export function createMountainWaterfalls(scene,stagePaint){
   });
   return (time,_player,camera)=>{
     clock.value=time;
-    submerged.value=camera.position.y<mountainStreamWaterAt(camera.position.x,camera.position.z)?1:0;
+    const {x,y,z}=camera.position;
+    submerged.value=y<Math.max(mountainStreamWaterAt(x,z),localWaterAt(x,z))?1:0;
     for(const {root,lip,reach,paint} of sites){
       const dx=wrapDelta(lip.x-camera.position.x),dz=wrapDelta(lip.z-camera.position.z);
       const squared=dx*dx+dz*dz;

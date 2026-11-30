@@ -1,4 +1,4 @@
-import { GOSHO_GATE, GOSHO_HALL, GOSHO_STAIR, GOSHO_VERANDA, goshoDeckHeight, goshoStairs } from './gosho-layout.js';
+import { GOSHO_GATE, GOSHO_HALL, GOSHO_STAIR, goshoDeckHeight, goshoStairs } from './gosho-layout.js';
 import { groundHeight, terrainContactHeight, terrainHeight } from './terrain.js';
 import { measureRoute } from './trade-routes.js';
 
@@ -8,7 +8,6 @@ const streetTurn=segment(12,f=>[232+8*sin(f*PI/2),-840-8*cos(f*PI/2)]);
 const street=[[140,-848],[181,-848],[214,-848],...streetTurn,[240,-828],[240,-821]];
 const {x:gateX,z:gateZ}=GOSHO_GATE;
 export const SAIMOCHI_HOME={x:112,z:gateZ-11,yaw:PI/2};
-export const SAIMOCHI_HOME_REST=GOSHO_VERANDA;
 export const SAIMOCHI_OX_REST={x:117.2,z:-863.25,yaw:2.9};
 const yardEast=segment(14,t=>{
   const u=1-t;

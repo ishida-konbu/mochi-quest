@@ -1,7 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 
-// A transparent mirror view of one scenery layer. Springs use the bather's
-// layer; the Kyoto pond uses the roof, planting and bridge along its banks.
+// Springs reflect the bather's layer into a transparent render target.
 export function planarReflection(layer,width=384,height=256){
   const mirror=new T.PerspectiveCamera(),eye=new T.Vector3(),forward=new T.Vector3();
   const up=new T.Vector3(0,1,0),clear=new T.Color();

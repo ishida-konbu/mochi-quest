@@ -34,12 +34,13 @@ test('the Gosho gate swings open at dawn and shuts at night on the same hinges e
   assert.ok(GOSHO_DOOR.top<GOSHO_GATE.head,'door volume stays below the gate arch');
 });
 
-test('both guards work the actual ring locations from the garden side before returning to their posts',()=>{
+test('both guards work the actual ring locations from the street face and stand outside through the closed night',()=>{
   for(const minute of [355,359,360,362,364,367,720,1131,1134,1136,1138,1140,1144,1146]){
     const states=goshoGateLeaves(GOSHO_GATE,minute).map(leaf=>{
       const guard=goshoGateGuardPose(GOSHO_GATE,leaf,minute);
-      assert.ok(guard.x<GOSHO_GATE.x);
-      assert.ok(distance(guard.handle,fromHinge(leaf,-leaf.side*2*leaf.halfWidth*GOSHO_DOOR.handleAlong,-.16))<1e-10);
+      if(minute===720)assert.ok(guard.x<GOSHO_GATE.x);
+      if(minute===355 || minute===1146)assert.ok(guard.x>GOSHO_GATE.x+4);
+      assert.ok(distance(guard.handle,fromHinge(leaf,-leaf.side*2*leaf.halfWidth*GOSHO_DOOR.handleAlong,.16))<1e-10);
       if([360,362,364,1136,1138,1140].includes(minute)){
         assert.equal(guard.contact,1);
         assert.ok(distance(guard,guard.handle)<.45);
@@ -48,6 +49,12 @@ test('both guards work the actual ring locations from the garden side before ret
       return guard;
     });
     assert.ok(distance(...states)>.73,'the two guards occupy separate sides of the gate');
+  }
+  for(const minute of [0,90,354,1145,1260,1439,1441,1440+1260]){
+    for(const leaf of goshoGateLeaves(GOSHO_GATE,minute)){
+      const guard=goshoGateGuardPose(GOSHO_GATE,leaf,minute);
+      assert.ok(guard.x>GOSHO_GATE.x+4 && Math.abs(guard.z-GOSHO_GATE.z)>5);
+    }
   }
   const posts=goshoGatePosts();
   for(const [start,end] of [[355,369],[1131,1145]])for(let minute=start;minute<end;minute+=.05){

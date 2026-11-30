@@ -23,6 +23,7 @@ import { createOceanShips } from './ocean-ship-art.js';
 import { dressWardShop } from './kyo-market.js';
 import { createMountainWaterfalls } from './mountain-waterfalls.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
+import { GOSHO_STREAM,goshoStreamWaterAt } from './gosho-stream-layout.js';
 import { createAutumnWaterLeaves } from './autumn-water-leaves.js';
 import { kaedeWaterRafts, kaedeRaftGLSL } from './kaede-water-pigment.js';
 import { waterbedContacts } from './waterbed-pigment.js';
@@ -923,7 +924,6 @@ class Painter {
       b = {shape, geo:this.shapes[shape], mat, shadow, skyline, extent:0, count:0, instances:new Float32Array(4*19)};
       this.groups.set(key, b);
     }
-    if(this.pondBank)b.pondBank=true;
     b.extent = Math.max(b.extent, matrix.getMaxScaleOnAxis());
     // Store the exact floats the renderer consumes, instead of retaining two
     // JS objects per roof tile, leaf or beam until the island is finished.
@@ -982,7 +982,6 @@ class Painter {
     for (const [key, batch] of this.groups) {
       const {shape,geo,mat,instances,count,shadow,extent,skyline}=batch;
       const m = new THREE.InstancedMesh(geo, mat, count);
-      if(batch.pondBank)m.layers.enable(4);
       let index=0;
       const treeSlots=new Map();
       // Interleave sprays so a distant batch can draw two in every five
@@ -1952,10 +1951,8 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const water = makeWater(scene, art, atmosphere.panorama, atmosphere.winterWash);
   const painter = new Painter(landGroup, paper, art);
   painter.lamps=createLampCollection(painter);
-  painter.pondBank=true;
   dressGoshoArchitecture(painter,terrainContactHeight);
   const garden=createGoshoGarden(painter,art,terrainContactHeight);
-  painter.pondBank=false;
   scene.add(garden.group);
   const updateGosho=createGoshoHousehold(scene,stageRoutePaint);
   dressIseForestLanterns(painter,terrainContactHeight);
@@ -2002,7 +1999,8 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   scene.add(iseShrine,iseRiver.group);
   dressRyugu(painter);
   yield;
-  const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint);
+  const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint,GOSHO_STREAM,
+    (x,z)=>goshoStreamWaterAt(x,z,terrainContactHeight));
   const updateWaterLeaves=createAutumnWaterLeaves(scene);
   const updateLake=createLakeShore(scene,art);
   const updateWaterbed=createWaterbedGarden(scene,scene.userData.waterClock,art,bottomContacts);
@@ -2101,7 +2099,6 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
     regionalNpcPenetration:(...args)=>regionalPeople?.penetration(...args)??0,
     setLivingWorld(w,book){regionalWorld=w;regionalPeople??=createRegionalPeople(scene,book,stageRoutePaint);homestead.setLivingWorld(w);},
     setConstructionSite:homestead.setConstructionSite,
-    reflectGarden:(renderer,camera,time)=>garden.reflect(renderer,scene,camera,time,profile.detailScale>1),
     updateBathFruits:homestead.updateBathFruits,
     setOccupiedBed:homestead.setOccupiedBed,
     getBedRoof:homestead.getBedRoof,

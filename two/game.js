@@ -1,4 +1,7 @@
-import { GOSHO_GATE,inGoshoEstate } from './gosho-layout.js';
+import { GOSHO_GATE,GOSHO_HALL_ENTRY,goshoDeckHeight,goshoSleepRoomObstacle,inGoshoEstate } from './gosho-layout.js';
+import { GOSHO_GARDEN_TREES } from './gosho-planting-layout.js';
+import { goshoStreamRockObstacle } from './gosho-stream-layout.js';
+import { woodContact } from './wood-contacts.js';
 import { ISE_ARRIVAL } from './ise-shrine-layout.js';
 import { saimochiPose } from './saimochi-pilgrimage.js';
 import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
@@ -47,7 +50,7 @@ import { makeScrollResidents, updateScrollResident } from './scroll-encounters.j
 import { SCROLL_FAUNA, makeScrollFauna, moveScrollFauna } from './scroll-fauna.js';
 import { SEA_SPECIES, retiredSeaIds, makeRyuguResidents, updateRyuguResident } from './ryugu-residents.js';
 import { RYUGU, PALACE_BED, palacePoint, palaceInteriorAt, boardingHeightAt } from './ryugu-layout.js';
-import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, landholdingRegionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
+import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, timberWood, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, landholdingRegionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
 
 import { POUNDING, POUNDING_CREW } from './festival.js';
 import { relocateTodaijiPosition } from './terrain.js';
@@ -288,6 +291,30 @@ function restoreGateVisitor(p,edition) {
       return {...p,z:RASHOMON.z+wall.z+(v<wall.z?-1:1)*(wall.d/2+.34)};
   }
   return p;
+}
+
+function goshoLandscapeObstacle(x,z,feet,radius,body){
+  if(goshoStreamRockObstacle(x,z,feet,radius,body,terrainContactHeight))return true;
+  return GOSHO_GARDEN_TREES.some(tree=>{
+    const wood=timberWood(tree);
+    return wood && woodContact(wood,x,z,radius,feet+.001,feet+body,'top')>feet+.001;
+  });
+}
+
+function clearedGoshoGround(x,z,radius,body,time){
+  const before=terrainContactHeight(x,z);
+  for(const distance of [.8,1.3,2,3,4.5,6.5,9,13]){
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,nx=x+Math.cos(a)*distance,nz=z+Math.sin(a)*distance;
+      if(!inGoshoEstate(nx,nz,-.6))continue;
+      const y=terrainContactHeight(nx,nz);
+      if(Math.abs(y-before)<=Math.max(.75,distance*.75) &&
+         y>waterSurfaceAt(nx,nz,time,y)+.10 && !staticVolumeAt(nx,nz,y+.025,radius,body,true))
+        return {x:nx,z:nz,y};
+    }
+  }
+  const gate={x:GOSHO_GATE.x+7,z:GOSHO_GATE.z};
+  return {...gate,y:terrainContactHeight(gate.x,gate.z)};
 }
 
 // Walkers, bathers and roof climbers travel with their old neighbourhood.
@@ -1840,15 +1867,28 @@ function openGame(snapshot) {
       // A previous traveller may occupy the new wall or a shut door. Preserve
       // free positions (including flight) and return blocked bodies to the road.
       if(inGoshoEstate(player.x,player.z,5)){
-        const y=Math.max(feet,terrainContactHeight(player.x,player.z))+player.h;
-        const blocked=staticVolumeAt(player.x,player.z,y,bodyRadius(),bodyHeight(),true);
-        const door=Math.abs(player.x-GOSHO_GATE.x)<4.7 && Math.abs(player.z-GOSHO_GATE.z)<4.4 &&
-          propOverlap(player.x,player.z,y,bodyHeight(),bodyRadius())>0;
+        const {x,z}=player,y=Math.max(feet,terrainContactHeight(x,z))+player.h;
+        const radius=bodyRadius(),body=bodyHeight(),blocked=staticVolumeAt(x,z,y,radius,body,true);
+        const door=Math.abs(x-GOSHO_GATE.x)<4.7 && Math.abs(z-GOSHO_GATE.z)<4.4 &&
+          propOverlap(x,z,y,body,radius)>0;
         if((data.version<19 && blocked) || door){
           player.x=GOSHO_GATE.x+7;player.z=GOSHO_GATE.z;
           feet=terrainContactHeight(player.x,player.z);
           player.h=player.vy=0;player.grounded=true;
           if(p.mount==='turtle')t={...t,x:player.x,z:player.z,homeX:player.x,homeZ:player.z};
+        }else if(blocked){
+          const deck=goshoDeckHeight(terrainContactHeight);
+          const inside=goshoSleepRoomObstacle(x,z,y,deck,radius,body);
+          const landed=p.grounded && p.h<.02 && !(p.diveDepth>0) && y>waterSurfaceAt(x,z,data.time,y);
+          let at;
+          if(inside)at={...GOSHO_HALL_ENTRY,y:deck};
+          else if(landed && goshoLandscapeObstacle(x,z,y,radius,body))
+            at=clearedGoshoGround(x,z,radius,body,data.time);
+          if(at){
+            Object.assign(player,{x:at.x,z:at.z,h:0,vx:0,vy:0,vz:0,speed:0,grounded:true});
+            feet=at.y;
+            if(p.mount==='turtle')t={...t,x:at.x,z:at.z,homeX:at.x,homeZ:at.z};
+          }
         }
       }
       // A visitor saved in the old square can be inside the new plaster

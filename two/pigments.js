@@ -175,16 +175,24 @@ export function meadowMaterial(art, clock={value:0}, contacts=waterbedContacts()
         ground=mix(ground,snow,snowCover*(1.-.39*ledge));
         if(field.x>33. && field.x<128. && field.y> -884. && field.y< -812.){
           vec2 edge=min(field-vec2(33.,-884.),vec2(128.,-812.)-field);
-          float turf=smoothstep(0.,3.,min(edge.x,edge.y))*smoothstep(-858.,-851.,field.y);
+          // The waterfall side has a shaded moss floor. Keep the turning
+          // court open and gradually meet the original mountain soil at the wall.
+          float hillGarden=(1.-smoothstep(55.,68.,field.x))*smoothstep(-882.,-872.,field.y);
+          float sideGarden=smoothstep(116.,123.,field.x);
+          float turf=smoothstep(.5,3.,min(edge.x,edge.y))*max(max(hillGarden,sideGarden),smoothstep(-857.,-849.,field.y));
           float speckle=.58*groundWash(field*.46)+.42*groundWash(field*1.14+.7);
-          vec3 lawn=mix(vec3(.171,.224,.111),vec3(.355,.402,.208),speckle);
+          float moss=clamp(hillGarden*.80+.63*sideGarden+.20*groundWash(field*.22),0.,1.);
+          float tufts=texture2D(woodFloor,field*.72).g;
+          vec3 lawn=mix(vec3(.116,.222,.079),vec3(.321,.424,.199),speckle);
+          vec3 shaded=mix(vec3(.088,.186,.086),vec3(.239,.367,.138),speckle);
+          lawn=mix(lawn,shaded*(.82+.42*tufts),moss);
           vec2 shore=(field-vec2(77.,-831.))/vec2(18.4,9.45);
           float angle=atan(shore.y,shore.x);
           float radial=length(shore)/(1.+.115*sin(3.*angle+.35)+.063*cos(5.*angle-.38)+.04*sin(2.*angle-.68));
           float shoal=(1.-smoothstep(.98,1.105,radial))*smoothstep(.41,.99,length((field-vec2(74.8,-829.8))/vec2(3.52,2.48)));
           vec3 silt=mix(vec3(.176,.203,.149),vec3(.38,.36,.28),smoothstep(.65,1.,radial));
           lawn=mix(lawn,silt,shoal);
-          ground=mix(ground,lawn*(.80+.31*luma)*(1.-.26*mark.r),turf*(.74+.13*speckle));
+          ground=mix(ground,lawn*(.80+.31*luma)*(1.-.26*mark.r),turf*(.86+.08*speckle));
         }
         vec2 islet=field-vec2(${LAKE_ISLET.x}.,${LAKE_ISLET.z}.);
         if(all(lessThan(abs(islet),vec2(17.,13.))) && inkPoint.y>-.5){

@@ -14,7 +14,12 @@ export const GOSHO_WING={x:105.05,z:-874.2,width:12.6,depth:10.1,
 export const GOSHO_GALLERY={x:96.03,z:-874.12,width:5.46,depth:3.76,
   roofWidth:7.14,roofDepth:5.35,wallHeight:3.02,rise:1.2};
 export const GOSHO_STAIR={x:81,front:-854.3,back:-862.8,width:6.6};
+export const GOSHO_HALL_ENTRY={x:GOSHO_STAIR.x,z:GOSHO_STAIR.back-1.15};
 export const GOSHO_WALL={base:1.08,core:.78,cap:1.42,stone:.73,eave:3.25,rise:.48};
+export const GOSHO_BED={x:72.5,z:-873.8,yaw:0,width:2.04,depth:2.76,top:.24,pillowZ:-874.86};
+export const GOSHO_BEDSIDE={x:72.5,z:-871.75};
+export const GOSHO_BED_LAMP={x:75.33,z:-874.91};
+export const GOSHO_SCREEN_DEPTH=.147;
 
 export function inGoshoEstate(x,z,pad=0){
   const b=GOSHO_BOUNDS;
@@ -143,15 +148,55 @@ export function goshoRoofProfile(u,v,gabled=true){
     GOSHO_ROOF_HIP+(1-GOSHO_ROOF_HIP)*(1-v/GOSHO_ROOF_SHOULDER)**1.15 : hip;
 }
 
+function shoji(x,z,X,Z,height){
+  const span=Math.hypot(X-x,Z-z),count=ceil(span/1.48);
+  return Array.from({length:count},(_,i)=>{
+    const t=(i+.5)/count;
+    return {x:x+(X-x)*t,z:z+(Z-z)*t,width:span/count,height,yaw:x===X?Math.PI/2:0};
+  });
+}
+
+const mainScreens=[
+  ...shoji(70.1,-876.35,91.9,-876.35,3.03),   // rear and west exterior
+  ...shoji(70.1,-876.35,70.1,-866.50,3.03),
+  ...shoji(91.9,-872.24,91.9,-866.50,3.03),  // east, past the gallery opening
+  ...shoji(70.1,-866.50,77.55,-866.50,3.03), // wide central garden portal
+  ...shoji(84.45,-866.50,91.9,-866.50,3.03),
+];
+const wingScreens=[
+  ...shoji(100.05,-877.83,110.05,-877.83,2.66),
+  ...shoji(110.05,-877.83,110.05,-870.63,2.66),
+  ...shoji(100.05,-872.24,100.05,-870.63,2.66),
+  ...shoji(100.05,-870.63,103.4,-870.63,2.66),
+  ...shoji(106.7,-870.63,110.05,-870.63,2.66),
+];
+// A smaller room inside the western bay. The two leaves at the foot are
+// drawn aside, leaving a doorway and a direct view from the inner aisle.
+export const GOSHO_SLEEP_SCREENS=[
+  ...shoji(70.1,-875.68,76.46,-875.68,2.57),
+  ...shoji(76.46,-875.68,76.46,-872.53,2.57),
+  ...shoji(70.1,-870.58,71.52,-870.58,2.57),
+];
+
 export function goshoHallScreens(q){
-  if(q===GOSHO_GALLERY)return [];
-  const w=q===GOSHO_HALL?3.22:2.86,d=q===GOSHO_HALL?4.76:3.63;
-  const main=q===GOSHO_HALL;
-  return [
-    ...[-1,0,1].map(i=>({x:q.x+i*w,z:q.z-d,width:w-.15,height:2.80,yaw:0,kind:'paper'})),
-    ...[-1,1].map(i=>({x:q.x+i*(main?9.16:4.95),z:q.z+d,
-      width:main?3.0:2.74,height:2.75,yaw:0,kind:'shutter'})),
-  ];
+  if(q===GOSHO_HALL)return mainScreens;
+  if(q===GOSHO_WING)return wingScreens;
+  return [];
+}
+
+const allScreens=[...mainScreens,...wingScreens,...GOSHO_SLEEP_SCREENS];
+
+export function goshoSleepRoomObstacle(x,z,feet,deck,radius,body){
+  if(feet+body<=deck || feet>=deck+3.03)return false;
+  function touches(q,w,d,h){
+    if(feet>=deck+h)return false;
+    const dx=abs(x-q.x),dz=abs(z-q.z);
+    const u=q.yaw?dz:dx,v=q.yaw?dx:dz;
+    return max(0,u-w/2)**2+max(0,v-d/2)**2<radius*radius;
+  }
+  const b=GOSHO_BED;
+  return allScreens.some(q=>touches(q,q.width,GOSHO_SCREEN_DEPTH,q.height)) ||
+    touches(b,b.width,b.depth,b.top) || touches(GOSHO_BED_LAMP,.46,.46,.74);
 }
 
 export function goshoGatePosts(){
@@ -181,8 +226,13 @@ export function goshoArchitectureSolids(put,groundAt){
     for(const [x,z,r] of goshoHallPosts(q))
       box(x,z,r*2,r*2,0,groundAt(x,z)-.22,y,'oval');
     for(const leaf of goshoHallScreens(q))
-      box(leaf.x,leaf.z,leaf.width,.14,leaf.yaw,deck,deck+leaf.height);
+      box(leaf.x,leaf.z,leaf.width,GOSHO_SCREEN_DEPTH,leaf.yaw,deck,deck+leaf.height);
   }
+  for(const leaf of GOSHO_SLEEP_SCREENS)
+    box(leaf.x,leaf.z,leaf.width,GOSHO_SCREEN_DEPTH,leaf.yaw,deck,deck+leaf.height);
+  const bed=GOSHO_BED,lamp=GOSHO_BED_LAMP;
+  box(bed.x,bed.z,bed.width,bed.depth,bed.yaw,deck,deck+bed.top,'floor',true);
+  box(lamp.x,lamp.z,.46,.46,0,deck,deck+.74);
   for(const r of goshoDeckRails())
     box(r.x,r.z,r.length,.17,r.yaw,deck+.10,deck+.89);
   const steps=goshoStairs(groundAt,deck);

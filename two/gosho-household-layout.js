@@ -36,19 +36,23 @@ export function goshoGateLeaves(gate,worldMinute){
 export function goshoGateGuardPose(gate,leaf,worldMinute){
   const minute=minuteOfDay(worldMinute),{side,yaw}=leaf;
   const start=minute<(dawn+dusk)/2?dawn:dusk-swing;
-  const approach=ease((minute-start+guardWalk)/guardWalk);
-  const retire=ease((start+swing+guardWalk-minute)/guardWalk);
-  const contact=approach*retire;
-  const opening=goshoGateOpenness(worldMinute);
-  const effort=contact>0?max(4*approach*(1-approach),4*retire*(1-retire),
-    2.24*opening*(1-opening)):0;
-  const handle=point(leaf.hinge.x,leaf.hinge.z,yaw,-side*2*leaf.halfWidth*GOSHO_DOOR.handleAlong,-.16);
-  const along=.22+.085*opening**2, back=.32;
-  const grip=point(handle.x,handle.z,yaw,-side*along,-back);
-  const post=point(gate.x,gate.z,gate.yaw,side*5.65,-5.2);
-  const gripYaw=atan2(handle.x-grip.x,handle.z-grip.z)-asin(.244/hypot(along,back));
-  return {x:mix(post.x,grip.x,contact),z:mix(post.z,grip.z,contact),
-    yaw:turn(gate.yaw,gripYaw,contact),contact,pace:effort,handle};
+  const opening=start===dawn,after=minute>start+swing;
+  const inside=opening ? after : minute<start;
+  const t=minute<start ? (minute-start+guardWalk)/guardWalk : (start+swing+guardWalk-minute)/guardWalk;
+  const progress=clamp(t),v=inside?-5.2:5.0;
+  const post=point(gate.x,gate.z,gate.yaw,side*5.65,v);
+  const elbow=point(gate.x,gate.z,gate.yaw,side*2.18,v);
+  // Work the ring on the street face. As the door folds inward, this
+  // leaves the guard beside the open aisle and clear of the stone piers.
+  const handle=point(leaf.hinge.x,leaf.hinge.z,yaw,-side*2*leaf.halfWidth*GOSHO_DOOR.handleAlong,.16);
+  const grip=point(handle.x,handle.z,yaw,-side*.24,.34);
+  const gripYaw=atan2(handle.x-grip.x,handle.z-grip.z)-asin(.244/hypot(.24,.34));
+  const contact=ease((progress-.82)/.18),first=progress<.40;
+  const a=first?post:elbow,b=first?elbow:grip;
+  const step=ease(first?progress/.40:(progress-.40)/.60);
+  const yawWalk=atan2(b.x-a.x,b.z-a.z)+(after?PI:0);
+  const facing=turn(turn(gate.yaw,yawWalk,ease(progress/.12)),gripYaw,ease((progress-.76)/.24));
+  return {x:mix(a.x,b.x,step),z:mix(a.z,b.z,step),yaw:facing,contact,handle};
 }
 
 export const GOSHO_LAWN={x:112,z:-831,width:4.60,depth:6.0};

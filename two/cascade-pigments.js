@@ -35,6 +35,7 @@ export function currentPigment(stream,clock,submerged){
   const water=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,transparent:true,depthWrite:true});
   if(stream.id==='kaede-spring'||stream.id==='maple')water.defines={KAEDE_AUTUMN:1};
   if(stream.id==='kaede-spring')water.defines.KAEDE_SHIMIZU=1;
+  if(stream.id==='gosho-stream')water.defines={GOSHO_GARDEN:1};
   water.forceSinglePass=true;
   water.onBeforeCompile=shader=>{
     shader.uniforms.jetContacts=jetContacts;
@@ -188,6 +189,13 @@ export function currentPigment(stream,clock,submerged){
       #endif
       diffuseColor.rgb=col;
       diffuseColor.a=fade*mix(.79-.35*edge,veilAlpha,fall);
+      #ifdef GOSHO_GARDEN
+        // The narrow garden channel shows the bed through most of its run.
+        // Near the rock face the same falling water retains its wash of foam.
+        float quiet=(1.-fall)*(1.-clamp(foam,0.,1.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.223,.395,.338),.37*quiet);
+        diffuseColor.a*=1.-.41*quiet;
+      #endif
       #ifdef KAEDE_SHIMIZU
         diffuseColor.a*=1.-.44*pool*(1.-fall);
       #endif
