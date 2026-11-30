@@ -71,6 +71,11 @@ for(const station of stations){
     [local(station.lane*4,27.8),station.pad]);
   station.routeYaw=bearing(station.route.points.at(-2),station.pad);
 }
+// Repeated visits leave a little bare earth for the lowered poles, serving boards and hot coals.
+export function onSaimochiServingPad(x,z,leafReach=0) {
+  return stations.some(({pad})=>Math.abs(x-pad[0])<2+leafReach && Math.abs(z-pad[1])<2+leafReach &&
+    (x-pad[0])**2+(z-pad[1])**2 < (1.9+leafReach)**2);
+}
 // A serving set is level, but each support meets the sloping ground at its own footprint.
 export function saimochiServingFloor(id) {
   const station=stations.find(s=>s.id===id);

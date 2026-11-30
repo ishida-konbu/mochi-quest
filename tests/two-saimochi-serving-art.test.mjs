@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Texture, TextureLoader, Vector3 } from '../two/vendor/three.module.min.js';
 import { saimochiChest } from '../two/saimochi-retinue-art.js';
-import { saimochiServingFloor } from '../two/saimochi-pilgrimage.js';
+import { onSaimochiServingPad, saimochiPose, saimochiServingFloor } from '../two/saimochi-pilgrimage.js';
 
 function serving(t) {
   t.mock.method(TextureLoader.prototype,'load',()=>new Texture());
@@ -85,4 +85,14 @@ test('when the chest is open, steam rises from the turned spout and the carrying
   assert.equal(display.visible,false);
   assert.ok(Math.abs(lid.rotation.x)<1e-8);
   assert.ok(bounds(shaft).max.z>1,'the closed chest carries its shaft again');
+});
+
+test('roadside vegetation leaves the occupied serving area clear to the ends of its leaves',()=>{
+  const stations=saimochiPose(9*60).chests;
+  for(const pad of stations){
+    assert.ok(pad.serving);
+    assert.ok(onSaimochiServingPad(pad.x+1.65,pad.z+.85));
+    assert.ok(onSaimochiServingPad(pad.x+2.22,pad.z,.4));
+    assert.equal(onSaimochiServingPad(pad.x+2.7,pad.z,.4),false);
+  }
 });

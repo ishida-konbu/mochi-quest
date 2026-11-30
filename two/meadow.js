@@ -1,3 +1,4 @@
+import { onSaimochiServingPad } from './saimochi-pilgrimage.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ISE_RENEWAL, onIseRenewalPlot } from './ise-landscape.js';
 import { ISE_COURT, ISE_HALLS, ISE_SHRINE } from './ise-shrine-layout.js';
@@ -88,7 +89,7 @@ export function createMeadow(scene,objects,coarse,residents) {
     const positions=[],habits=[],tints=[];let low=Infinity,high=-Infinity;
     visitMeadowTile(ci,cj,clearings,(x,y,z,w,h,angle,plate,shade,hue)=>{
       const cover=renewalCover(x,z);
-      if(!cover)return;
+      if(!cover || onSaimochiServingPad(x,z,w*.5+.15*h))return;
       positions.push(x-x0,y,z-z0);habits.push(w*cover,h*cover,angle,plate);tints.push(shade,hue);
       low=Math.min(low,y);high=Math.max(high,y+h*cover);
     });
