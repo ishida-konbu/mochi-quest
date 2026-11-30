@@ -1,7 +1,7 @@
 // Opt-in, bounded Poly Haven intake. Nothing is downloaded by the game or build.
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, rename, rm, realpath, stat } from 'node:fs/promises';
-import { resolve, join, relative, isAbsolute } from 'node:path';
+import { resolve, join, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 export const pilots=Object.freeze({
  hinoki_planks:{title:'Hinoki Planks',authors:['Charlotte Baglioni'],widthM:1.9},
@@ -41,7 +41,7 @@ async function acquire(id,vault){
   const root=fileURLToPath(new URL('../../',import.meta.url));
   // Require an existing vault and resolve symlinks before checking containment.
   const target=await realpath(resolve(vault)), repo=await realpath(root);
-  const rel=relative(repo,target);if(!rel||(!rel.startsWith('..')&&!isAbsolute(rel)))throw Error('Vault must be outside game repository');
+  const rel=relative(repo,target);if(!rel||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)))throw Error('Vault must be outside game repository');
   const dest=join(target,'polyhaven-'+id);
   if(await stat(dest).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;}))throw Error('Existing intake is immutable; use another vault or inspect existing evidence');
   const get=url=>fetch(url,{headers:{'User-Agent':userAgent},redirect:'error',signal:AbortSignal.timeout(45000)});

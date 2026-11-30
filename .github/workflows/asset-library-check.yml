@@ -36,7 +36,24 @@ jobs:
         with:
           node-version: '22'
       - name: Acquire one 1k material into ephemeral vault
+        id: intake
         run: |
-          vault=$(mktemp -d)
-          trap 'rm -rf "$vault"' EXIT
+          vault=$(mktemp -d "$RUNNER_TEMP/mochi-pilot.XXXXXX")
+          echo "vault=$vault" >> "$GITHUB_OUTPUT"
           node tools/asset-library/pilot.mjs hinoki_planks "$vault"
+      - name: Prepare WebP candidate and verify data pixels
+        run: node tools/asset-library/prepare-pilot.mjs "${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks"
+      - name: Preserve only candidate maps and receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hinoki-pilot-webp-candidate
+          path: ${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks/prepared/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Smoke actual material comparison in headless Chrome
+        run: node tools/asset-library/browser-smoke.mjs "${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks/prepared"
+      - name: Clean temporary source and derivative files
+        if: always() && steps.intake.outputs.vault != ''
+        env:
+          VAULT: ${{ steps.intake.outputs.vault }}
+        run: rm -rf -- "$VAULT"
