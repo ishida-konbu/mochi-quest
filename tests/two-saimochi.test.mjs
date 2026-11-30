@@ -4,7 +4,7 @@ import { ISE_BRIDGE, ISE_PRAYER, inIseSanctum, onIseBridge } from '../two/ise-la
 import { ISE_BRIDGE_TORII, iseBridgeToriiPoint } from '../two/ise-bridge-torii-layout.js';
 import { ISE_SHRINE } from '../two/ise-shrine-layout.js';
 import { SAIMOCHI_CARRY_SPAN, SAIMOCHI_PARK, SAIMOCHI_REST, SAIMOCHI_ROUTE, SAIMOCHI_TIMES,
-  saimochiCarriagePose, saimochiPose } from '../two/saimochi-pilgrimage.js';
+  saimochiCarriagePose, saimochiItinerary, saimochiPose } from '../two/saimochi-pilgrimage.js';
 import { nearRoad, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from '../two/terrain.js';
 import { OX_HITCH, carriagePose } from '../two/traveller-positions.js';
 import { DAY_MINUTES, SECONDS_PER_MINUTE } from '../two/world-clock.js';
@@ -15,10 +15,10 @@ const xy=q=>[q.x,q.z];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 test('the procession alternates morning and 22:00 arrivals with complete trips back to Kyoto', ()=>{
-  const start=saimochiCarriagePose(at(0));
+  const start=saimochiCarriagePose(saimochiItinerary(morning).departureMinute);
   assert.ok(start.z<-750);
   assert.ok(SAIMOCHI_ROUTE.points.some(([x,z])=>Math.hypot(x-290,z-182)<.01));
-  assert.ok(SAIMOCHI_ROUTE.points.slice(0,-1).every(([x,z])=>nearRoad(x,z,1)));
+  assert.ok(SAIMOCHI_ROUTE.points.slice(0,-1).every(([x,z])=>x<=140 && z===-848 || x<140 && z<-838 && z>-868 || nearRoad(x,z,1)));
   assert.ok(SAIMOCHI_ROUTE.points.every(([x,z])=>!onIseBridge(x,z)));
   assert.ok(saimochiCarriagePose(at(t.arrive-1)).pace<saimochiCarriagePose(at(t.arrive-9)).pace);
   for (const [minute,visit,index] of [[morning,'morning',0],[night,'night',1],
@@ -32,7 +32,7 @@ test('the procession alternates morning and 22:00 arrivals with complete trips b
     assert.equal(arrived.person.phase,'dismount');
     assert.equal(saimochiPose(minute-.1).cart.moving,true);
     assert.ok(arrived.attendants.every(a=>a.lit===(visit==='night')));
-    assert.deepEqual(xy(saimochiCarriagePose(at(t.home+.01,minute))),xy(start));
+    assert.deepEqual(xy(saimochiCarriagePose(arrived.cart.homeMinute+.01)),xy(start));
   }
 });
 

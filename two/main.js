@@ -1560,6 +1560,7 @@ function settingsForLighting() {
   scene.add(bounce, sun, sun.target);
 }
 function drawScene() {
+  world.reflectGarden(renderer,camera,photoMode?photoTime:state.time);
   world.updateBathFruits(actors?.riceBody);
   bathReflection(p, photoMode ? photoTime : state.time, camera);
   const focusDistance = photoMode ? Math.max(0.3, camera.position.distanceTo(aim) - 0.55) : 0;

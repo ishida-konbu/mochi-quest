@@ -1,3 +1,4 @@
+import {planarReflection} from './planar-reflection.js';
 import { bathPools,poolLip } from './bath-places.js';
 import { rillPoint } from './suzuri-basin-plan.js';
 import { addBathLeaves } from './bath-leaves.js';
@@ -218,12 +219,7 @@ function placeWater(parent,rx,rz,level,site,waterWash,pool){
 // pool through image-based lighting. The small transparent target is created
 // on the first bath and shared by every spring in the village.
 export function createBathReflection(renderer, scene, hero) {
-  const mirror = new T.PerspectiveCamera(),
-    eye = new T.Vector3(),
-    fwd = new T.Vector3();
-  const skyColor = new T.Color(),
-    up = new T.Vector3(0, 1, 0);
-  let target;
+  const reflection=planarReflection(3);
   hero.traverse((part) => part.layers.enable(3));
   scene.traverse((part) => {
     if (part.isLight) part.layers.enable(3);
@@ -232,40 +228,14 @@ export function createBathReflection(renderer, scene, hero) {
     uniforms.poolTime.value = time;
     uniforms.occupied.value = player.bathPose?.wet ? 1 : 0;
     if (!uniforms.occupied.value) return;
-    if (!target) {
-      target = new T.WebGLRenderTarget(384, 256, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-      uniforms.reflected.value = target.texture;
-    }
     const waterY = player.bathWaterY;
     const bath=player.bathPose;
     uniforms.poolCenter.value.set(bath.x,bath.z);
     uniforms.poolForward.value.set(Math.sin(hero.rotation.y),Math.cos(hero.rotation.y));
     const g=T.MathUtils.lerp(player.buffs.full>0?1.28:1,.90,bath.kettle?bath.settle:0);
     uniforms.floatSize.value.set(g*(.82+1.09*bath.melt),g*(.83+.05*bath.recline));
-    const clearAlpha = renderer.getClearAlpha(),
-      bg = scene.background;
-    const autoShadow = renderer.shadowMap.autoUpdate,
-      last = renderer.getRenderTarget();
-    renderer.getClearColor(skyColor);
-    mirror.copy(camera);
-    mirror.layers.set(3);
-    eye.copy(camera.position);
-    eye.y = 2 * waterY - eye.y;
-    camera.getWorldDirection(fwd);
-    fwd.y *= -1;
-    mirror.position.copy(eye);
-    mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(up);
-    mirror.lookAt(eye.add(fwd));
-    mirror.updateMatrixWorld();
-    uniforms.reflectionVP.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
-    scene.background = null;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(0, 0);
-    renderer.render(scene, mirror);
-    renderer.setRenderTarget(last);
-    renderer.setClearColor(skyColor, clearAlpha);
-    renderer.shadowMap.autoUpdate = autoShadow;
-    scene.background = bg;
+    reflection.draw(renderer,scene,camera,waterY);
+    uniforms.reflected.value=reflection.texture.value;
+    uniforms.reflectionVP.value.copy(reflection.projection.value);
   };
 }

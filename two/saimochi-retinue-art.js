@@ -125,10 +125,10 @@ export function saimochiAttendant(i){
 
   return {root,setPose(q,time,chest){
     const stride=time*8.9+i*.83,wave=sin(stride)*q.pace;
-    const lowering=q.phase==='lowering'||q.phase==='lifting';
+    const resting=q.phase==='estate-rest',lowering=q.phase==='lowering'||q.phase==='lifting';
     const bend=lowering && chest ? T.MathUtils.clamp(q.y+.82-chest.y,0,.66):0;
-    torso.position.y=.024*abs(wave)-bend*.77;
-    torso.rotation.x=bend*.53;
+    torso.position.y=.024*abs(wave)-bend*.77-(resting?.21:0);
+    torso.rotation.x=bend*.53+(resting?.065:0);
     torso.rotation.z=.029*wave;
     torso.updateMatrix();
     torsoInverse.copy(torso.matrix).invert();
@@ -154,7 +154,7 @@ export function saimochiAttendant(i){
       halo.visible=holdsLamp && Boolean(q.lit);
       halo.material.opacity=q.lit?.83+.10*sin(time*6.2+i):0;
       shoes[k].position.y=.078*Math.max(0,side*wave);
-      shoes[k].position.z=cos(stride)*q.pace*side*.174;
+      shoes[k].position.z=resting?.14:cos(stride)*q.pace*side*.174;
       shoes[k].rotation.x=-.19*side*wave;
     }
   }};

@@ -1,3 +1,4 @@
+import { GOSHO_GATE } from './gosho-layout.js';
 import { BUILD_MODULES } from './living-build-state.js';
 import { LIVING_SITES } from './living-sites.js';
 import { REST_SITES } from './rest-sites.js';
@@ -41,6 +42,7 @@ export function atlasDestinations(state) {
     places.push({id:'wayside-'+(site.id || site.name),x:site.x,z:site.z,kind:site.kind,region:nearest(site).id,name:site.name,glyph,category});
   }
   const landmarks = [
+    ['gosho', {x:GOSHO_GATE.x+7,z:GOSHO_GATE.z}, '御所', '御', '邸宅'],
     ['ise-bridge', ISE_BRIDGE, '餅宮の木橋', '橋', '橋'],
     ['ise-renewal', ISE_RENEWAL, '式年遷宮の跡', '跡', '旧跡'],
     ['kiyomizu', KIYOMIZU, KIYOMIZU.name, '清', '寺院'], ['court', COURT, COURT.name, '裁', '評定所'],

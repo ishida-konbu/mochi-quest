@@ -104,13 +104,13 @@ export function createSaimochiPilgrimage(scene,stagePaint){
     const pilgrim=saimochiFigure();
     const attendants=Array.from({length:8},(_,i)=>saimochiAttendant(i));
     const chests=['refreshments','beans'].map(id=>saimochiChest(id,steamClock));
-    const roots=[cart,pilgrim.root,...attendants.map(a=>a.root),...chests.map(c=>c.root)];
+    const roots=[cart,ox.root,pilgrim.root,...attendants.map(a=>a.root),...chests.map(c=>c.root)];
     model={cart,wheels,ox,steps,pilgrim,attendants,chests,roots};
     return model;
   }
   return (time,player)=>{
     const q=saimochiCarriagePose(player.worldMinute),dx=wrapDelta(q.x-player.x),dz=wrapDelta(q.z-player.z);
-    const range=hypot(dx,dz),atShrine=q.phase>=SAIMOCHI_TIMES.arrive && q.phase<SAIMOCHI_TIMES.turnCart;
+    const range=hypot(dx,dz);
     if(stagePaint && range<175)stagePaint(paintKey,range/175,()=>build().roots);
     if(range>=155){
       if(model)for(const root of model.roots)root.visible=false;
@@ -122,15 +122,27 @@ export function createSaimochiPilgrimage(scene,stagePaint){
     cart.visible=true;cart.position.set(player.x+dx,q.y,player.z+dz);
     cart.rotation.set(-atan(q.grade),q.yaw,atan(q.bank/hypot(1,q.grade)),'YXZ');
     wheels.forEach(w=>w.rotation.x=q.travelled/.98);
-    ox.pose(time,q.pace,q.travelled*3.44/OX_SCALE,carriageGroundHeight);
-    steps.visible=atShrine;
+    steps.visible=q.steps;
     // Fit the unfolded steps to the shoulder where the carriage parks.
-    if(atShrine){
+    if(q.steps){
       const rearX=q.x-3.5*sin(q.yaw),rearZ=q.z-3.5*cos(q.yaw);
       const floor=groundHeight(rearX,rearZ,terrainHeight(rearX,rearZ)+.2);
       steps.scale.y=max(.72,min(1.28,1+q.y-floor));
     }
     const poses=saimochiPose(player.worldMinute,q),{person}=poses,actor=pilgrim.root;
+    if(poses.ox){
+      const animal=poses.ox;
+      if(ox.root.parent!==scene)scene.add(ox.root);
+      ox.root.position.set(player.x+wrapDelta(animal.x-player.x),animal.y,player.z+wrapDelta(animal.z-player.z));
+      ox.root.rotation.set(0,animal.yaw,0);
+      ox.pose(time,animal.pace,animal.stride*3.44/OX_SCALE,carriageGroundHeight);
+    }else{
+      if(ox.root.parent!==cart)cart.add(ox.root);
+      ox.root.position.set(0,0,OX_HITCH);
+      ox.root.rotation.set(0,0,0);
+      ox.pose(time,q.pace,q.travelled*3.44/OX_SCALE,carriageGroundHeight);
+    }
+    ox.root.visible=true;
     steamClock.value=time;
     actor.visible=true;
     if(person.phase==='seated'){

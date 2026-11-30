@@ -1,3 +1,5 @@
+import { GOSHO_BOUNDS,goshoArchitectureSolids,goshoStructureAt,inGoshoEstate } from './gosho-layout.js';
+import { GOSHO_POND,gardenSolids,goshoBasin,goshoWaterAt } from './gosho-garden-layout.js';
 import {marketRoofHeight} from './p5-market-roof.js';
 import { isTimberFelled } from './living-build-trees.js';
 import { addBenchSolids, benchFrame, addCookwareSolids, addLivingSolids, COOKING_MAT, DANGO_STALL, MARKET_GRILL_TOP, MARKET_GRILL_X, MARKET_GRILL_Z, MARKET_STOCK_TOP, MARKET_STOCK_Z, marketCookCanopy, marketCooktop, worktopPoint } from './living-layout.js';
@@ -417,7 +419,7 @@ const cookingYards=[{x:5.8,z:65.3,yaw:Math.PI},{x:150.4,z:95.5,yaw:.12},marketCo
   const x=table.x-1.8*c+.50*s,z=table.z+1.8*s+.50*c;
   return {x,z,c,s,level:freightGround(x,z,groundBeforeBath(x,z))};
 });
-export function terrainHeight(x,z) {
+function groundBeforeGosho(x,z) {
   const native=freightGround(x,z,groundBeforeBath(x,z));
   for(const yard of cookingYards){
     const dx=x-yard.x,dz=z-yard.z;
@@ -440,6 +442,9 @@ export function terrainHeight(x,z) {
   const bed = SNOW_SPRING.level-.61-plunge+smooth(.70,1.03,r)*.87;
   return bed+(native-bed)*smooth(1.08,1.60,r);
 }
+export function terrainHeight(x,z){
+  return goshoBasin(x,z,groundBeforeGosho(x,z));
+}
 // Root a plant on the actual painted triangle. Across the crease of a rocky
 // spur the analytic surface can differ visibly from its sampled vertices.
 const groundSpacing=2*BOUND/(TERRAIN_TILES*TERRAIN_SUBDIVISIONS);
@@ -449,6 +454,7 @@ const falls=MOUNTAIN_STREAMS.map(({fall:{lip,toe}})=>({
   x:(lip.x+toe.x)/2,z:(lip.z+toe.z)/2,rx:Math.abs(toe.x-lip.x)/2+5,rz:Math.abs(toe.z-lip.z)/2+5,
 }));
 const approaches=[
+  GOSHO_POND,
   ...cookingYards.map(({x,z})=>({x,z,rx:8,rz:8})),
   ...[-1,1].map(side=>({x:MAPLE_BRIDGE.x,z:MAPLE_BRIDGE.z+side*MAPLE_BRIDGE.length/2,rx:3,rz:3})),
   {x:503,z:-731,rx:3,rz:3}, // The level forecourt joins the timber stage here.
@@ -499,7 +505,7 @@ export function waterSurfaceAt(x,z,time=0,feet=Infinity) {
       return springLevel(site)+tideRise(site,time);
   }
   if(abs(x-SNOW_SPRING.x)<15 && abs(z-SNOW_SPRING.z)<10 && springRadius(x,z)<1)return SNOW_SPRING.level;
-  return max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z));
+  return max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z),goshoWaterAt(x,z,terrainContactHeight));
 }
 export const BRIDGES = [-137, 0, 134].map((x) => ({
   x,
@@ -1213,7 +1219,7 @@ function hidesValley(tree){
 // in one pass so opening a spring cannot move distant stands or wildlife.
 const springParcel=(x,z)=>x>258 && x<299 && z> -145 && z< -114;
 function mountainPlantingHeight(x,z){
-  if(!springParcel(x,z))return terrainHeight(x,z);
+  if(!springParcel(x,z))return groundBeforeGosho(x,z);
   const soil=landHeight(x,z);
   return mapleApproachHeight(x,z,soil+(formerDyeLot.y-soil)*lotWeight(x,z,formerDyeLot));
 }
@@ -1244,7 +1250,7 @@ function mountainGlade(x,z,ground){
   if(hut && (hypot(x-hut.x,z-hut.z)<=9 || inHutYard(x,z)))return false;
   if(abs(z-riverZ(x))<riverHalfWidth(x)+11 || shoreDistance(x,z)<10 || safe(x,z,6))return false;
   if(springRadius(x,z)<1.5 || (x>275 && abs(z-mapleStreamZ(x))<8))return false;
-  if(Math.abs(terrainMeshHeight(x,z,parcel?mountainPlantingHeight:terrainHeight)-ground)>.14)return false;
+  if(Math.abs(terrainMeshHeight(x,z,mountainPlantingHeight)-ground)>.14)return false;
   const lots=lotGrid.get(Math.floor(x/24)*128+Math.floor(z/24));
   return !lots || lots.every(b=>hypot(b.x-x,b.z-z)>hypot(b.w,b.d)*.52+5);
 }
@@ -1481,6 +1487,40 @@ for(const [timberX,timberZ,h,formerForm,seed] of ISE_CEDAR_SURVEY){
   if(site)giantCedars.push({...site,timberX,timberZ,h,kind:'cedar',seed});
 }
 TREES.push(...giantCedars);
+// Keep the wooded slope west of the garden. Replant obstructing trees on the
+// same hillside and retain their old timber keys for journals with cut stumps.
+function goshoClearing(x,z,reach){
+  if(!inGoshoEstate(x,z,reach+1))return false;
+  const b=GOSHO_BOUNDS;
+  return x>52-reach || x<b.west+1+reach || z<b.north+1+reach || z>b.south-1-reach ||
+    goshoStructureAt(x,z,reach);
+}
+export const GOSHO_TRANSPLANTED_TREES=[];
+const goshoPlantNeighbours=TREES.filter(t=>t.x>-67 && t.x<148 && t.z>-947 && t.z< -748);
+for(const tree of goshoPlantNeighbours){
+  if(!goshoClearing(tree.x,tree.z,max(1.3,tree.h*.28)))continue;
+  const originalX=tree.x,originalZ=tree.z;
+  tree.timberX??=originalX;tree.timberZ??=originalZ;
+  // Continue the existing wooded western ridge; varying the seed keeps the
+  // new grove irregular without changing the species, scale or silhouette.
+  const random=seeded(tree.seed??Math.round(originalX*109+originalZ*13));
+  const mountain=isNishiyamaTree(tree);
+  for(let i=0;i<750;i++){
+    const x=mountain?30-random()*80:48+random()*70;
+    const z=mountain?originalZ+(random()-.5)*44:GOSHO_BOUNDS.south+6+random()*47;
+    const planting={x,z,h:tree.h};
+    if(isNishiyamaTree(planting)!==mountain || hidesValley(planting) || inHutYard(x,z) || reservedScenery(x,z))continue;
+    if(goshoClearing(x,z,max(2,tree.h*.38)) || nearRoad(x,z,4.5) ||
+      goshoPlantNeighbours.some(q=>q!==tree && hypot(q.x-x,q.z-z)<2.3))continue;
+    tree.x=x;tree.z=z;delete tree.ground;
+    GOSHO_TRANSPLANTED_TREES.push(tree);
+    break;
+  }
+}
+for(let i=ROCKS.length-1;i>=0;i--){
+  const r=ROCKS[i];
+  if(goshoClearing(r.x,r.z,max(r.rx,r.rz)))ROCKS.splice(i,1);
+}
 const forestFootings=new WeakMap();
 export function treeGround(tree) {
   const cached=forestFootings.get(tree);
@@ -1682,6 +1722,8 @@ for(const {hearths} of STREET_BEATS)for(const {x,z} of hearths)
   putSolid(x,z,.48,.48,0,terrainHeight(x,z)+1.68,'oval',false);
 gateSolids(terrainHeight,putSolid);
 pilgrimageSolids(terrainHeight,putSolid);
+goshoArchitectureSolids(putSolid,terrainContactHeight);
+gardenSolids(putSolid,terrainContactHeight);
 iseShrineSolids(putSolid,terrainHeight);
 iseBridgeToriiSolids(putSolid,terrainContactHeight);
 iseForestLanternSolids(putSolid,terrainContactHeight);
@@ -1969,7 +2011,7 @@ function highest(x, z, pad, feet, supportOnly, body = 1.42) {
 export const solidHeightAt = (x, z, clearance = 0, y = Infinity) => highest(x, z, clearance, y, false);
 // The swimming line is part of locomotion even when grass mochi passes through scenery.
 export function swimSurfaceAt(x,z,feet) {
-  return palaceWaterlineAt(x,z,feet) ?? max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z));
+  return palaceWaterlineAt(x,z,feet) ?? max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z),goshoWaterAt(x,z,terrainContactHeight));
 }
 export function canDiveAt(x,z,feet) {
   const line=swimSurfaceAt(x,z,feet);

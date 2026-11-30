@@ -1,7 +1,9 @@
+import { GOSHO_GATE,goshoGateHeight } from './gosho-layout.js';
+import { goshoGateLeaves,goshoGateGuardPose,goshoGardenPlay } from './gosho-household-layout.js';
 // These travellers are scenery actors. They have bodies but no delivery IDs.
 // Each moving footprint is sampled from the same itinerary as its drawing.
 import { DISTRICTS } from './geography.js';
-import { terrainHeight, roadSurfaceHeight, groundHeight, wrapDelta } from './terrain.js';
+import { terrainHeight, terrainContactHeight, roadSurfaceHeight, groundHeight, wrapDelta } from './terrain.js';
 import { CARRIAGES, OX_HITCH, HORSE_SCALE, carriageHorizontalPose, carriagePose, horsePose } from './traveller-positions.js';
 import { skiffContact } from './skiff-travel.js';
 import { OX_SCALE } from './scroll-fauna.js';
@@ -55,6 +57,8 @@ function penetration(q,shapes,x,z,feet,height,radius,scale=1) {
 
 export function createAmbientContacts(){
   let sampledTravel, sampledCity, sampledWatch, vehicles=[], citizens=[], walkers;
+  let estateMinute,estateBodies=[];
+  const threshold=goshoGateHeight(terrainContactHeight);
   const courtBase=terrainHeight(COURT.x,COURT.z);
   const monkPose={};
   const tradingRoads=MERCHANT_ROUTES.map(route=>({
@@ -80,6 +84,20 @@ export function createAmbientContacts(){
     // Outside a road's bounds even its outermost load is out of reach.
     // Reuse its poses across all the mount, body and sweep probes in a step.
     const wx=wrapDelta(x),wz=wrapDelta(z);
+    if(Math.abs(wx-119)<17+radius && Math.abs(wz+838)<18+radius){
+      const minute=player.worldMinute??0;
+      if(minute!==estateMinute){
+        estateMinute=minute;estateBodies=[];
+        for(const leaf of goshoGateLeaves(GOSHO_GATE,minute)){
+          estateBodies.push([{...leaf,y:threshold},[[0,0,leaf.halfWidth,leaf.halfDepth,leaf.bottom,leaf.top]],1]);
+          const guard=goshoGateGuardPose(GOSHO_GATE,leaf,minute);
+          estateBodies.push([{...guard,floor:terrainContactHeight},figure,1]);
+        }
+        for(const child of goshoGardenPlay(minute).children)
+          estateBodies.push([{...child,y:terrainContactHeight(child.x,child.z)+child.hop},riceBody,child.scale]);
+      }
+      for(const [q,parts,scale] of estateBodies)if(check(q,parts,scale))return true;
+    }
     for(const road of tradingRoads){
       const {west,east,north,south}=road.route.bounds,pad=MAX_MERCHANT_SHOULDER+radius+1;
       if(wx<west-pad||wx>east+pad||wz<north-pad||wz>south+pad)continue;

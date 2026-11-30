@@ -1,3 +1,4 @@
+import {GARDEN_STONES} from '../two/gosho-garden-layout.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -119,7 +120,8 @@ test('loaded scans give every shoal and spring its drawn geometry',async t=>{
   const batches=scene.children.filter(o=>o.isInstancedMesh);
   const count=(n,batch)=>n+batch.count;
   assert.equal(batches.slice(0,6).length,6);
-  assert.equal(batches.slice(6).reduce(count,0),RETREATS.reduce((n,r)=>n+retreatStones(r).filter(q=>q.scanned).length,0));
+  assert.equal(batches.slice(6,12).reduce(count,0),GARDEN_STONES.length);
+  assert.equal(batches.slice(12).reduce(count,0),RETREATS.reduce((n,r)=>n+retreatStones(r).filter(q=>q.scanned).length,0));
 
   const instance=new T.Matrix4(), point=new T.Vector3();
   let shoals=0,rims=0,respectedSlopes=0;

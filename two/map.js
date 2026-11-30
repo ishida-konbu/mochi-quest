@@ -1,3 +1,5 @@
+import { GOSHO_BOUNDS,GOSHO_GATE,GOSHO_HALL,GOSHO_WING,GOSHO_GALLERY } from './gosho-layout.js';
+import { GOSHO_WALKS,GOSHO_BRIDGE,GOSHO_ISLAND,goshoShorePoint } from './gosho-garden-layout.js';
 import { finishInSlices } from './preparation.js';
 import { drawAtlasMarks, drawAtlasFlag } from './atlas-marks.js';
 import { atlasDestinations } from './atlas-destinations.js';
@@ -32,7 +34,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=tokowaka-4', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=gosho-1', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });
@@ -331,6 +333,28 @@ function* mapPaperSteps() {
     g.beginPath();g.moveTo(-w*adj*.40,0);g.lineTo(w*adj*.40,0);g.stroke();g.restore();
   }
   for(const b of BUILDINGS)roof(b.x,b.z,b.w,b.d,b.yaw,b.kind==='temple'||b.kind==='pagoda'?'#845645':'#8d8068');
+  g.save();
+  g.strokeStyle='#8f826a';g.lineWidth=Math.max(.88,1.15*adj);
+  const b=GOSHO_BOUNDS,gate=GOSHO_GATE;
+  g.beginPath();g.moveTo(toX(b.east),toX(gate.z-gate.opening/2));
+  for(const [x,z] of [[b.east,b.north],[b.west,b.north],[b.west,b.south],[b.east,b.south],[b.east,gate.z+gate.opening/2]])
+    g.lineTo(toX(x),toX(z));
+  g.stroke();
+  for(const walk of GOSHO_WALKS){
+    g.beginPath();walk.points.forEach(([x,z],i)=>i?g.lineTo(toX(x),toX(z)):g.moveTo(toX(x),toX(z)));
+    g.lineWidth=Math.max(.6,walk.w*adj);g.strokeStyle='#dcc9a6';g.stroke();
+  }
+  g.beginPath();
+  for(let i=0;i<=72;i++){const q=goshoShorePoint(Math.PI*i/36);if(i)g.lineTo(toX(q.x),toX(q.z));else g.moveTo(toX(q.x),toX(q.z));}
+  g.closePath();g.fillStyle='#80a79b';g.fill();
+  const island=GOSHO_ISLAND;
+  g.beginPath();g.ellipse(toX(island.x),toX(island.z),island.rx*adj,island.rz*adj,0,0,2*Math.PI);
+  g.fillStyle='#a6aa89';g.fill();
+  g.beginPath();g.moveTo(...GOSHO_BRIDGE.from.map(toX));g.lineTo(...GOSHO_BRIDGE.to.map(toX));
+  g.lineWidth=Math.max(.85,GOSHO_BRIDGE.width*adj);g.strokeStyle='#997954';g.stroke();g.restore();
+  for(const site of [GOSHO_HALL,GOSHO_GALLERY,GOSHO_WING])
+    roof(site.x,site.z,site.roofWidth,site.roofDepth,0,'#806a55');
+  roof(gate.x,gate.z,gate.roofWidth,gate.roofDepth,gate.yaw,'#786f60');
   roof(DAIBUTSU.x,DAIBUTSU.z,40,29,DAIBUTSU.yaw,'#685a4b');
   for(const side of [-1,1])roof(...daibutsuPoint(side*22,9),34,7,DAIBUTSU.yaw+Math.PI/2,'#827560');
   g.save();

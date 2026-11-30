@@ -1,4 +1,5 @@
 import { onIseSacredGround } from './ise-landscape.js';
+import { GOSHO_GATE, inGoshoEstate } from './gosho-layout.js';
 import {frameBounds} from './p55-free-frame.js';
 import {REGIONAL_MODULES} from './p5-build-catalog.js';
 import {measureRegional,bathApronAt} from './p5-build-survey.js';
@@ -135,8 +136,22 @@ export function routeBlocked(state,p,r,contains=(q,range)=>buildDistance(q,p)<ra
   }
   return false;
 }
+export function goshoHoldingConflict(x,z,r=0){
+  return inGoshoEstate(x,z,r+.15) || x+r>GOSHO_GATE.x && x-r<141 && Math.abs(z-GOSHO_GATE.z)<r+4.2;
+}
+export function goshoBuildBounds(record){
+  const def=BUILD_MODULES[record.kind==='floor'?'hut':record.kind];
+  const {width,depth}=frameBounds(def,record);
+  const lot=record.lotPose && REGIONAL_MODULES[record.lotKind];
+  const bounds=[{x:record.x,z:record.z,radius:Math.hypot(width,depth)/2}];
+  if(lot)bounds.push({x:record.lotPose.x,z:record.lotPose.z,radius:Math.hypot(lot.width,lot.depth)/2});
+  return bounds;
+}
+export function goshoBuildOverlap(record){
+  return goshoBuildBounds(record).some(p=>goshoHoldingConflict(p.x,p.z,p.radius));
+}
 function protectedPlot(p,r,region,restoring){
-  return onIseSacredGround(p.x,p.z,r) || storyLandParcels.some(s=>buildDistance(p,s)<10+r) ||
+  return goshoHoldingConflict(p.x,p.z,r) || onIseSacredGround(p.x,p.z,r) || storyLandParcels.some(s=>buildDistance(p,s)<10+r) ||
     (!restoring && STORY_SITES.some(s=>buildDistance(p,s)<5+r)) || WAYSIDE_SITES.some(s=>buildDistance(p,s)<8+r) ||
     LIVING_SITES.some(s=>buildDistance(p,s)<4+r) || buildDistance(region,p)<12+r ||
     (region.id==='shrine' && buildDistance(region,p)<35+r) ||
@@ -273,6 +288,7 @@ export function groundSurvey(world,kind,p,state,legacyFoundation,packageShape) {
 }
 export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChest=true,reservedRoots=[],carriedCamp}={}) {
   if(onIseSacredGround(pose?.x,pose?.z))return failure('神域では建てられません。');
+  if(goshoHoldingConflict(pose?.x,pose?.z))return failure('御所と門前では建てられません。');
   if(!Object.hasOwn(BUILD_MODULES,kind) || !pose || ![pose.x,pose.z,pose.yaw??0].every(Number.isFinite))return failure('地面を選んでください。');
   if(REGIONAL_MODULES[kind])return measureRegional(world,REGIONAL_MODULES[kind],pose,{state,clearRaisedTread},groundSurvey,BUILD_MODULES);
   const source=sourceRecord ?? (excludeId && world.structures.find(s=>s.id===excludeId));

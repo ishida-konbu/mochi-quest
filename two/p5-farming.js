@@ -5,6 +5,7 @@ import {P5_RESOURCES} from './p5-resources.js';
 import {regionalSiteFor,regionalSiteOverlap,workshopOverlap,nearestRegionalTradeSite} from './p5-sites.js';
 import {count,ledgerObject} from './p5-ledger.js';
 import {canTrade} from './p5-trade.js';
+import {inGoshoEstate} from './gosho-layout.js';
 
 const crops=[
   ['rice','白もち米',3,400,6,['terraces']],['brownRice','玄もち米',3,400,6,['terraces']],
@@ -34,7 +35,7 @@ export function farmGroundClear(x,z,y,id){
 }
 export function farmSurvey(world,player,id){
   const c=CROPS[id],region=REGIONS[landholdingRegionAt(player.x,player.z)].id;
-  if(!c?.regions.includes(region)||!canTrade(world,region)||!player.grounded||player.inWater||player.mount||player.vessel||player.skiff||player.activity)return fail('適した景の地面に降りてください。');
+  if(inGoshoEstate(player.x,player.z,1.2)||!c?.regions.includes(region)||!canTrade(world,region)||!player.grounded||player.inWater||player.mount||player.vessel||player.skiff||player.activity)return fail('適した景の地面に降りてください。');
   if(!(world.seeds[id]>0))return fail('現地の市で種を一袋受け取ってください。');
   if(world.plots.length>=48||world.nextPlotId>=Number.MAX_SAFE_INTEGER)return fail('手入れできる区画は48面までです。');
   const site=regionalSiteFor(region),camp=world.structures.find(s=>s.kind==='camp'&&dist(s,player)<24);

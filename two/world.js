@@ -1,3 +1,7 @@
+import { dressGoshoArchitecture } from './gosho-architecture.js';
+import { createGoshoHousehold } from './gosho-household.js';
+import { createGoshoGarden } from './gosho-garden.js';
+import { GOSHO_POND } from './gosho-garden-layout.js';
 import {createRegionalPeople} from './p5-people-art.js';
 import {createRegionalScenery} from './p5-yard-art.js';
 import { COOKING_MAT, DANGO_STALL, WORKTOPS, marketCooktop, worktopPoint } from './living-layout.js';
@@ -919,6 +923,7 @@ class Painter {
       b = {shape, geo:this.shapes[shape], mat, shadow, skyline, extent:0, count:0, instances:new Float32Array(4*19)};
       this.groups.set(key, b);
     }
+    if(this.pondBank)b.pondBank=true;
     b.extent = Math.max(b.extent, matrix.getMaxScaleOnAxis());
     // Store the exact floats the renderer consumes, instead of retaining two
     // JS objects per roof tile, leaf or beam until the island is finished.
@@ -977,6 +982,7 @@ class Painter {
     for (const [key, batch] of this.groups) {
       const {shape,geo,mat,instances,count,shadow,extent,skyline}=batch;
       const m = new THREE.InstancedMesh(geo, mat, count);
+      if(batch.pondBank)m.layers.enable(4);
       let index=0;
       const treeSlots=new Map();
       // Interleave sprays so a distant batch can draw two in every five
@@ -1946,6 +1952,12 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const water = makeWater(scene, art, atmosphere.panorama, atmosphere.winterWash);
   const painter = new Painter(landGroup, paper, art);
   painter.lamps=createLampCollection(painter);
+  painter.pondBank=true;
+  dressGoshoArchitecture(painter,terrainContactHeight);
+  const garden=createGoshoGarden(painter,art,terrainContactHeight);
+  painter.pondBank=false;
+  scene.add(garden.group);
+  const updateGosho=createGoshoHousehold(scene,stageRoutePaint);
   dressIseForestLanterns(painter,terrainContactHeight);
   yield;
   for (const [i, g] of GATES.entries()) gate(painter, g, i);
@@ -2089,6 +2101,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
     regionalNpcPenetration:(...args)=>regionalPeople?.penetration(...args)??0,
     setLivingWorld(w,book){regionalWorld=w;regionalPeople??=createRegionalPeople(scene,book,stageRoutePaint);homestead.setLivingWorld(w);},
     setConstructionSite:homestead.setConstructionSite,
+    reflectGarden:(renderer,camera,time)=>garden.reflect(renderer,scene,camera,time,profile.detailScale>1),
     updateBathFruits:homestead.updateBathFruits,
     setOccupiedBed:homestead.setOccupiedBed,
     getBedRoof:homestead.getBedRoof,
@@ -2114,6 +2127,13 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         const valleyView=atmosphere.update(time, player, camera, profile);
         terrain.update(camera,valleyView,profile,{traveller:player,time:voyageTime});
         updateKyo(time,player,camera);
+        updateGosho(time,player);
+        const gardenX=wrapDelta(GOSHO_POND.x-camera.position.x),gardenZ=wrapDelta(GOSHO_POND.z-camera.position.z);
+        garden.group.visible=gardenX*gardenX+gardenZ*gardenZ<600**2;
+        if(garden.group.visible){
+          garden.group.position.set(camera.position.x+gardenX-GOSHO_POND.x,0,camera.position.z+gardenZ-GOSHO_POND.z);
+          garden.clock.value=time;
+        }
         updateKiyomizu(voyageTime,player,bellStrike);
         updateLamps(time,player);
         updateCourt(time,player);

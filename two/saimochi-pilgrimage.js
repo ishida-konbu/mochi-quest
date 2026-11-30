@@ -6,6 +6,8 @@ import { ISE_BRIDGE_TORII } from './ise-bridge-torii-layout.js';
 import { ISE_PRAYER } from './ise-landscape.js';
 import { ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
 import { DAY_MINUTES, INITIAL_WORLD_MINUTE, SECONDS_PER_MINUTE } from './world-clock.js';
+import { estateFooting, estateFootpath, SAIMOCHI_ESTATE_ARRIVAL, SAIMOCHI_ESTATE_DEPARTURE, SAIMOCHI_HOME,
+  SAIMOCHI_HOME_BINS, SAIMOCHI_HOME_ESCORT, SAIMOCHI_HOME_REST, SAIMOCHI_OX_REST } from './saimochi-estate-travel.js';
 
 const { atan2, cos, sin, min, max, PI }=Math;
 const speed=1.65, runup=5, footSpeed=1.38, shrineYaw=ISE_SHRINE.yaw+PI;
@@ -47,8 +49,9 @@ const dawn=ROADS.find(r=>samePoint(r.points[0],[156,105]) && samePoint(r.points.
 const ise=ROADS.find(r=>r.id==='ise-approach').points;
 const coastKnots=dawn.slice(0,nearestIndex(dawn,290,182)+1);
 const beforeBridge=ise.slice(0,nearestIndex(ise,SAIMOCHI_PARK.x-8,ISE_BRIDGE_TORII.z)+1);
-export const SAIMOCHI_ROUTE=joinRoads(capital.slice(10),paddy.slice().reverse(),coastKnots,beforeBridge,
-  [[SAIMOCHI_PARK.x,SAIMOCHI_PARK.z]]);
+const sharedRoad=joinRoads(capital,paddy.slice().reverse(),coastKnots,beforeBridge,[[SAIMOCHI_PARK.x,SAIMOCHI_PARK.z]]);
+export const SAIMOCHI_ROUTE=joinRoads(SAIMOCHI_ESTATE_DEPARTURE,sharedRoad.points);
+export const SAIMOCHI_RETURN_ROUTE=joinRoads(sharedRoad.points.slice().reverse(),SAIMOCHI_ESTATE_ARRIVAL);
 
 const prayer=[ISE_PRAYER.x,ISE_PRAYER.z],rest=[SAIMOCHI_REST.x,SAIMOCHI_REST.z];
 const rear=parkPoint(-3.72),gateZ=ISE_BRIDGE_TORII.z;
@@ -119,7 +122,25 @@ for(const member of party){
   }
 }
 
-const travel=SAIMOCHI_ROUTE.length/speed+runup, down=6.4, setDown=8, pray=10, restTime=108, pivot=12;
+const homePoint=(along,lateral=0)=>offset(SAIMOCHI_HOME,lateral,along);
+const homeSteps=homePoint(-3.72), homeSeat=[SAIMOCHI_HOME_REST.x,SAIMOCHI_HOME_REST.z];
+const homePersonRoute=estateFootpath(homeSteps,0,homeSeat);
+const cabinetRoutes=stations.map((s,i)=>estateFootpath(homePoint(s.along),i===0?1.65:-1.65,SAIMOCHI_HOME_BINS[i],true));
+const homeMemberRoutes=party.map((member,i)=>{
+  const seat=SAIMOCHI_HOME_ESCORT[i];
+  if(!member.carrier)return estateFootpath(homePoint(member.along,member.lateral),[0,0,1.05,.55,0,0,-2.3,-.78][i],seat,false,i===2?-850.45:-851.65);
+  const [index,end]=member.carrier, route=cabinetRoutes[index], [x,z]=route.points.at(-1);
+  const yaw=bearing(route.points.at(-2),[x,z]);
+  const begin=offset({x,z,yaw},member.side*carrySide,end*SAIMOCHI_CARRY_SPAN/2);
+  return joinRoads([begin,seat]);
+});
+const oxRoute=measureRoute([homePoint(3.78),[117.8,-859.1],[118.8,-861.6],[SAIMOCHI_OX_REST.x,SAIMOCHI_OX_REST.z]]);
+const homeMemberDelay=[0,0,8.5,3.4,0,0,3.6,5.1];
+const homeWalkTime=max(homePersonRoute.length/footSpeed,...cabinetRoutes.map(r=>r.length/footSpeed),
+  ...homeMemberRoutes.flatMap((r,i)=>party[i].carrier?[]:[r.length/footSpeed+homeMemberDelay[i]]));
+const travel=SAIMOCHI_ROUTE.length/speed+runup, returnTravel=SAIMOCHI_RETURN_ROUTE.length/speed+runup;
+const down=6.4, setDown=8, pray=10, restTime=108, pivot=12;
+const homeSettle=down+homeWalkTime, homeRest=homeSettle+9;
 const arrive=travel, walk=arrive+down;
 const partyRoutes=[approach,reverseApproach,...stations.map(s=>s.route),...party.flatMap(a=>a.route?[a.route]:[])];
 const walkTime=max(...partyRoutes.map(r=>r.length))/footSpeed;
@@ -127,26 +148,38 @@ const unload=walk+walkTime, prayerStart=unload+setDown, leaveGate=prayerStart+pr
 const restStart=leaveGate+restWalk.length/footSpeed, leaveRest=restStart+restTime;
 const gatherTime=max(...party.filter(a=>a.role==='escort').map(a=>a.toRest.length))/footSpeed;
 const load=leaveRest+gatherTime, walkBack=load+setDown, stepUp=walkBack+walkTime;
-const turnCart=stepUp+down, returnStart=turnCart+pivot, home=returnStart+travel;
+const turnCart=stepUp+down, returnStart=turnCart+pivot, home=returnStart+returnTravel;
 export const SAIMOCHI_TIMES={arrive,walk,unload,prayer:prayerStart,leaveGate,rest:restStart,leaveRest,
-  load,walkBack,stepUp,turnCart,return:returnStart,home};
+  load,walkBack,stepUp,turnCart,return:returnStart,home,homeRest:home+homeRest};
 
-// A full outward and homeward ride at walking pace takes more than the short
-// overnight gap. Each three-day circuit has room for both complete visits.
-const schedule=[{visit:'morning',at:8*60},{visit:'night',at:DAY_MINUTES+22*60}];
-const circuit=3*DAY_MINUTES;
-function itinerary(worldMinute){
+// The estate doors have a daylight opening. The dawn outing leaves before
+// dusk and takes the night road slowly, then makes an earlier evening return.
+const morning=8*60, night=DAY_MINUTES+22*60, circuit=3*DAY_MINUTES;
+const morningRide=(morning+DAY_MINUTES-(18*60+18))*SECONDS_PER_MINUTE;
+const morningReturn=(18*60+30-morning)*SECONDS_PER_MINUTE-(returnStart-arrive);
+const schedule=[{visit:'morning',at:morning,ride:morningRide,returnRide:morningReturn},
+  {visit:'night',at:night,ride:travel,returnRide:returnTravel}];
+const starts=schedule.map(s=>s.at-(s.ride+homeRest)/SECONDS_PER_MINUTE);
+export function saimochiItinerary(worldMinute){
   const minute=Number.isFinite(worldMinute)?worldMinute:INITIAL_WORLD_MINUTE;
-  const sinceFirstDeparture=minute-schedule[0].at+arrive/SECONDS_PER_MINUTE;
-  const cycle=Math.floor(sinceFirstDeparture/circuit);
-  const second=sinceFirstDeparture-cycle*circuit>=schedule[1].at-schedule[0].at;
+  const cycle=Math.floor((minute-starts[0])/circuit);
+  const second=minute-cycle*circuit>=starts[1];
   const entry=schedule[Number(second)],arrivalMinute=cycle*circuit+entry.at;
-  return {minute,arrivalMinute,visit:entry.visit,visitId:Math.floor(arrivalMinute/DAY_MINUTES),
-    phase:arrive+(minute-arrivalMinute)*SECONDS_PER_MINUTE,trip:cycle*2+Number(second)};
+  const departureMinute=arrivalMinute-entry.ride/SECONDS_PER_MINUTE;
+  const returnMinute=arrivalMinute+(returnStart-arrive)/SECONDS_PER_MINUTE;
+  const homeMinute=returnMinute+entry.returnRide/SECONDS_PER_MINUTE;
+  const arriving=(minute-arrivalMinute)*SECONDS_PER_MINUTE;
+  let phase=arrive+arriving;
+  if(minute<departureMinute)phase=(minute-departureMinute)*SECONDS_PER_MINUTE;
+  else if(minute<arrivalMinute)phase=(1+arriving/entry.ride)*travel;
+  else if(minute>=returnMinute && minute<homeMinute)phase=returnStart+(minute-returnMinute)*SECONDS_PER_MINUTE/entry.returnRide*returnTravel;
+  else if(minute>=homeMinute)phase=home+(minute-homeMinute)*SECONDS_PER_MINUTE;
+  return {minute,arrivalMinute,departureMinute,returnMinute,homeMinute,visit:entry.visit,
+    visitId:Math.floor(arrivalMinute/DAY_MINUTES),phase,trip:cycle*2+Number(second)};
 }
-function tripDistance(t) {
+function tripDistance(t,length,duration) {
   if(t<runup)return .5*speed*t*t/runup;
-  if(t>travel-runup)return SAIMOCHI_ROUTE.length-.5*speed*(travel-t)**2/runup;
+  if(t>duration-runup)return length-.5*speed*(duration-t)**2/runup;
   return speed*(t-runup/2);
 }
 function routePoint(route,distance){return cartPosition(route,min(route.length,max(0,distance)),1);}
@@ -154,23 +187,27 @@ function routeBearing(route,distance,span=3) {
   const a=routePoint(route,distance-span),b=routePoint(route,distance+span);
   return atan2(b.x-a.x,b.z-a.z);
 }
-function roadYaw(distance){
-  const end=SAIMOCHI_ROUTE.length-distance;
-  return turn(routeBearing(SAIMOCHI_ROUTE,distance),parkYaw,ease(1-end/16));
+function roadYaw(route,distance,returning){
+  const end=route.length-distance,startYaw=returning?parkYaw+PI:SAIMOCHI_HOME.yaw;
+  const endYaw=returning?SAIMOCHI_HOME.yaw:parkYaw;
+  const heading=turn(routeBearing(route,distance),startYaw,ease(1-distance/(returning?16:5)));
+  return turn(heading,endYaw,ease(1-end/(returning?6:16)));
 }
-// This cheap pose is used for culling before fitting the vehicle to the ground.
 export function saimochiCarriagePose(worldMinute) {
-  const trip=itinerary(worldMinute),{phase}=trip;
-  const going=phase<arrive,returning=phase>=returnStart && phase<home;
-  const elapsed=going?phase:phase-returnStart;
-  const along=going||returning?tripDistance(elapsed):SAIMOCHI_ROUTE.length;
-  const distance=phase>=home?0:returning?SAIMOCHI_ROUTE.length-along:along;
-  const q=routePoint(SAIMOCHI_ROUTE,distance),heading=roadYaw(distance);
-  const spin=phase>=home?PI*(1-ease((phase-home)/pivot))
-    :phase>=turnCart?PI*ease((phase-turnCart)/pivot):0;
-  const pace=going||returning?min(1,elapsed/runup,(travel-elapsed)/runup):0;
-  const travelled=(2*trip.trip+(phase>=home?2:returning?1:0))*SAIMOCHI_ROUTE.length+(phase>=home?0:along);
-  return {...q,...trip,bearing:heading,yaw:heading+spin,moving:pace>0,pace,travelled};
+  const trip=saimochiItinerary(worldMinute),{phase}=trip;
+  const going=phase>=0 && phase<arrive,returning=phase>=returnStart;
+  const route=returning?SAIMOCHI_RETURN_ROUTE:SAIMOCHI_ROUTE;
+  const duration=returning?returnTravel:travel,elapsed=returning?phase-returnStart:phase;
+  const riding=going || returning && phase<home;
+  const distance=riding?tripDistance(elapsed,route.length,duration):phase<0?0:route.length;
+  const q=routePoint(route,distance),heading=roadYaw(route,distance,returning);
+  const spin=phase>=turnCart && !returning?PI*ease((phase-turnCart)/pivot):0;
+  const pace=riding?min(1,elapsed/runup,(duration-elapsed)/runup):0;
+  const tripLength=SAIMOCHI_ROUTE.length+SAIMOCHI_RETURN_ROUTE.length;
+  const estate=phase<0 || phase>=home;
+  return {...q,...trip,bearing:heading,yaw:heading+spin,returning,moving:pace>0,pace,estate,
+    steps:phase>=arrive && phase<turnCart || estate && Math.abs(phase<0?phase:phase-home)<down,
+    travelled:trip.trip*tripLength+(returning?SAIMOCHI_ROUTE.length:0)+distance};
 }
 
 function onFoot(x,z,yaw,phase,pace=0,dip=0,hands=0){
@@ -189,12 +226,12 @@ function crossing(route,elapsed,label,back=false){
   return walking(route,progress,label,back,parkYaw);
 }
 function still(point,target,phase){return onFoot(...point,bearing(point,target),phase);}
-function stairPose(q,seconds,back){
+function stairPose(q,seconds,back,rearPoint=rear,footing=onFoot(...rearPoint,q.yaw,'walking').y){
   const t=clamp(seconds/down),u=ease(back?1-t:t),s=SAIMOCHI_SEAT;
   const [x,z]=offset(q,s.x*(1-u),mix(s.z,-3.72,u));
-  const step=ease((u-.33)/.67),foot=onFoot(...rear,parkYaw,'walking').y;
+  const step=ease((u-.33)/.67);
   const seated=1-ease(u/.29);
-  return {x,z,y:mix(q.y+s.y,foot,step),yaw:parkYaw+turn(s.yaw,back?0:PI,1-seated),seated,
+  return {x,z,y:mix(q.y+s.y,footing,step),yaw:q.yaw+turn(s.yaw,back?0:PI,1-seated),seated,
     phase:back?'board':'dismount',pace:.75*(1-seated),dip:0,hands:0};
 }
 function personPose(q){
@@ -218,11 +255,10 @@ function personPose(q){
 function ridingPlace(q,lateral,along){
   const [x,z]=offset(q,lateral,along);
   if(!q.moving)return onFoot(x,z,q.yaw,'procession');
-  const returning=q.phase>=returnStart;
-  const d=q.distance+along*(returning?-1:1);
-  const road=routePoint(SAIMOCHI_ROUTE,d),yaw=roadYaw(road.distance)+(returning?PI:0);
-  const [rx,rz]=offset(road,lateral,(d-road.distance)*(returning?-1:1),yaw);
-  const f=ease(min(q.distance,SAIMOCHI_ROUTE.length-q.distance)/18);
+  const route=q.returning?SAIMOCHI_RETURN_ROUTE:SAIMOCHI_ROUTE,d=q.distance+along;
+  const road=routePoint(route,d),yaw=roadYaw(route,road.distance,q.returning);
+  const [rx,rz]=offset(road,lateral,d-road.distance,yaw);
+  const f=ease(min(q.distance,route.length-q.distance)/18);
   return onFoot(mix(x,rx,f),mix(z,rz,f),turn(q.yaw,yaw,f),'procession',q.pace);
 }
 function chestPose(q,station){
@@ -280,14 +316,55 @@ function memberPose(q,member,chests){
   return walking(member.toRest,(t-leaveRest)/gatherTime,'gathering',true);
 }
 
+function homeWalking(route,elapsed,back,label,delay=down){
+  const duration=route.length/footSpeed;
+  const progress=clamp((elapsed-delay)/duration);
+  const p=walking(route,progress,label,false,SAIMOCHI_HOME.yaw);
+  return {...p,y:estateFooting(p.x,p.z),yaw:p.yaw+(back?PI:0)};
+}
+function homeStand(x,z,yaw,phase){
+  return {x,z,y:estateFooting(x,z),yaw,phase,pace:0,dip:0,hands:0};
+}
+function estatePoses(cart){
+  const back=cart.phase<0,t=back?-cart.phase:cart.phase-home;
+  let person;
+  if(t<down)person=stairPose(cart,back?down-t:t,back,homeSteps,estateFooting(...homeSteps));
+  else if(t<homeSettle)person=homeWalking(homePersonRoute,t,back,'estate-walk');
+  else person=homeStand(...homeSeat,SAIMOCHI_HOME_REST.yaw,'rest');
+  const chests=stations.map((station,i)=>{
+    const route=cabinetRoutes[i],onGround=t>=homeSettle+2.7;
+    const p=homeWalking(route,t,back && t<homeSettle,'estate-carry');
+    return {id:station.id,...p,y:p.y+carryHeight*(1-ease((t-homeSettle)/2.7)),carried:!onGround,serving:false};
+  });
+  const attendants=party.map((member,i)=>{
+    const route=homeMemberRoutes[i],seat=SAIMOCHI_HOME_ESCORT[i];
+    if(!member.carrier)return t>=homeSettle?homeStand(...seat,0,'estate-rest'):homeWalking(route,t,back,'estate-walk',down+homeMemberDelay[i]);
+    const [index,end]=member.carrier,chest=chests[index];
+    if(t<homeSettle){
+      const sign=back?-1:1,side=member.side*sign;
+      const p=homeStand(...offset(chest,side*carrySide,sign*end*SAIMOCHI_CARRY_SPAN/2),chest.yaw,'carrying');
+      return {...p,pace:chest.pace,hands:1,side};
+    }
+    if(t<homeSettle+2.7)return homeStand(...route.points[0],chest.yaw,back?'lifting':'lowering');
+    if(t<homeRest)return homeWalking(route,t,back,'estate-walk',homeSettle+2.7);
+    return homeStand(...seat,0,'estate-rest');
+  });
+  const oxTime=max(0,t-down);
+  const ox=t<down?null:oxTime<oxRoute.length/footSpeed?homeWalking(oxRoute,oxTime,back,'estate-ox',0)
+    :homeStand(SAIMOCHI_OX_REST.x,SAIMOCHI_OX_REST.z,SAIMOCHI_OX_REST.yaw,'estate-ox');
+  if(ox)ox.stride=min(oxRoute.length,oxTime*footSpeed);
+  return {person,chests,attendants,ox};
+}
+
 export function saimochiPose(worldMinute,cart=carriagePose(null,0,saimochiCarriagePose(worldMinute))) {
   const minute=(cart.minute%DAY_MINUTES+DAY_MINUTES)%DAY_MINUTES;
   const lit=minute>=19*60 || minute<6*60;
-  const chests=stations.map(station=>chestPose(cart,station));
-  const attendants=party.map(member=>{
-    const p=memberPose(cart,member,chests),chest=member.carrier&&chests[member.carrier[0]];
+  const estate=cart.estate?estatePoses(cart):null;
+  const chests=estate?.chests??stations.map(station=>chestPose(cart,station));
+  const attendants=party.map((member,i)=>{
+    const p=estate?.attendants[i]??memberPose(cart,member,chests),chest=member.carrier&&chests[member.carrier[0]];
     return {...p,id:member.id,role:member.role,side:p.side??member.side,lit,
       chestId:chest?.id,carrying:p.phase==='carrying'?chest.id:null,serviceReady:p.phase==='serving'};
   });
-  return {cart,person:personPose(cart),attendants,chests};
+  return {cart,person:estate?.person??personPose(cart),attendants,chests,ox:estate?.ox??null};
 }

@@ -1,9 +1,10 @@
+import { GARDEN_STONES,GOSHO_POND } from './gosho-garden-layout.js';
 import * as THREE from './vendor/three.module.min.js';
 import { sitePoint, retreatStones } from './retreat-layout.js';
 import { bathCraft } from './regional-bath-fittings.js';
 import { GLTFLoader } from './vendor/GLTFLoader.min.js';
 import { wetStone, contactRipples } from './stone-water.js';
-import { WATER_Y, BRIDGES, coastX, riverZ, riverHalfWidth, seeded, terrainHeight, registerScannedStones } from './terrain.js';
+import { WATER_Y, BRIDGES, coastX, riverZ, riverHalfWidth, seeded, terrainHeight, terrainContactHeight, registerScannedStones } from './terrain.js';
 
 export function scannedShoalMatrices(shapeCount) {
   const rng = seeded(45654);
@@ -91,6 +92,14 @@ export async function setRiverStones(scene, objects) {
   drawGroups(stones, WATER_Y);
   registerScannedStones('river-and-coast',shapes,stones);
   contactRipples(scene, stones, shapes, clock);
+  const garden=shapes.map(()=>[]);
+  for(const [i,[x,z,w,h,d,yaw]] of GARDEN_STONES.entries()){
+    transform.position.set(x,terrainContactHeight(x,z)-h*.19,z);
+    transform.scale.set(w,h,d);transform.rotation.set(.035*Math.cos(i),yaw,.04*Math.sin(i));
+    transform.updateMatrix();garden[i%garden.length].push(transform.matrix.clone());
+  }
+  drawGroups(garden,GOSHO_POND.level);
+  registerScannedStones('kyoto-palace-garden',shapes,garden);
   // Each bath has its own batch bounds. Only the spring in view spends
   // triangles on the lichen, chisel edges and dark stones at the waterline.
   for (const pool of objects.filter(o=>o.retreat)) {

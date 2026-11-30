@@ -5,7 +5,8 @@ import { openJourneyStorage } from '../two/journey-storage.js';
 import { SAVE_KEY, LEGACY_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY, decodeJourney, replaceJourney } from '../two/journey-transfer.js';
 import { BASIC_RECIPE, craftRecipe } from '../two/living-craft.js';
 import { JOURNEY_VERSION } from '../two/living-save.js';
-import { timberTree } from '../two/living-build.js';
+import { surveySite, timberTree } from '../two/living-build.js';
+import { goshoBuildOverlap } from '../two/living-build-land.js';
 import { farmGroundClear } from '../two/p5-farming.js';
 import { nearIseApproach, relocateTodaijiPosition, terrainContactHeight, waterDepth } from '../two/terrain.js';
 import { todaijiYaw } from '../two/todaiji-geography.js';
@@ -218,4 +219,71 @@ test('an older yuzu plot keeps its original place after the forest lanterns move
   const roundTrip=createGame(game.save());
   assert.ok(roundTrip.restored);
   assert.deepEqual(roundTrip.state.livingWorld.plots,[former]);
+});
+
+
+test('a legacy Kyoto camp and its furnished hut move together out of the new Gosho grounds',()=>{
+  const old=createGame().save(),world=old.livingWorld;
+  old.version=18;
+  const slope={yaw:0,terrain:'slope',regionId:'kyo'},campId='build-1',parentId='build-2';
+  const floor={...slope,x:101,y:6.701952972418404,z:-860,campId};
+  // Built by the normal construction entry point at f74391c.
+  world.structures=[
+    {...slope,id:campId,kind:'camp',x:105,z:-860,y:6.526961427985829,foundationWood:1},
+    {...floor,id:parentId,kind:'floor',foundationWood:1},
+    ...['posts','wall','roof'].map((kind,i)=>({...floor,id:'build-'+(3+i),kind,parentId})),
+    {...floor,id:'build-6',kind:'chest',x:101.69,y:6.881952972418404,z:-860.57,parentId,
+      inventory:{rice:200},costs:{rice:4},batches:[]},
+  ];
+  world.nextStructureId=7;
+  assert.ok(world.structures.every(goshoBuildOverlap));
+  assert.equal(surveySite(world,'camp',{x:105,z:-860,yaw:0}).ok,false);
+  const game=createGame(old);
+  assert.ok(game.restored);
+  const current=game.save(),structures=current.livingWorld.structures;
+  assert.equal(current.version,19);
+  assert.equal(structures.length,world.structures.length);
+  assert.ok(structures.every(s=>!goshoBuildOverlap(s)&&s.regionId==='kyo'));
+  const dx=structures[0].x-world.structures[0].x,dz=structures[0].z-world.structures[0].z;
+  for(const [i,s] of structures.entries()){
+    const previous=world.structures[i];
+    assert.equal(s.id,previous.id);
+    assert.equal(s.parentId,previous.parentId);
+    assert.equal(s.campId,previous.campId);
+    assert.ok(Math.hypot(s.x-previous.x-dx,s.z-previous.z-dz)<1e-9);
+  }
+  assert.deepEqual(structures.at(-1).inventory,{rice:200});
+  assert.deepEqual(structures.at(-1).costs,{rice:4});
+  const reopened=createGame(current);
+  assert.ok(reopened.restored);
+  assert.deepEqual(reopened.state.livingWorld.structures,structures);
+});
+
+test('legacy rural holdings beyond the estate are rechecked after it transplants trees',()=>{
+  const old=createGame().save(),world=old.livingWorld;
+  old.version=18;
+  // The former footing was surveyed and built at f74391c, outside the estate.
+  const camp={id:'build-1',kind:'camp',x:67.5,z:-775,y:1.8408413151037115,
+    yaw:0,terrain:'bank',regionId:'kyo',foundationWood:0};
+  world.structures=[camp];
+  world.nextStructureId=2;
+  assert.equal(goshoBuildOverlap(camp),false);
+  assert.equal(surveySite(world,'camp',camp,{excludeId:camp.id}).ok,false);
+  const reopened=createGame(old);
+  assert.ok(reopened.restored);
+  const [moved]=reopened.state.livingWorld.structures;
+  assert.equal(moved.id,camp.id);
+  assert.equal(moved.regionId,camp.regionId);
+  const displacement=Math.hypot(moved.x-camp.x,moved.z-camp.z);
+  assert.ok(displacement>0 && displacement<24);
+  assert.ok(createGame(reopened.save()).restored);
+
+  // A prior pruning record still identifies the same cedar after transplanting.
+  const id='cedar:335547:10104:-80999';
+  world.felledTrees=[id];
+  world.treeReadyAt={[id]:1920};
+  const leftInPlace=createGame(old);
+  assert.ok(leftInPlace.restored);
+  assert.deepEqual(leftInPlace.state.livingWorld.structures,[camp]);
+  assert.deepEqual(leftInPlace.state.livingWorld.felledTrees,[id]);
 });

@@ -173,6 +173,19 @@ export function meadowMaterial(art, clock={value:0}, contacts=waterbedContacts()
         float ledge=smoothstep(.14,.55,incline);
         snow*=1.-ledge*(.13+.29*mark.g)-.044*mark.r;
         ground=mix(ground,snow,snowCover*(1.-.39*ledge));
+        if(field.x>33. && field.x<128. && field.y> -884. && field.y< -812.){
+          vec2 edge=min(field-vec2(33.,-884.),vec2(128.,-812.)-field);
+          float turf=smoothstep(0.,3.,min(edge.x,edge.y))*smoothstep(-858.,-851.,field.y);
+          float speckle=.58*groundWash(field*.46)+.42*groundWash(field*1.14+.7);
+          vec3 lawn=mix(vec3(.171,.224,.111),vec3(.355,.402,.208),speckle);
+          vec2 shore=(field-vec2(77.,-831.))/vec2(18.4,9.45);
+          float angle=atan(shore.y,shore.x);
+          float radial=length(shore)/(1.+.115*sin(3.*angle+.35)+.063*cos(5.*angle-.38)+.04*sin(2.*angle-.68));
+          float shoal=(1.-smoothstep(.98,1.105,radial))*smoothstep(.41,.99,length((field-vec2(74.8,-829.8))/vec2(3.52,2.48)));
+          vec3 silt=mix(vec3(.176,.203,.149),vec3(.38,.36,.28),smoothstep(.65,1.,radial));
+          lawn=mix(lawn,silt,shoal);
+          ground=mix(ground,lawn*(.80+.31*luma)*(1.-.26*mark.r),turf*(.74+.13*speckle));
+        }
         vec2 islet=field-vec2(${LAKE_ISLET.x}.,${LAKE_ISLET.z}.);
         if(all(lessThan(abs(islet),vec2(17.,13.))) && inkPoint.y>-.5){
           // Dull celadon moss follows the dry crown. The landing and the

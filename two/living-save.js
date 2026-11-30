@@ -17,7 +17,8 @@ import { ISE_FOREST_LANTERNS, ISE_LANTERN_MASONRY } from './ise-forest-lantern-l
 import { todaijiYaw } from './todaiji-geography.js';
 import { resurveyRelocatedBuilds, withBuildTerrain } from './living-build.js';
 import { touches } from './p5-build-survey.js';
-export const JOURNEY_VERSION = 18;
+import { recoverGoshoBuilds } from './gosho-save.js';
+export const JOURNEY_VERSION = 19;
 function regionalState(){
   return {...createRegionalLedger(),...createMakingState(),timberChoice:false,...createLessonsState(),nextPlotId:1,plots:[],seeds:{},seedGifts:{}};
 }
@@ -199,6 +200,7 @@ export function readLivingWorld(version, record, state) {
   const relocated=previousSurvey ? relocateSurvey(world) : new Set();
   if(!validLivingRecord(world) || version===17 && !recoverExpandedCoast(world,state) || !validFarming(world))return null;
   if(relocated.size && !resurveyRelocatedBuilds(world,relocated,state))return null;
+  if(version<19 && !recoverGoshoBuilds(world,state))return null;
   recoverForestPlots(world);
   world.treeReadyAt??={};
   // Old journeys kept only the stump ID. Give each one a full day, and

@@ -1,3 +1,5 @@
+import { inGoshoEstate,goshoStructureAt } from './gosho-layout.js';
+import { GOSHO_WALKS,pondRadius,distanceToWalk } from './gosho-garden-layout.js';
 import {inInariForecourt} from './inari-forecourt.js';
 import { fireTrailDistance, inFireMeadow } from './higashiyama.js';
 import { POUNDING } from './festival.js';
@@ -70,6 +72,9 @@ export function meadowExclusions(objects,residents=[]) {
   const circle = (x,z,r) => add(x,z,r,(u,v)=>(u-x)**2+(v-z)**2 < r*r);
   const gateRadius=Math.hypot(GATE_STONE.width/2+GATE_STONE.count*GATE_STONE.going,
     GATE_STONE.depth/2+GATE_STONE.count*GATE_STONE.going+GATE_STONE.apronDepth);
+  add(87,-848,59,(x,z)=>inGoshoEstate(x,z,13) && (goshoStructureAt(x,z,.25) ||
+    pondRadius(x,z)<1.11 || x>101 && x<126 && z>-867 && z< -820 ||
+    GOSHO_WALKS.some(w=>distanceToWalk(x,z,w)<w.w/2+.20)));
   add(RASHOMON.x,RASHOMON.z,gateRadius,(x,z)=>{
     const u=x-RASHOMON.x,v=z-RASHOMON.z;
     return gateStoneRise(u,v)>0 || (abs(abs(u)-GATE_WING.x)<GATE_WING.w/2 && abs(v-GATE_WING.z)<GATE_WING.d/2+.12);

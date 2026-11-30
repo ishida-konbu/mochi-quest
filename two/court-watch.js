@@ -101,7 +101,7 @@ function guard(index){
     taper.stroke('#6e5140',[[.076,.23,.524],[x,y,z],[x,y+.045,z+.035]],[.026,.033,.019],7);
   }
   for(const f of [.69,.75,.81])taper.ball('#c2a66d',shaft[0]+.009*f,shaft[1]+.606*f,shaft[2]+.494*f,.050,.028,.050,-.59);
-  mesh(taper.finish(),mat,arm);
+  mesh(taper.finish(),mat,arm).name='松明';
   // Folded lacquered eboshi, pinched behind the crown, leave the eyes and
   // long hare ears exposed. Hand-sewn side seams meet at the back.
   const capShape=new T.LatheGeometry([[.01,0],[.19,.014],[.195,.084],[.152,.195],[.10,.31],[.07,.403],[.02,.422]]

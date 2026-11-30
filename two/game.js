@@ -1,3 +1,4 @@
+import { GOSHO_GATE,inGoshoEstate } from './gosho-layout.js';
 import { ISE_ARRIVAL } from './ise-shrine-layout.js';
 import { saimochiPose } from './saimochi-pilgrimage.js';
 import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
@@ -1833,6 +1834,20 @@ function openGame(snapshot) {
         if(!canOccupy(p.x,p.z,feet+p.h,bodyRadius(),bodyHeight())){
           [player.x,player.z]=fromHokora(0,3.9);
           feet=groundHeight(player.x,player.z);
+          if(p.mount==='turtle')t={...t,x:player.x,z:player.z,homeX:player.x,homeZ:player.z};
+        }
+      }
+      // A previous traveller may occupy the new wall or a shut door. Preserve
+      // free positions (including flight) and return blocked bodies to the road.
+      if(inGoshoEstate(player.x,player.z,5)){
+        const y=Math.max(feet,terrainContactHeight(player.x,player.z))+player.h;
+        const blocked=staticVolumeAt(player.x,player.z,y,bodyRadius(),bodyHeight(),true);
+        const door=Math.abs(player.x-GOSHO_GATE.x)<4.7 && Math.abs(player.z-GOSHO_GATE.z)<4.4 &&
+          propOverlap(player.x,player.z,y,bodyHeight(),bodyRadius())>0;
+        if((data.version<19 && blocked) || door){
+          player.x=GOSHO_GATE.x+7;player.z=GOSHO_GATE.z;
+          feet=terrainContactHeight(player.x,player.z);
+          player.h=player.vy=0;player.grounded=true;
           if(p.mount==='turtle')t={...t,x:player.x,z:player.z,homeX:player.x,homeZ:player.z};
         }
       }

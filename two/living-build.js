@@ -100,6 +100,13 @@ function relocatedFootings(world,moved,surveyState) {
     return shift ? {...s,y:s.y+shift.dy,terrain:shift.terrain,...corrections.get(s.id)} : s;
   });
 }
+export function resurveyBuildGroup(world,moved,state) {
+  const surveyState={npcs:state?.npcs,objects:state?.objects,restoringBuild:true};
+  const structures=relocatedFootings(world,moved,surveyState);
+  if(!structures)return false;
+  world.structures=structures;
+  return true;
+}
 export function resurveyRelocatedBuilds(world,moved,state) {
   const surveyState={npcs:state?.npcs,objects:state?.objects,restoringBuild:true};
   const groups=new Map();
