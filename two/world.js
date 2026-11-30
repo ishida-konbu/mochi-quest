@@ -28,6 +28,11 @@ import { createDepthSurvey, waterColumnGLSL } from './water-optics.js';
 import { dressOutcrops } from './outcrops.js';
 import { createKiyomizu } from './kiyomizu.js';
 import { createKyo, kyoPavingMaterial } from './kyo.js';
+import { createIseShrine } from './ise-shrine.js';
+import { createIseRiver } from './ise-river.js';
+import { ISE_ROAD, onIseBridge } from './ise-landscape.js';
+import { todaijiPose } from './todaiji-geography.js';
+import { ISE_SHRINE } from './ise-shrine-layout.js';
 import { dressPilgrimage, pilgrimageLife } from './pilgrimage.js';
 import { dressCourt } from './magistrates-hall.js';
 import { createBathTableaux } from './main-bath-art.js';
@@ -187,7 +192,7 @@ function buildRoads(scene, art) {
       const endWeight=road.fadeEnd?min(1,Math.hypot(end[0]-x,end[1]-z)/road.fadeEnd):1;
       const width=road.paved ? road.width : road.width*(1+.045*sin(x*1.2+z*.7)+.035*sin(z*1.8));
       const snowAmount=seasonAt(x,z,climate).snow;
-      const underDeck=BRIDGES.some(b=>abs(x-b.x)<b.halfWidth+.5 && abs(z-b.z)<b.length*.5-.4);
+      const underDeck=onIseBridge(x,z) || BRIDGES.some(b=>abs(x-b.x)<b.halfWidth+.5 && abs(z-b.z)<b.length*.5-.4);
       for(let j=0;j<=4;j++) {
         const across=(j/4-.5)*width, xx=x+(dz/l)*across, zz=z-(dx/l)*across;
         p.push(xx,terrainContactHeight(xx,zz)+(road.footpath ? .045 : .08),zz);
@@ -1650,6 +1655,7 @@ function touchesPaving(x, z, radius) {
 // from the old street surveys, then give each rerouted lane its own print.
 const formerGravelSites=new Map([
   ['snow-avenue',30],['snow-bath-lane',10],['capital-road',81],
+  ['ise-approach',0],['temple-road',94],
   ['lakeside-approach',0],['inland-road',0],['spring-pass-road',0],
 ]);
 export function dressRoadGravel(p, originalRoll) {
@@ -1735,6 +1741,8 @@ function roadsideInscriptions(p) {
       p.part('plane',x+.073*sin(face),y+1.73,z+.073*cos(face),2.07,.666,1,'#fff',face,0,0,ink,false);
     }
   }
+  const ise=ROADS.find(r=>r.id===ISE_ROAD.id);
+  sign({...ise,destination:ISE_ROAD.destination,origin:ISE_ROAD.origin},5);
   for (const road of CONNECTING_ROADS) {
     sign(road,6);
     if(road.id==='capital-road'){
@@ -1790,10 +1798,12 @@ function stampStations(p) {
   });
   const mat = new THREE.MeshLambertMaterial({ map: plaque, side: THREE.DoubleSide });
   REGIONS.forEach((r, i) => {
-    const x = r.x - (i === 0 ? 4.15 : 3.65),
-      z = r.z + (r.id === 'dawn' ? 7 : i === 0 ? -0.3 : 1),
-      y = h(x, z),
-      yaw = r.id === 'dawn' ? -2.1 : i === 0 ? 0.2 : 0;
+    const [x,z,yaw]=r.id==='todaiji' ? todaijiPose(430-3.65,851,0) : [
+      r.x-(i===0?4.15:3.65),
+      r.z+(r.id==='dawn'?7:i===0?-.3:1),
+      r.id==='dawn'?-2.1:r.id==='ise'?ISE_SHRINE.yaw:i===0?.2:0,
+    ];
+    const y=h(x,z);
     const local = (u, v, s) => V(x + u * cos(yaw) + s * sin(yaw), y + v, z - u * sin(yaw) + s * cos(yaw));
     const part = (shape, u, v, s, sx, sy, sz, color, m = p.wood, rot = 0) => {
       const a = local(u, v, s);
@@ -1969,6 +1979,9 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const updateKiyomizu=createKiyomizu(scene,painter);
   yield;
   yield* dressPilgrimage(painter);
+  const iseShrine=createIseShrine(terrainContactHeight);
+  const iseRiver=createIseRiver(terrainContactHeight);
+  scene.add(iseShrine,iseRiver.group);
   dressRyugu(painter);
   yield;
   const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint);
@@ -2099,6 +2112,14 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         updateLamps(time,player);
         updateCourt(time,player);
         updateShrines(time,player,camera,inariWeather,profile);
+        const iseX=wrapDelta(ISE_SHRINE.x-camera.position.x),iseZ=wrapDelta(ISE_SHRINE.z-camera.position.z);
+        iseShrine.visible=iseRiver.group.visible=iseX*iseX+iseZ*iseZ<590**2;
+        if(iseShrine.visible){
+          iseShrine.position.x=camera.position.x+iseX;
+          iseShrine.position.z=camera.position.z+iseZ;
+          iseRiver.group.position.set(iseShrine.position.x-ISE_SHRINE.x,0,iseShrine.position.z-ISE_SHRINE.z);
+          iseRiver.clock.value=time;
+        }
         updateTrade(time,player,camera,voyageTime);
         updateHuts(player);
         updateBathTableaux(player,time);

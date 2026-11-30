@@ -1,4 +1,6 @@
-import { BOUND, REGIONS, regionAt, wrapDelta } from './terrain.js';
+import { BOUND, REGIONS, regionAt, relocateTodaijiPosition, wrapDelta } from './terrain.js';
+
+const MAP_SURVEY = 2;
 
 export function mapPoint(x, z) {
   if (![x, z].every(Number.isFinite) || Math.abs(x) > BOUND || Math.abs(z) > BOUND) return null;
@@ -12,12 +14,15 @@ export function mapPoint(x, z) {
 // Original journeys already store scenic destinations by their region ID.
 export function savedMapGoal(goal) {
   if (!goal) return null;
-  return goal.kind === 'point' ? { kind: 'point', x: goal.x, z: goal.z } : goal.id;
+  return goal.kind === 'point' ? { kind: 'point', x: goal.x, z: goal.z, survey: MAP_SURVEY } : goal.id;
 }
 
 export function restoreMapGoal(value, destinations) {
   if (typeof value === 'string') return destinations.find(place => place.id === value) ?? null;
-  return value?.kind === 'point' ? mapPoint(value.x, value.z) : null;
+  if(value?.kind!=='point')return null;
+  const pin=mapPoint(value.x,value.z);
+  if(!pin || value.survey===MAP_SURVEY)return pin;
+  return mapPoint(...relocateTodaijiPosition(pin.x,pin.z));
 }
 
 const bearings = [

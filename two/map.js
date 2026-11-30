@@ -7,7 +7,9 @@ import { miniMapWorldWidth } from './mini-map.js';
 import { FOREST_LAKE, LAKE_HOKORA, isletPoint, lakePoint, lakeRadius } from './snow-country.js';
 import { isNishiyamaTree } from './mountain-woodland.js';
 import { PEACH_RANGE_BOUNDS } from './peach-range.js';
-import { DAIBUTSU, INARI_SANCTUARY, PEACH_TREES } from './pilgrimage-layout.js';
+import { ISE_HALLS, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
+import { ISE_BRIDGE, ISE_RIVER, iseRiverHalfWidth, iseRiverX } from './ise-landscape.js';
+import { DAIBUTSU, daibutsuPoint, INARI_SANCTUARY, PEACH_TREES } from './pilgrimage-layout.js';
 import { PALACE_APPROACH, RYUGU, HALLS, GATE_V } from './ryugu-layout.js';
 import { DISTRICTS } from './geography.js';
 import { SEAPORTS, PORT_BUILDINGS, QUAY_CENTER, QUAY_LENGTH, portPoint } from './seaport-layout.js';
@@ -30,7 +32,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=shore-wash-1', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=todaiji-ise-1', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });
@@ -252,6 +254,13 @@ function* mapPaperSteps() {
   yield;
   g.lineWidth=.9;g.strokeStyle='#726d5275';g.stroke(contours);
   paintLake(g);
+  g.beginPath();
+  for(let z=ISE_RIVER.head;z<=ISE_RIVER.mouth;z+=2)
+    g.lineTo(toX(iseRiverX(z)-iseRiverHalfWidth(z)),toX(z));
+  for(let z=ISE_RIVER.mouth;z>=ISE_RIVER.head;z-=2)
+    g.lineTo(toX(iseRiverX(z)+iseRiverHalfWidth(z)),toX(z));
+  g.closePath();
+  g.fillStyle='#8cad9d';g.fill();
   // Tiny tapering ink strokes pick out real stands of trees at atlas scale.
   // The ground survey supplies the facing of the dry-brush marks on rock.
   const culms=new Path2D('M-.14,0 Q-.10,-.50 -.21,-.96 M.13,0 Q.15,-.48 .32,-1.10');
@@ -322,8 +331,13 @@ function* mapPaperSteps() {
     g.beginPath();g.moveTo(-w*adj*.40,0);g.lineTo(w*adj*.40,0);g.stroke();g.restore();
   }
   for(const b of BUILDINGS)roof(b.x,b.z,b.w,b.d,b.yaw,b.kind==='temple'||b.kind==='pagoda'?'#845645':'#8d8068');
-  roof(DAIBUTSU.x,DAIBUTSU.z,40,29,0,'#685a4b');
-  for(const side of [-1,1])roof(DAIBUTSU.x+side*22,DAIBUTSU.z+9,34,7,Math.PI/2,'#827560');
+  roof(DAIBUTSU.x,DAIBUTSU.z,40,29,DAIBUTSU.yaw,'#685a4b');
+  for(const side of [-1,1])roof(...daibutsuPoint(side*22,9),34,7,DAIBUTSU.yaw+Math.PI/2,'#827560');
+  roof(ISE_BRIDGE.x,ISE_BRIDGE.z,ISE_BRIDGE.width,ISE_BRIDGE.length,ISE_BRIDGE.yaw,'#a88255');
+  for(const hall of ISE_HALLS){
+    const {x,z}=iseShrinePoint(hall.x,hall.z);
+    roof(x,z,hall.roofWidth,hall.roofDepth,ISE_SHRINE.yaw,'#796948');
+  }
   roof(INARI_SANCTUARY.x,INARI_SANCTUARY.z,10,8,0,'#815744');
   for(const hall of HALLS)roof(RYUGU.x+hall.v,RYUGU.z-hall.u,hall.w,hall.d,Math.PI/2,'#5f7169');
   roof(RYUGU.x+GATE_V,RYUGU.z,13,4,Math.PI/2,'#a36b52');

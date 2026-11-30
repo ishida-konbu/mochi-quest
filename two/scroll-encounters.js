@@ -1,3 +1,4 @@
+import { todaijiYaw } from './todaiji-geography.js';
 import { DISTRICTS, districtPoint } from './geography.js';
 // Each group has a subject: look at the other wrestler, the tea tray, or the
 // hand raised in blessing. Positions are offsets on either side of the walk.
@@ -11,6 +12,10 @@ function scene(habitat, name, x, z, cast) {
   groups.push({ habitat, name, x, z, cast });
 }
 function districtScene(habitat, name, x, z, cast) {
+  if(habitat==='todaiji'){
+    const yaw=todaijiYaw(0,x+215,z+425),c=Math.cos(yaw),s=Math.sin(yaw);
+    cast=cast.map(([animal,action,u,v])=>[animal,action,u*c+v*s,v*c-u*s]);
+  }
   scene(habitat, name, ...districtPoint(habitat,x,z), cast);
 }
 // Species, action, and position in the group. Pairs share their beat.

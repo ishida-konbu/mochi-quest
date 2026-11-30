@@ -9,7 +9,7 @@ import { REGIONAL_SPRINGS, regionalSpringLip, regionalRimStones } from './region
 import { bathEnclosure,bathEnclosureGround, bathEnclosureReserved, addBathEnclosureSolids, waysideBankRocks } from './bath-enclosures.js';
 import { addMainRimSolids,bathTableau,tableauGround } from './main-bath-rims.js';
 import { regionalBathFittings } from './regional-bath-fittings.js';
-import { TRADE_ROADS, measureRoute, cartPosition } from './trade-routes.js';
+import { todaijiPose } from './todaiji-geography.js';
 
 const [cx,cz]=districtPoint('kyo',35,-470.5);
 export const COURT={x:cx,z:cz,name:'京の評定所',yaw:0};
@@ -23,18 +23,14 @@ export const COURT_PRECINCT={
 export const COURT_BRAZIERS=[[-8.2,29.5],[-9.8,14.4],[8.2,29.5],[9.8,14.4]];
 export const COURT_STEPS=Array.from({length:5},(_,i)=>({z:12.6-i*.64,top:.21+i*.21}));
 
-function wayside(id, fraction, offset) {
-  const road=measureRoute(TRADE_ROADS.find(r=>r.id===id).knots);
-  const p=cartPosition(road,fraction*road.length,1);
-  const yaw=p.yaw-Math.sign(offset)*Math.PI/2;
-  return {x:p.x-Math.sin(yaw)*Math.abs(offset),z:p.z-Math.cos(yaw)*Math.abs(offset),yaw};
-}
+// Keep the reed pool's position on the land beside the original road bend.
+const [reedX,reedZ,reedYaw]=todaijiPose(237.33082745555217,602.6417714631131,1.9693187724613168);
 // Original survey numbers seed the basin outline, stone rims and planting.
 // Keep the two retired peach approach numbers vacant.
 const springSurvey=[];
 export const RETREATS=[
   {x:74.10411390313025,z:-553.7422990856945,yaw:1.0957855705297996,name:'杉木立の湯',kind:'cedar',region:'inari',rx:3.22,rz:2.52},
-  {...wayside('temple-road',.56,-16),name:'薄明の湯',kind:'reed',region:'todaiji',rx:3.50,rz:2.49},
+  {x:reedX,z:reedZ,yaw:reedYaw,name:'薄明の湯',kind:'reed',region:'todaiji',rx:3.50,rz:2.49},
   {x:560,z:-484,yaw:-1.5440,name:'雲間の湯',kind:'slate',region:'inari',rx:3.30,rz:2.51},
   {x:-127,z:146,yaw:2.42,name:'潮待ちの湯',kind:'coast',region:'coast',rx:3.4,rz:2.53},
   {x:229,z:-172,yaw:.71,name:'楓の岩湯',kind:'maple',region:'autumn',rx:3.26,rz:2.62},

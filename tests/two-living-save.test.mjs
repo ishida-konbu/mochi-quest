@@ -4,6 +4,10 @@ import { createGame } from '../two/game.js';
 import { openJourneyStorage } from '../two/journey-storage.js';
 import { SAVE_KEY, LEGACY_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY, decodeJourney, replaceJourney } from '../two/journey-transfer.js';
 import { BASIC_RECIPE, craftRecipe } from '../two/living-craft.js';
+import { JOURNEY_VERSION } from '../two/living-save.js';
+import { timberTree } from '../two/living-build.js';
+import { relocateTodaijiPosition } from '../two/terrain.js';
+import { todaijiYaw } from '../two/todaiji-geography.js';
 
 function mockStore(initial) {
   const data = new Map(initial);
@@ -72,7 +76,7 @@ test('v13 migrates the existing purse, work, off-screen clock and notebook once'
   const restored=createGame(old);
   assert.ok(restored.restored);
   const current=restored.save();
-  assert.equal(current.version,15);
+  assert.equal(current.version,JOURNEY_VERSION);
   assert.equal(current.livingWorld.schemaVersion,3);
   for(const key of ['wallet','worldMinute','revision','recipes','batches','costs','inventory'])
     assert.deepEqual(current.livingWorld[key],w[key],key);
@@ -80,6 +84,61 @@ test('v13 migrates the existing purse, work, off-screen clock and notebook once'
   assert.deepEqual(current.notebook,old.notebook);
   assert.deepEqual(createGame(current).state.livingWorld,current.livingWorld);
   assert.equal(createGame({...current,livingWorld:w}).restored,false);
+});
+
+test('v15 travellers, homesteads and stumps move with the Todaiji peninsula once', () => {
+  const old=createGame().save();
+  old.version=15;
+  const camp={id:'build-1',kind:'camp',x:286,y:3.4301625293913207,z:785,yaw:.4,
+    terrain:'plain',regionId:'todaiji',foundationWood:0};
+  const floor={id:'build-2',kind:'floor',x:269,y:3.7255039069749336,z:781,yaw:.25,
+    terrain:'slope',regionId:'todaiji',foundationWood:1,campId:camp.id};
+  const {foundationWood,...support}=floor;
+  const walls=['posts','wall','roof'].map((kind,i)=>({...support,id:'build-'+(i+3),kind,parentId:floor.id}));
+  const stump='cedar:902028:28135:78732';
+  Object.assign(old.livingWorld,{structures:[camp,floor,...walls],nextStructureId:6,
+    felledTrees:[stump],treeReadyAt:{[stump]:1600}});
+  Object.assign(old.player,{x:floor.x,y:floor.y+.18,z:floor.z,heading:.8,vx:1.1,vz:2.4});
+  Object.assign(old.turtle,{x:300,z:900,homeX:303,homeZ:902});
+  old.visited.push('todaiji');
+  const before=structuredClone(old);
+  const game=createGame(old);
+  assert.ok(game.restored);
+  assert.deepEqual(old,before);
+  const next=game.save(), p=next.player, close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7, a+' differs from '+b);
+  const [x,z]=relocateTodaijiPosition(floor.x,floor.z);
+  close(p.x,x);close(p.z,z);close(p.heading,todaijiYaw(.8,floor.x,floor.z));
+  close(Math.hypot(p.vx,p.vz),Math.hypot(1.1,2.4));
+  assert.deepEqual([next.turtle.x,next.turtle.z],relocateTodaijiPosition(old.turtle.x,old.turtle.z));
+  assert.deepEqual([next.turtle.homeX,next.turtle.homeZ],relocateTodaijiPosition(old.turtle.homeX,old.turtle.homeZ));
+  const newFloor=next.livingWorld.structures[1];
+  close(newFloor.x,x);close(newFloor.z,z);close(p.y,newFloor.y+.18);
+  for(const part of next.livingWorld.structures.slice(2)){
+    assert.equal(part.parentId,newFloor.id);
+    for(const key of ['x','y','z','yaw'])close(part[key],newFloor[key]);
+  }
+  assert.ok(timberTree(stump));
+  assert.deepEqual(next.livingWorld.treeReadyAt,{[stump]:1600});
+  assert.deepEqual(next.visited,old.visited);
+  const loaded=createGame(next);
+  assert.ok(loaded.restored);
+  assert.deepEqual(loaded.save(),next);
+});
+
+test('a campsite on the neck survives when the new approach occupies its former parcel', () => {
+  const old=createGame().save();
+  old.version=15;
+  const former={id:'build-1',kind:'camp',x:265,y:21.742791941129795,z:550,yaw:.6,
+    terrain:'slope',regionId:'todaiji',foundationWood:2};
+  Object.assign(old.livingWorld,{structures:[former],nextStructureId:2});
+  const game=createGame(old);
+  assert.ok(game.restored);
+  const [camp]=game.state.livingWorld.structures;
+  assert.equal(camp.id,former.id);
+  assert.equal(camp.regionId,former.regionId);
+  const [x,z]=relocateTodaijiPosition(former.x,former.z);
+  assert.ok(Math.hypot(camp.x-x,camp.z-z)<18);
+  assert.ok(createGame(game.save()).restored);
 });
 
 test('resting at a built camp settles a distant staffed region once and preserves placement on a floor', async () => {

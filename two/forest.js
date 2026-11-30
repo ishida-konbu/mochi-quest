@@ -86,7 +86,7 @@ export function* prepareForest(scene, clock, boughs) {
     // Leave the deeper shadows to the branches and the local lighting.
     const variation=t.seed%131;
     const tint=THREE.MathUtils.lerp(.86+variation*.0019,.83+variation*.0010,wash);
-    const rotation=t.seed*2.39996323;
+    const rotation=t.seed*2.39996323+(t.yawOffset??0);
     const dye=t.kind==='maple'&&kaedeTrees.has(t)?seasonAt(t.x,t.z).autumn:0;
     const record={tree:t,ground,rotation,wash,dye,bambooWash:bamboo?wash:0,detailStart,reach,tint};
     if(bamboo && isNishiyamaTree(t)){

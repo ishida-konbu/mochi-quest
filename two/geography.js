@@ -1,3 +1,5 @@
+import { TODAIJI, todaijiPoint } from './todaiji-geography.js';
+
 // Physical metres, shared by the land, navigation and wrapping sea routes.
 export const WORLD_BOUND = 1600;
 export const WATER_Y = .38;
@@ -21,11 +23,12 @@ export const DISTRICT_SHIFT = {...FIFTH_EDITION_CENTRES, inari:{x:558,z:-54}};
 export function districtOffset(id) { return DISTRICT_SHIFT[id]; }
 export function districtPoint(id, x, z) {
   const shift = districtOffset(id);
-  return [x + shift.x, z + shift.z];
+  const point = [x + shift.x, z + shift.z];
+  return id === 'todaiji' ? todaijiPoint(...point) : point;
 }
 
 export const DISTRICTS = Object.fromEntries(Object.entries(DISTRICT_SHIFT).map(([id, shift]) =>
-  [id, { x: FIFTH_EDITION_CENTRES[id].x+shift.x, z: FIFTH_EDITION_CENTRES[id].z+shift.z }]));
+  [id, id === 'todaiji' ? TODAIJI : { x: FIFTH_EDITION_CENTRES[id].x+shift.x, z: FIFTH_EDITION_CENTRES[id].z+shift.z }]));
 
 // Version five stored metre coordinates on the earlier island. Only positions
 // within those districts move with them. Keep the original ten sights intact.
@@ -39,7 +42,8 @@ const oldFootprints = [
 export function relocateLegacyPosition(x, z) {
   const district = oldFootprints.find(([, cx, cz, rx, rz]) =>
     ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1);
-  return district ? districtPoint(district[0], x, z) : [x,z];
+  const shift = district && districtOffset(district[0]);
+  return shift ? [x+shift.x,z+shift.z] : [x,z];
 }
 
 // Version six placed the shrine north-west of the capital. Carry only its

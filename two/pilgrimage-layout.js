@@ -2,6 +2,7 @@
 // Positive local Z points out of the temple, toward an approaching pilgrim.
 import { peachRangeHeight, PEACH_RANGE_BOUNDS } from './peach-range.js';
 import { DISTRICTS, DISTRICT_SHIFT } from './geography.js';
+import { OLD_TODAIJI, todaijiPose } from './todaiji-geography.js';
 import { TRADE_ROADS } from './trade-routes.js';
 import { reservedScenery } from './retreat-layout.js';
 
@@ -13,7 +14,12 @@ function ease(x) {
 }
 function mix(a, b, t) { return a + (b - a) * t; }
 
-export const DAIBUTSU = { x:DISTRICTS.todaiji.x, z:DISTRICTS.todaiji.z-17 };
+const [hallX,hallZ,hallYaw]=todaijiPose(OLD_TODAIJI.x,OLD_TODAIJI.z-17,0);
+export const DAIBUTSU = {x:hallX,z:hallZ,yaw:hallYaw};
+export function daibutsuPoint(u,v) {
+  const {x,z,yaw}=DAIBUTSU;
+  return [x+u*cos(yaw)+v*sin(yaw),z-u*sin(yaw)+v*cos(yaw)];
+}
 export const PEACH = DISTRICTS.peach;
 const inari = DISTRICTS.inari;
 // Paired spurs alternate between the near and far lips of the valley. Their
@@ -108,8 +114,8 @@ export function pilgrimageHeight(x, z, base) {
     }
     return mountain;
   }
-  if (abs(x-DISTRICTS.todaiji.x)<93 && abs(z-DISTRICTS.todaiji.z)<79) {
-    const r = hypot((x-DISTRICTS.todaiji.x)/93,(z-DISTRICTS.todaiji.z)/79);
+  if (abs(x-OLD_TODAIJI.x)<93 && abs(z-OLD_TODAIJI.z)<79) {
+    const r = hypot((x-OLD_TODAIJI.x)/93,(z-OLD_TODAIJI.z)/79);
     if(r < 1) return mix(base,5.8+ease((r-.51)/.50)*(2.4+1.5*cos(x*.067)),
       ease((1-r)/.31));
   }
@@ -296,25 +302,27 @@ export function pilgrimageSolids(height, putSolid) {
   for(const side of [-1,1]) putSolid(MOON_GATE.x,MOON_GATE.z+side*3.23,.31,1.42,0,
     height(MOON_GATE.x,MOON_GATE.z)+4.8,'wall',false);
   putSolid(MOON_GATE.x,MOON_GATE.z,5.085,.685,PI/2,height(MOON_GATE.x,MOON_GATE.z)+4.63,'roof',true,.72).form='hip';
-  const {x,z}=DAIBUTSU, base=height(x,z);
+  const base=height(DAIBUTSU.x,DAIBUTSU.z);
+  const templeSolid=(u,v,rx,rz,yaw,...rest) =>
+    putSolid(...daibutsuPoint(u,v),rx,rz,DAIBUTSU.yaw+yaw,...rest);
   // Follow the seated knees and the narrower, forward-tilted head as the
   // player or camera rises alongside the statue.
-  putSolid(x,z,6.48,5.09,0,base+3.14,'oval',false);
-  putSolid(x,z+.28,6.30,3.68,0,base+7.53,'oval',false,0,base+3.00);
-  putSolid(x,z,4.47,2.48,0,base+13.27,'oval',false,0,base+7.32);
-  putSolid(x,z+.39,2.39,2.33,0,base+18.45,'oval',false,0,base+13.03);
-  for(const [u,v] of TEMPLE_COLUMNS) putSolid(x+u,z+v,.58,.58,0,base+22,'oval',false);
+  templeSolid(0,0,6.48,5.09,0,base+3.14,'oval',false);
+  templeSolid(0,.28,6.30,3.68,0,base+7.53,'oval',false,0,base+3.00);
+  templeSolid(0,0,4.47,2.48,0,base+13.27,'oval',false,0,base+7.32);
+  templeSolid(0,.39,2.39,2.33,0,base+18.45,'oval',false,0,base+13.03);
+  for(const [u,v] of TEMPLE_COLUMNS) templeSolid(u,v,.58,.58,0,base+22,'oval',false);
   // Worshippers approach through the open front of the hall.
-  putSolid(x,z-11.4,16,.45,0,base+20.2,'wall',false);
-  putSolid(x,z,18,12.9,0,base+21.8,'ceiling',false);
-  const hallRoof=putSolid(x,z,19.75,14.7,0,base+21.8,'roof',true,5.8); hallRoof.form='hip';
-  putSolid(x,z-.7,10.4,4.95,0,base+26.78,'wall',false,0,base+23.78);
-  putSolid(x,z-.7,14.4,8.2,0,base+26.24,'roof',true,5.85).form='hip';
-  putSolid(x,z-.7,7.05,.255,0,base+32.33,'slab',true,0,base+31.91);
+  templeSolid(0,-11.4,16,.45,0,base+20.2,'wall',false);
+  templeSolid(0,0,18,12.9,0,base+21.8,'ceiling',false);
+  const hallRoof=templeSolid(0,0,19.75,14.7,0,base+21.8,'roof',true,5.8); hallRoof.form='hip';
+  templeSolid(0,-.7,10.4,4.95,0,base+26.78,'wall',false,0,base+23.78);
+  templeSolid(0,-.7,14.4,8.2,0,base+26.24,'roof',true,5.85).form='hip';
+  templeSolid(0,-.7,7.05,.255,0,base+32.33,'slab',true,0,base+31.91);
   for(const side of [-1,1]){
-    for(let j=0;j<8;j++)for(const u of [-1.74,1.74]) putSolid(x+side*22+u,z-4.8+j*4,.18,.18,0,base+4.12,'oval',false);
-    for(const rz of [13.6,22.5,31.6]) putSolid(x+side*7.1,z+rz,.54,.54,0,base+3.22,'oval',false);
-    const r=putSolid(x+side*22,z+9.2,16.5,3.4,PI/2,base+4.14,'roof',true,2.47);r.form='gable';
+    for(let j=0;j<8;j++)for(const u of [-1.74,1.74]) templeSolid(side*22+u,-4.8+j*4,.18,.18,0,base+4.12,'oval',false);
+    for(const rz of [13.6,22.5,31.6]) templeSolid(side*7.1,rz,.54,.54,0,base+3.22,'oval',false);
+    const r=templeSolid(side*22,9.2,16.5,3.4,PI/2,base+4.14,'roof',true,2.47);r.form='gable';
   }
   const shrine=INARI_SANCTUARY;
   for(const side of [-1,1])putSolid(shrine.x+side*5,shrine.z+3.9,.48,.48,0,

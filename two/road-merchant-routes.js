@@ -59,6 +59,7 @@ export const MERCHANT_ROUTES=[
 // The longer journeys through the capital and the temple take more walkers
 // to keep a traveller in sight than the short link between the two markets.
 const highwayCrews = {
+  'temple-road': 8,
   'kyoto-sakai': 10,
   'kyoto-spring': 13,
   'spring-market': 4,

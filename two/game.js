@@ -27,10 +27,11 @@ import { BELL_FIRST, BELL_INTERVAL, noticeBellDistance, templeBellHour } from '.
 import { KIYOMIZU, onMountOtowa, kiyomizuClearing } from './kiyomizu-layout.js';
 import { createPickupContacts } from './pickup-contacts.js';
 import { createAmbientContacts } from './ambient-contacts.js';
-import { createVoyage,restoreHarbourTraveller } from './ocean-voyage.js';
+import { createVoyage,restoreHarbourTraveller,restoreSouthernVoyageTraveller } from './ocean-voyage.js';
 import { fromHokora } from './lake-hokora-layout.js';
 import { lakeRadius, isletRadius, snowPoint } from './snow-country.js';
 import { relocateLegacyPosition, relocateSixthEdition } from './geography.js';
+import { todaijiYaw } from './todaiji-geography.js';
 import { COURT, RETREATS, bathRadius, wetRetreatRadius, sitePoint } from './retreat-layout.js';
 import { SEAPORTS,relocateOldQuay } from './seaport-layout.js';
 import { pairRiverTravellers, updateHareRider } from './scroll-riders.js';
@@ -44,6 +45,7 @@ import { RYUGU, PALACE_BED, palacePoint, palaceInteriorAt, boardingHeightAt } fr
 import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
 
 import { POUNDING, POUNDING_CREW } from './festival.js';
+import { relocateTodaijiPosition } from './terrain.js';
 import { KAEDE_WATER_HARE_HOME, updateWaterHare } from './kaede-water-hare.js';
 import { prepareVillageRoutes, animalRadius, openGround, walkCircuit } from './village-paths.js';
 import { procession } from './procession.js';
@@ -304,6 +306,14 @@ function restoreSnowVisitor(p) {
     Math.abs((x-b.x)*b.sin+(z-b.z)*b.cos)<b.d*.5+2.1);
   const y=building ? p.y+building.y-building.oldY : groundHeight(x,z)+p.h;
   return {...p,x,z,y};
+}
+
+function restoreTodaijiVisitor(p) {
+  const [x,z]=relocateTodaijiPosition(p.x,p.z);
+  if(x===p.x && z===p.z)return p;
+  const angle=todaijiYaw(0,p.x,p.z),c=Math.cos(angle),s=Math.sin(angle);
+  return {...p,x,z,vx:p.vx*c+p.vz*s,vz:p.vz*c-p.vx*s,
+    heading:Math.atan2(Math.sin(p.heading+angle),Math.cos(p.heading+angle))};
 }
 
 export function createGame(snapshot = null) {
@@ -1515,7 +1525,7 @@ function openGame(snapshot) {
     if (region.id === 'ryugu' && !inPalace && (offshore || player.y > terrainHeight(region.x,region.z) + 3)) return;
     if (!collectStamp || state.visited.includes(region.id) || !inPalace && distance(player,region)>STAMP_RADIUS || player.h>3) return;
     state.visited.push(region.id);
-    const text = state.visited.length === REGIONS.length ? '十七景踏破！ 旅の印がすべて揃った。' : region.name+'の旅の印をもらった。';
+    const text = state.visited.length === REGIONS.length ? '十八景踏破！ 旅の印がすべて揃った。' : region.name+'の旅の印をもらった。';
     emit('stamp',{ id:region.id, text }); message(text); sound('pickup');
   }
   function teleport(x, z) {
@@ -1652,7 +1662,7 @@ function openGame(snapshot) {
   function restore(data, living) {
     const finite = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
     const point = (x,z) => finite(x,-BOUND,BOUND) && finite(z,-BOUND,BOUND);
-    if (!data || ![2,3,4,5,6,7,8,9,10,11,12,13,14,JOURNEY_VERSION].includes(data.version) || !data.player || !data.turtle || !Array.isArray(data.visited)) return;
+    if (!data || !Number.isInteger(data.version) || data.version<2 || data.version>JOURNEY_VERSION || !data.player || !data.turtle || !Array.isArray(data.visited)) return;
     if (data.version >= 13 && (!living || !validBuildLand(living,state))) return;
     let p = data.player, t = data.turtle;
     const ports = objects.filter(o=>o.type==='port');
@@ -1713,6 +1723,12 @@ function openGame(snapshot) {
       visitor={...visitor,x:pool.x,z:pool.z,y:pool.y};
     }
     if(visitor!==p && p.mount==='turtle')t={...t,x:visitor.x,z:visitor.z,homeX:visitor.x,homeZ:visitor.z};
+    if(data.version<16){
+      const passenger=data.version>=11 ? restoreSouthernVoyageTraveller(visitor,data.time) : visitor;
+      visitor=passenger===visitor ? restoreTodaijiVisitor(visitor) : passenger;
+      const [x,z]=relocateTodaijiPosition(t.x,t.z),[homeX,homeZ]=relocateTodaijiPosition(t.homeX,t.homeZ);
+      t={...t,x,z,homeX,homeZ};
+    }
     p=visitor;
     for (const key of Object.keys(player)) {
       if (!['idleTime','buffs','landing','impact','airStretch','night','kyoClockOffset','inWater','diveDepth','skiff'].includes(key)) player[key]=p[key];
@@ -1868,7 +1884,7 @@ function openGame(snapshot) {
     updateRegion(false);
     return true;
   }
-  const savedLiving = snapshot?.version >= 13 ? readLivingWorld(snapshot.version,snapshot.livingWorld) : null;
+  const savedLiving = snapshot?.version >= 13 ? readLivingWorld(snapshot.version,snapshot.livingWorld,state) : null;
   const restored = withBuildTerrain(savedLiving,()=>restore(snapshot,savedLiving)) === true;
   const notebook = createNotebook(restored ? snapshot.notebook : null);
   // Older scrolls have no sky seed. Give their existing journey a stable

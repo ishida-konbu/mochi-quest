@@ -13,6 +13,7 @@ function travelNotes(coarse) {
     kyo: '南の石段を上り、羅生門をくぐって京へ。門の東脇の木階段は老婆が暮らす楼上へ。中央の辻から東の大路を進むと、左手の町家が京の市です。西の大路は評定所へ通じます。夕暮れには衛士が辻の篝火を灯し、軒の提灯と家々の行燈が浮かびます。大路から東を望めば「福」、北には「大」の送り火。都の南東、地図の「清」が清水寺です。舞台から西を望むと京が一望できます。鐘楼の梵鐘には三条通知が届きます。',
     peach: '竹隠れの社から西へ、尾根の間を縫う谷道をたどってください。山あいを抜けると桃林が開けます。里には花桃の瓢湯が湧き、木陰の土俵では兎と蛙が相撲を取っています。',
     ryugu: '海風の松原から西へ泳ぎ、'+(coarse?'「潜る」':'Space＋↓')+'を長押しして海底へ。真珠灯籠をたどり、楼門の先の御朱印所へ。御殿の水門をくぐると内海に出ます。正面の段から板間へ上がり、二つの階段をたどると三階の「栄螺の壺湯」です。',
+    ise: '東大寺へ向かう街道から東の参道へ。杉の巨木が並ぶ森を抜け、澄んだ川に架かる木橋を渡ると、白木の鳥居と神宮が見えます。',
     todaiji: '回廊の先に、蓮の座に鎮まる大餅仏。参道で鹿が兎に一礼し、脇では猿と兎が筆を運びます。',
     tsuruga: '京から北山の麓をたどった先、北の入り江に開いた敦賀の津。昆布や塩を扱う家の先に、大船をつなぐ桟橋があります。甲板の船梯子を下ると荷の積まれた船倉です。',
     sakai: '京の南西の湊町。陶器や染布を荷造りする商家を抜けると、外洋をめぐる大船が出入りする波止場です。',
@@ -44,12 +45,12 @@ export function openAtlas(body, {state,yaw,destinations,initialRegion,goal,recip
       <div class="atlas-tools"><div class="atlas-zoom" role="group" aria-label="地図の縮尺">
         <button id="atlas-out" aria-label="地図を縮小">−</button><output id="atlas-ratio" aria-label="地図の倍率" aria-live="off"></output><button id="atlas-in" aria-label="地図を拡大">＋</button>
       </div><div class="atlas-locate"><button id="atlas-fit">全図</button><button id="atlas-here">現在地</button></div></div>
-      <div class="atlas-frame"><canvas id="atlas" width="540" height="540" tabindex="0" aria-label="十七景の地図。矢印キーで印を移動、Shiftで微調整、Enterで道しるべを設定。プラスとマイナスで拡大縮小。"></canvas>
+      <div class="atlas-frame"><canvas id="atlas" width="540" height="540" tabindex="0" aria-label="十八景の地図。矢印キーで印を移動、Shiftで微調整、Enterで道しるべを設定。プラスとマイナスで拡大縮小。"></canvas>
         <span class="atlas-north" aria-hidden="true">北<i></i></span><span class="atlas-scale" aria-hidden="true"></span></div>
       <p class="atlas-instruction"><span>${coarse?'タップで道しるべ、二本指で拡大縮小。':'クリックで道しるべ、ドラッグで移動、ホイールで拡大縮小。'}</span><span>矢印キーで印を動かし、Enterで道しるべに。Shiftで1 mずつ微調整。</span></p>
     </section>
     <section class="atlas-index" aria-label="行き先">
-      <div class="atlas-tabs" role="group" aria-label="行き先の種類"><button data-tab="scenes">十七景</button><button data-tab="stops">立ち寄り処</button></div>
+      <div class="atlas-tabs" role="group" aria-label="行き先の種類"><button data-tab="scenes">十八景</button><button data-tab="stops">立ち寄り処</button></div>
       <label class="atlas-district">景を選ぶ<select id="atlas-district"></select></label>
       <div class="atlas-entries" aria-label="行き先の一覧"></div>
       <div class="atlas-detail" aria-live="polite" aria-atomic="true"><span class="atlas-detail-seal" aria-hidden="true"></span><div>

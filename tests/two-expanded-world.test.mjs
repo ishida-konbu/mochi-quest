@@ -1,4 +1,5 @@
 import {DISTRICTS, FIFTH_EDITION_CENTRES, relocateLegacyPosition} from '../two/geography.js';
+import {OLD_TODAIJI, todaijiPoint} from '../two/todaiji-geography.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BOUND, CONNECTING_ROADS, REGIONS, ORIGINAL_REGIONS, terrainHeight, roadSurfaceHeight, groundHeight, waterDepth, solidHeightAt, bridgeAt, bridgeHeight} from '../two/terrain.js';
@@ -17,8 +18,9 @@ test('the enlarged sea surrounds the distant ports and wraps at an even ocean fl
   assert.deepEqual(REGIONS.slice(0,10),ORIGINAL_REGIONS);
   for(const a of REGIONS.slice(10,14)) for(const b of REGIONS.slice(10,14)) {
     const oldA=FIFTH_EDITION_CENTRES[a.id],oldB=FIFTH_EDITION_CENTRES[b.id];
-    assert.equal(Math.hypot(a.x-b.x,a.z-b.z),2*Math.hypot(oldA.x-oldB.x,oldA.z-oldB.z));
-    assert.deepEqual(relocateLegacyPosition(oldA.x,oldA.z),[a.x,a.z]);
+    const earlyA=a.id==='todaiji'?OLD_TODAIJI:a,earlyB=b.id==='todaiji'?OLD_TODAIJI:b;
+    assert.equal(Math.hypot(earlyA.x-earlyB.x,earlyA.z-earlyB.z),2*Math.hypot(oldA.x-oldB.x,oldA.z-oldB.z));
+    assert.deepEqual(relocateLegacyPosition(oldA.x,oldA.z),[earlyA.x,earlyA.z]);
   }
   assert.ok(DISTRICTS.inari.z > DISTRICTS.kyo.z+150);
   for(let v=-BOUND+1;v<BOUND;v+=5.1){
@@ -132,7 +134,8 @@ test('a fifth-edition save follows its district, including underwater depth and 
     assert.equal(resumed.restored,true);
     const next=resumed.save();
     assert.deepEqual([next.player.x,next.player.z],[DISTRICTS[id].x,DISTRICTS[id].z]);
-    assert.deepEqual([next.turtle.x,next.turtle.z],[DISTRICTS[id].x+3,DISTRICTS[id].z+2]);
+    const turtle=id==='todaiji' ? todaijiPoint(OLD_TODAIJI.x+3,OLD_TODAIJI.z+2) : [DISTRICTS[id].x+3,DISTRICTS[id].z+2];
+    assert.deepEqual([next.turtle.x,next.turtle.z],turtle);
     assert.equal(next.player.diveDepth,underwater?15:0);
   }
 });

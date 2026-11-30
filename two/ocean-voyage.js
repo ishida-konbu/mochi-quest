@@ -74,20 +74,42 @@ function harbourLeg(id,from,waypoints,to){
     ...castOff.map(([u,v])=>portPoint(from,u,v)),...waypoints,
     ...approach.map(([u,v])=>portPoint(to,u,v)),berth(to)],false,true);
 }
-const eastbound=harbourLeg('clockwise-east',tsuruga,[
-  portPoint(tsuruga,-69,49),portPoint(tsuruga,-84,52),[465,-1503],[590,-1518],[721,-1480],[926,-1309],[1010,-1070],
-  [962,-681],[933,-127],[800,380],[724,756],[604,1035],[181,1054],[-342,875],
-  [-798,649],[-1040,267],[-1113,-63],[-1090,-299],[-1052,-394],[-978,-449],[-814,-475],
-  [-627,-510],[-489,-544],[-377,-535],[-293,-548],portPoint(sakai,64,78),portPoint(sakai,61,62),
-],sakai);
+// Keep the meeting times on the established part of the fairway. Only the
+// time at sea within the resurveyed reach is used for its additional distance.
+function roundCape(lane,previous,[entryX,entryZ],[exitX,exitZ]) {
+  const distanceAt=(x,z)=>previous.lengths[previous.points.findIndex(p=>p[0]===x && p[1]===z)];
+  lane.timing={length:previous.length,entry:distanceAt(entryX,entryZ),exit:distanceAt(exitX,exitZ),
+    extra:lane.length-previous.length};
+  return lane;
+}
+function fairwayDistance(along,timing) {
+  if(!timing || along<=timing.entry)return along;
+  if(along>=timing.exit)return along+timing.extra;
+  const t=(along-timing.entry)/(timing.exit-timing.entry);
+  return along+timing.extra*t*t*(3-2*t);
+}
+function eastPassage(southernSoundings) {
+  return harbourLeg('clockwise-east',tsuruga,[
+    portPoint(tsuruga,-69,49),portPoint(tsuruga,-84,52),[465,-1503],[590,-1518],[721,-1480],[926,-1309],[1010,-1070],
+    [962,-681],[933,-127],[800,380],[724,756],[604,1035],...southernSoundings,[-342,875],
+    [-798,649],[-1040,267],[-1113,-63],[-1090,-299],[-1052,-394],[-978,-449],[-814,-475],
+    [-627,-510],[-489,-544],[-377,-535],[-293,-548],portPoint(sakai,64,78),portPoint(sakai,61,62),
+  ],sakai);
+}
+const formerEastbound=eastPassage([[181,1054]]);
+const eastbound=roundCape(eastPassage([[355,1169],[158,1196],[-68,1132]]),formerEastbound,[724,756],[-798,649]);
 const sakaiChannel=[[-56,52],[-54.4,62],[-48,81],[-40,101],[-36,115]].map(([u,v])=>portPoint(sakai,u,v));
-const westbound=harbourLeg('counterclockwise-south',sakai,[
-  ...sakaiChannel,[-432,-611],[-591,-585],
-  [-811,-522],[-999,-444],[-1135,-302],[-1151,-59],[-1080,305],[-842,702],
-  [-360,933],[185,1113],[648,1084],[788,779],[856,392],[1004,-112],
-  [1072,-697],[1081,-1066],[960,-1354],[709,-1542],[510,-1562],[339,-1574],
-  [187,-1567],[91,-1567],[68,-1563],[51,-1553],[42,-1540],[41,-1527],[49,-1514],[66,-1504],[88,-1501],[128,-1500],[187,-1504],[245,-1510],portPoint(tsuruga,67,58),
-],tsuruga);
+function westPassage(southernSoundings) {
+  return harbourLeg('counterclockwise-south',sakai,[
+    ...sakaiChannel,[-432,-611],[-591,-585],
+    [-811,-522],[-999,-444],[-1135,-302],[-1151,-59],[-1080,305],[-842,702],
+    [-360,933],...southernSoundings,[648,1084],[788,779],[856,392],[1004,-112],
+    [1072,-697],[1081,-1066],[960,-1354],[709,-1542],[510,-1562],[339,-1574],
+    [187,-1567],[91,-1567],[68,-1563],[51,-1553],[42,-1540],[41,-1527],[49,-1514],[66,-1504],[88,-1501],[128,-1500],[187,-1504],[245,-1510],portPoint(tsuruga,67,58),
+  ],tsuruga);
+}
+const formerWestbound=westPassage([[185,1113]]);
+const westbound=roundCape(westPassage([[-99,1181],[158,1255],[390,1221]]),formerWestbound,[-842,702],[788,779]);
 const northwest=harbourLeg('clockwise-north',sakai,[
   ...sakaiChannel,[-421,-631],[-583,-626],[-739,-669],
   [-857,-743],[-896,-898],[-869,-1050],[-825,-1197],[-683,-1306],[-478,-1396],
@@ -140,18 +162,19 @@ export function vesselPose(ship,time,out={},lanes=CROSSINGS,bound=WORLD_BOUND){
       const round=(time+ship.offset)%(times[0]+times[1]);
       const leg=round<times[0]?0:1;
       lane=(ship.route?.legs ?? lanes)[leg];phase=round-(leg?times[0]:0);
-      speed=lane.length/(times[leg]-hold-easing);
+      speed=(lane.timing?.length??lane.length)/(times[leg]-hold-easing);
     }else phase=(time+ship.offset)%(lane.length/speed);
-    const travel=lane.length/speed;
+    const scheduledLength=lane.timing?.length??lane.length, travel=scheduledLength/speed;
     // Ramp the speed linearly while casting off and making fast.
     docked=hold>0 && phase<hold;
     const d=Math.max(0,phase-hold),w=easing;
     let along=speed*d;
     if(hold){
       if(d<w)along=speed*d*d/(2*w);
-      else if(d>travel)along=lane.length-speed*(travel+w-d)**2/(2*w);
+      else if(d>travel)along=scheduledLength-speed*(travel+w-d)**2/(2*w);
       else along=speed*(d-w/2);
     }
+    along=fairwayDistance(along,lane.timing);
     [x,z]=lanePoint(lane,along);
     const a=lanePoint(lane,hold?Math.max(0,along-1.3):(along-1.3+lane.length)%lane.length);
     const b=lanePoint(lane,hold?Math.min(lane.length,along+1.3):(along+1.3)%lane.length);
@@ -221,7 +244,31 @@ function localContact(p,x,z,feet,radius=0,bound=WORLD_BOUND,bodyHeight=1.33) {
 // Reconstruct a saved deck in its original timetable and world size before
 // transferring the passenger's local position, storey and bearing to its successor.
 const oldBound=416*Math.SQRT2*2;
-let legacyRoutes,legacyFleet,previousOceanShips;
+let legacyRoutes,legacyFleet,previousOceanShips,previousSouthernFleet;
+function resumeVoyageTraveller(player,time,ships,lanes,bound=WORLD_BOUND) {
+  if(player.mode==='kusa' || player.diveDepth)return player;
+  const feet=player.y-player.h;
+  for(const ship of ships) {
+    const old=vesselPose(ship,time,{},lanes,bound);
+    const hit=localContact(old,player.x,player.z,feet,0,bound);
+    if(!hit || !Number.isFinite(hit.floor) || Math.abs(feet-hit.floor)>.37)continue;
+    const now=vesselPose(FLEET[ship.index],time),[x,z]=portPoint(now,hit.u,hit.v);
+    const heading=player.heading+now.yaw-old.yaw;
+    return {...player,x:wrap(x),z:wrap(z),y:player.y+now.y-old.y,heading:Math.atan2(Math.sin(heading),Math.cos(heading))};
+  }
+  return player;
+}
+export function restoreSouthernVoyageTraveller(player,time) {
+  if(!previousSouthernFleet){
+    // The atlas and current voyages round the moved cape. Saves from the
+    // earlier survey stored world coordinates aboard the unshifted fairways.
+    const previousLegs=new Map([[eastbound,formerEastbound],[westbound,formerWestbound]]);
+    previousSouthernFleet=FLEET.filter(ship=>ship.route).map(ship=>({
+      ...ship,route:{...ship.route,legs:ship.route.legs.map(leg=>previousLegs.get(leg)??leg)},
+    }));
+  }
+  return resumeVoyageTraveller(player,time,previousSouthernFleet);
+}
 export function restoreHarbourTraveller(player,time,edition){
   const movedPort=edition<9;
   if(movedPort && !legacyFleet){
@@ -236,18 +283,9 @@ export function restoreHarbourTraveller(player,time,edition){
       [[-962,-1313],[-717,-1515],[-453,-1563],[-150,-1577],[231,-1579]]);
     previousOceanShips=fleet(SEAPORTS,outer).slice(4);
   }
-  if(player.mode!=='kusa' && !player.diveDepth){
-    const feet=player.y-player.h,bound=movedPort?oldBound:WORLD_BOUND;
-    for(const ship of movedPort?legacyFleet:previousOceanShips){
-      const old=vesselPose(ship,time,{},legacyRoutes,bound);
-      const hit=localContact(old,player.x,player.z,feet,0,bound);
-      if(!hit || !Number.isFinite(hit.floor) || Math.abs(feet-hit.floor)>.37)continue;
-      const now=vesselPose(FLEET[ship.index],time),[x,z]=portPoint(now,hit.u,hit.v);
-      const heading=player.heading+now.yaw-old.yaw;
-      return {...player,x:wrap(x),z:wrap(z),y:player.y+now.y-old.y,heading:Math.atan2(Math.sin(heading),Math.cos(heading))};
-    }
-  }
-  if(!movedPort)return player;
+  const aboard=resumeVoyageTraveller(player,time,movedPort?legacyFleet:previousOceanShips,legacyRoutes,
+    movedPort?oldBound:WORLD_BOUND);
+  if(aboard!==player || !movedPort)return aboard;
   const [x,z]=relocateOldQuay(player.x,player.z);
   return x===player.x && z===player.z ? player : {...player,x,z};
 }

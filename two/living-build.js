@@ -45,6 +45,89 @@ export function withBuildTerrain(world,fn) {
   syncBuildTerrain(world);
   try{return fn();}finally{syncBuildTerrain(prev);}
 }
+function kitSurvey(world,s,surveyState,lots) {
+  const def=regional[s.lotKind];
+  const key=[s.project,s.lotKind,s.lotPose.x,s.lotPose.z,s.lotPose.yaw].join('/');
+  if(!lots.has(key)){
+    const edition=s.planEdition??1,grounds=def.stage?regional[def.prefix+'package']:def;
+    const shape=packageFootprint(grounds,s.lotPose,edition);
+    const land=groundSurvey(world,s.lotKind,s.lotPose,surveyState,false,shape);
+    lots.set(key,{land,rows:packagePlan(def,edition)});
+  }
+  return lots.get(key);
+}
+// Resample the moved foundations on the new mesh's triangles. Each kit and
+// each supported component keeps its height relative to the same footing.
+function relocatedFootings(world,moved,surveyState) {
+  const corrections=new Map(),lots=new Map();
+  for(const s of world.structures){
+    if(!moved.has(s.id))continue;
+    if(s.project){
+      const {land,rows}=kitSurvey(world,s,surveyState,lots),row=rows[s.planIndex];
+      if(!land.ok || land.regionId!==s.regionId || row?.kind!==s.kind)return false;
+      corrections.set(s.id,{y:land.y+(row.lift??0),terrain:land.terrain});
+      continue;
+    }
+    if(s.parentId)continue;
+    const local=regional[s.kind];
+    const land=local ? groundSurvey(world,s.kind,s,surveyState,false)
+      : surveySite(world,s.kind,s,{excludeId:s.id,state:surveyState});
+    if(!land.ok || land.regionId!==s.regionId)return false;
+    const footing={y:land.y,terrain:land.terrain};
+    if(s.floorEntryBay!==undefined){
+      const flight=regionalFloorFlight({...s,...footing});
+      if(!flight)return false;
+      footing.foundationWood=regionalFloorFoundationWood(land,flight);
+    }
+    if(!local && s.foundationWood!==undefined)footing.foundationWood=land.foundationWood;
+    if(!local && land.entryBay!==undefined)footing.entryBay=land.entryBay;
+    corrections.set(s.id,footing);
+  }
+  const records=new Map(world.structures.map(s=>[s.id,s]));
+  const shifts=new Map();
+  // Parent IDs precede their children in new plans. A camp can be attached
+  // to a newer floor, so follow the actual support link here.
+  function footing(s){
+    if(shifts.has(s.id))return shifts.get(s.id);
+    const own=corrections.get(s.id),parent=records.get(s.parentId);
+    const shift=own ? {dy:own.y-s.y,terrain:own.terrain} : parent ? footing(parent) : null;
+    shifts.set(s.id,shift);
+    return shift;
+  }
+  return world.structures.map(s=>{
+    const shift=moved.has(s.id) && footing(s);
+    return shift ? {...s,y:s.y+shift.dy,terrain:shift.terrain,...corrections.get(s.id)} : s;
+  });
+}
+export function resurveyRelocatedBuilds(world,moved,state) {
+  const surveyState={npcs:state?.npcs,objects:state?.objects,restoringBuild:true};
+  const groups=new Map();
+  for(const s of world.structures){
+    if(!moved.has(s.id))continue;
+    const key=s.campId??s.id;
+    if(!groups.has(key))groups.set(key,new Set());
+    groups.get(key).add(s.id);
+  }
+  for(const group of groups.values()){
+    let revised=relocatedFootings(world,group,surveyState);
+    // The neck stretches between its two surveys. If a standing wall or
+    // a new road reaches a former parcel, find nearby ground for its plan.
+    for(const distance of [1.5,3,5,8,12,18]){
+      if(revised)break;
+      for(let i=0;i<12 && !revised;i++){
+        const angle=i*Math.PI/6,dx=distance*Math.cos(angle),dz=distance*Math.sin(angle);
+        const offset=p=>({...p,x:p.x+dx,z:p.z+dz});
+        const structures=world.structures.map(s=>group.has(s.id) ? {
+          ...offset(s),...(s.lotPose?{lotPose:offset(s.lotPose)}:{}),...(s.estate?{estate:offset(s.estate)}:{}),
+        } : s);
+        revised=relocatedFootings({...world,structures},group,surveyState);
+      }
+    }
+    if(!revised)return false;
+    world.structures=revised;
+  }
+  return true;
+}
 // A file can carry well-formed numbers for an impossible plot. Re-survey the
 // old land, with this journey's verified trunks cleared, before accepting it.
 export function validBuildLand(world,state) {
@@ -58,14 +141,7 @@ export function validBuildLand(world,state) {
         if(s.project){
           const def=regional[s.lotKind];
           if(!def || !s.lotPose)return false;
-          const key=[s.project,s.lotKind,s.lotPose.x,s.lotPose.z,s.lotPose.yaw].join('/');
-          if(!lots.has(key)){
-            const edition=s.planEdition??1,grounds=def.stage?regional[def.prefix+'package']:def;
-            const shape=packageFootprint(grounds,s.lotPose,edition);
-            const land=groundSurvey(world,s.lotKind,s.lotPose,surveyState,false,shape);
-            lots.set(key,{land,rows:packagePlan(def,edition)});
-          }
-          const lot=lots.get(key),row=lot.rows[s.planIndex];
+          const lot=kitSurvey(world,s,surveyState,lots),row=lot.rows[s.planIndex];
           if(!row || row.kind!==s.kind)return false;
           const at=point(s.lotPose,row.x,row.z);
           const fits=land=>land.ok && land.regionId===s.regionId && Math.abs(s.y-land.y-(row.lift??0))<=.26;

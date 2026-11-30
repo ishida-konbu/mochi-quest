@@ -6,7 +6,7 @@ import {peachStrokes,cliffStrokes} from '../two/pilgrimage-trees.js';
 import {forestGeometry} from '../two/forest-mesh.js';
 
 function point(tree,local){
-  const yaw=tree.seed*2.39996323,c=Math.cos(yaw),s=Math.sin(yaw);
+  const yaw=tree.seed*2.39996323+(tree.yawOffset??0),c=Math.cos(yaw),s=Math.sin(yaw);
   return {x:tree.x+tree.h*(c*local.x+s*local.z),y:treeGround(tree)+tree.h*local.y,
     z:tree.z+tree.h*(-s*local.x+c*local.z)};
 }

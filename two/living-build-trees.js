@@ -4,7 +4,7 @@ let removed = new Set(), revision = 0, carving = null;
 export function timberId(tree) {
   let id = identities.get(tree);
   if (!id) {
-    id = tree.kind + ':' + tree.seed + ':' + Math.round(tree.x * 100) + ':' + Math.round(tree.z * 100);
+    id = tree.kind + ':' + tree.seed + ':' + Math.round((tree.timberX ?? tree.x) * 100) + ':' + Math.round((tree.timberZ ?? tree.z) * 100);
     identities.set(tree, id);
   }
   return id;

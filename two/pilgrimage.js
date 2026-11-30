@@ -277,7 +277,7 @@ function fallenBlossoms(p) {
   }
 }
 function daibutsuden(p) {
-  const {x,z}=DAIBUTSU, f=frame(p,x,z);
+  const {x,z,yaw}=DAIBUTSU, f=frame(p,x,z,yaw);
   const pillars='#9e5941', beam='#74503a', roof='#5c6862';
   f.part('box',0,-.19,0,34.4,.62,23.4,'#a2a497',p.masonry);
   f.part('box',0,.12,0,33.9,.14,23.2,'#d0baa0',p.deck);
@@ -332,7 +332,7 @@ export function* dressPilgrimage(painter) {
   fallenBlossoms(painter);
   groveShrine(painter);
   yield;
-  drawDaibutsu(painter,frame(painter,DAIBUTSU.x,DAIBUTSU.z));
+  drawDaibutsu(painter,frame(painter,DAIBUTSU.x,DAIBUTSU.z,DAIBUTSU.yaw));
   daibutsuden(painter);
   yield;
 }

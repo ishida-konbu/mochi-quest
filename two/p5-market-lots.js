@@ -1,3 +1,4 @@
+import {todaijiPose} from './todaiji-geography.js';
 import {KYO_MARKET} from './kyo-layout.js';
 import {RICE_SHOP} from './living-layout.js';
 import {MARKET_STALLS} from './terrain.js';
@@ -24,7 +25,7 @@ export const MARKET_LOTS={
   kyo:[[KYO_MARKET.x,KYO_MARKET.z-1.65,0],[256,-853.8,0],[251,-853.8,0],[247,-855.7,Math.PI/2],[247,-860.7,Math.PI/2]],
   peach:row(-778,-174,-8,pair),
   ryugu:[[-692,285,Math.PI],[-697.5,282.7,Math.PI/2],[-697.5,277.8,Math.PI/2],[-686.8,285,Math.PI],[-681.6,285,Math.PI]],
-  todaiji:row(441,859,-4,three),
+  todaiji:row(441,859,-4,three).map(pose=>todaijiPose(...pose)),
   // The lacquer awning steps back from the wedding porter's worktable.
   inari:[[432,-409,Math.PI],[436.7,-407.7,Math.PI],[427.3,-409,Math.PI]],
   tsuruga:row(337,-1447,-4,three),

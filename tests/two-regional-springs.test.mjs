@@ -75,7 +75,7 @@ test('the spring inventory preserves the historical IDs around the retired trail
   const springs=objects.filter(o=>o.type==='onsen' && !o.goemon);
   const mains=springs.filter(o=>o.rank==='main'),subs=springs.filter(o=>o.rank==='sub');
   assert.equal(mains.length,17);
-  assert.deepEqual(new Set(mains.map(o=>o.region)),new Set(REGIONS.map(r=>r.id)));
+  assert.deepEqual(new Set(mains.map(o=>o.region)),new Set(REGIONS.filter(({id})=>id!=='ise').map(r=>r.id)));
   assert.equal(subs.length,11);
   for(const s of subs){
     assert.ok(mains.every(m=>Math.hypot(s.x-m.x,s.z-m.z)>60),s.id+' away from main baths');
@@ -170,7 +170,7 @@ test('regional basins have distinct shorelines, continuous water and a dry appro
     assert.ok(bathRadius(s,...path)>1.07,s.name+' entrance is outside the bathing area');
     assert.ok(terrainHeight(...path)>=waterSurfaceAt(...path)-.04,s.name+' dry approach');
   }
-  assert.deepEqual(regions,new Set(REGIONS.filter(r=>r.id!=='ryugu').map(r=>r.id)));
+  assert.deepEqual(regions,new Set(REGIONS.filter(r=>r.id!=='ryugu' && r.id!=='ise').map(r=>r.id)));
   assert.ok(profiles.size>=10,'distinct shorelines across the island');
 });
 

@@ -1,3 +1,4 @@
+import {todaijiPose} from './todaiji-geography.js';
 import {BUILD_MODULES} from './living-build-state.js';
 import {touches} from './p5-build-survey.js';
 import {worktopPoint} from './living-layout.js';
@@ -30,13 +31,15 @@ function reliefSeller(shop,site,world) {
   const near=sideLots[region];
   if(near){
     const [x,z,bearing]=near;
-    const bay=makeMarketBay(region,[x,z,bearing*Math.PI/8],stall,true,site.floorY);
+    const pose=region==='todaiji'?todaijiPose(x,z,bearing*Math.PI/8):[x,z,bearing*Math.PI/8];
+    const bay=makeMarketBay(region,pose,stall,true,site.floorY);
     if(!ownerOccupies(bay,world))return bay;
   }
   // The eastern margin of the original 9 × 7 m work-yard reservation is
   // outside its 3.7 m cooking mat. At Inari use the historically protected
   // road verge on the town side of the first torii, beside the open plaza.
   const lot=region==='inari'?[432.5,-412.75,3.0971326894]:
+    region==='todaiji' ? todaijiPose(430.75,841.05,Math.PI/2) :
     [site.center.x+2.75,site.center.z-.95,Math.PI/2];
   return makeMarketBay(region,lot,stall,true,site.floorY);
 }

@@ -1343,7 +1343,7 @@ function openDialog(kind, section) {
   audioSettings.close();
   lastFocus = document.activeElement;
   dialogKind = folio ? 'story' : kind;
-  $('dialog-title').textContent = kind === 'map' ? '十七景の地図' : kind === 'journal' ? '三条通知の配達帳' : '旅の手引き';
+  $('dialog-title').textContent = kind === 'map' ? '十八景の地図' : kind === 'journal' ? '三条通知の配達帳' : '旅の手引き';
   dialog.showModal();
   if (kind === 'living') { livingBook.open(section); return; }
   if (folio) { notebook.open(); return; }
@@ -1392,7 +1392,7 @@ function journalDialog() {
   };
   const count=state.delivered.size, total=state.recipientTotal;
   $('ledger-count').textContent=count+' / '+total;
-  $('ledger-note').textContent=count===total ? '全員に配達しました。鏡餅で十七景の旅をどうぞ。' : state.kagamiUnlocked ? '鏡餅が使えます。新しく加わった動物にも通知を届けてみましょう。' : '動物を選ぶと、まだ届いていない一匹へご案内します。全員に届けると鏡餅が開きます。';
+  $('ledger-note').textContent=count===total ? '全員に配達しました。鏡餅で十八景の旅をどうぞ。' : state.kagamiUnlocked ? '鏡餅が使えます。新しく加わった動物にも通知を届けてみましょう。' : '動物を選ぶと、まだ届いていない一匹へご案内します。全員に届けると鏡餅が開きます。';
   if (state.score >= 10000000) $('ledger-note').append('　通知点 ' + fullScore.format(state.score) + ' 点。');
   for (const [type,name] of Object.entries(speciesNames)) {
     const group=state.npcs.filter(n=>n.type===type);

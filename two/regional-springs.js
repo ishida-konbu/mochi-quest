@@ -1,4 +1,5 @@
 import { mainBathLip } from './main-bath-outlines.js';
+import { todaijiPose } from './todaiji-geography.js';
 
 // Surveyed in world metres. Positive local Z is the unobstructed walk from
 // the road, so a pool can follow the contours independently of its compass bearing.
@@ -17,7 +18,7 @@ export const REGIONAL_SPRINGS = [
   // The Kyoto crossroads, orchard, pilgrimage precincts and working ports.
   ['capital-suzuri', '花京の硯湯', 'kyo', 'capital', 'suzuri', 228.5,-838.65,Math.PI, 5.03,3.05],
   ['peach-hanamomo', '花桃の瓢湯', 'peach', 'peach', 'calabash', -783,-193,.0469, 4.50,3.20],
-  ['temple-hasu', '蓮弁の湯', 'todaiji', 'temple', 'lotusThrone', 380.62,854.25,1.9306, 5.23,3.79],
+  ['temple-hasu', '蓮弁の湯', 'todaiji', 'temple', 'lotusThrone', ...todaijiPose(380.62,854.25,1.9306), 5.23,3.79],
   ['inari-magari', '稲荷山の曲り湯', 'inari', 'inari', 'foxTail', 378,-592,-.0422, 4.75,3.17],
   ['tsuruga-shiomachi', '船溜りの湯', 'tsuruga', 'tsuruga', 'shipBasin', 353,-1413,-.5404, 5.12,3.27],
   ['sakai-tsuboguchi', '堺の陶室蒸し湯', 'sakai', 'sakai', 'jarMouth', -176,-554,-1.5708, 4.80,3.05],

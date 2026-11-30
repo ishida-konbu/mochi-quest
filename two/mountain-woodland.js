@@ -1,18 +1,20 @@
 // Survey ellipses enclose individual watersheds, including their wooded skirts.
 // Heights are the local foot and crest in world metres. Adjacent watersheds
 // share a boundary so their populations can be counted without overlap.
+import { originalTodaijiPoint, todaijiPoint } from './todaiji-geography.js';
 import { DISTRICTS } from './geography.js';
 import { HIGASHIYAMA, KITAYAMA, NISHIYAMA, westRidgeHeight } from './higashiyama.js';
 import { TREE_FAMILIES, TREE_FORMS_PER_FAMILY } from './forest-forms.js';
 
 const peach=DISTRICTS.peach,inari=DISTRICTS.inari;
+const earlierTemple=[331,674];
 export const MOUNTAIN_WOODS=[
   ['peach',peach.x+9,peach.z-17,299,169,5,143,[6,7,12,3,1],[1,3,0]],
   ['inari',inari.x-71,inari.z+56,217,168,5,132,[2,2,3,3,13],[2,3,1]],
   ['higashi',HIGASHIYAMA.x-17,HIGASHIYAMA.z,235,263,5,174,[2,3,12,13,1],[1,1,2,0]],
   ['kita',KITAYAMA.x,KITAYAMA.z+10,255,240,5,157,[2,2,3,4,9],[4,2,1]],
   ['capital-pass',29,-592,197,105,5,29,[2,3,9,12,13],[1,2,3]],
-  ['temple-pass',331,674,183,166,5,37,[2,3,12,13,1],[1,2,3]],
+  ['temple-pass',...todaijiPoint(...earlierTemple),183,166,5,37,[2,3,12,13,1],[1,2,3]],
   ['lakeside',-84,-313,114,56,4,36,[4,4,9,5,2],[4,4,5]],
   ['maple',288,-154,84,83,4,42,[11,11,11,10,12,13],[11,5,1]],
   ['hot-spring',151,-147,84,77,4,32,[2,3,9,13,5],[1,3,5]],
@@ -25,7 +27,10 @@ export const MOUNTAIN_WOODS=[
 export function woodlandAt(x,z){
   let closest=1,range;
   for(const stand of MOUNTAIN_WOODS){
-    const dx=(x-stand.x)/stand.rx,dz=(z-stand.z)/stand.rz,d=dx*dx+dz*dz;
+    const temple=stand.id==='temple-pass';
+    const [u,v]=temple?originalTodaijiPoint(x,z):[x,z];
+    const [cx,cz]=temple?earlierTemple:[stand.x,stand.z];
+    const dx=(u-cx)/stand.rx,dz=(v-cz)/stand.rz,d=dx*dx+dz*dz;
     if(d<closest){range=stand;closest=d;}
   }
   return range;
@@ -88,6 +93,7 @@ export function plantMountainWoods(trees,rocks,orchard,cliffPines,height,canPlan
   for(const r of rocks)grid.reserve(r.x,r.z,Math.max(r.rx,r.rz)+.8);
 
   for(const [i,range] of MOUNTAIN_WOODS.entries()){
+    if(range.id==='temple-pass')continue; // The original survey moves with its terrain.
     const random=seeded(0x26d710+i*3571),target=Math.round((counts.get(range)||0)*1.26);
     // A jittered survey samples each patch once. Sort by a weighted draw so the
     // first viable sites gather below the tree line without repeatedly testing

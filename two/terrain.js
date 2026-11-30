@@ -25,6 +25,10 @@ import { KIYOMIZU_APPROACH, kiyomizuTerrain, kiyomizuSolids, kiyomizuClearing, k
 import { HIGASHIYAMA, KITAYAMA, NISHIYAMA, KYO_LOOKOUTS, FIRE_COAST, earlierFireRidgeHeight, earlierWestRidgeHeight, kyoRidgeHeight, eastRidgeHeight, northRidgeHeight, westRidgeHeight, inFireMeadow, createFireTreeCeiling, fireTrailDistance } from './higashiyama.js';
 import { offshoreReefs } from './tidal-reefs.js';
 import { portTerrain,portShore,portSolids,portReserved,SEAPORTS,portPoint } from './seaport-layout.js';
+import { OLD_TODAIJI, inOldTodaijiSurvey, originalTodaijiPoint, todaijiPoint, todaijiYaw } from './todaiji-geography.js';
+import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plantings.js';
+import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_ROAD, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -59,13 +63,15 @@ export const REGIONS = [
   { id: 'kyo', name: '花の京', ...DISTRICTS.kyo, port:districtPoint('kyo',137,-417) },
   { id: 'peach', name: '深山の桃源郷', ...DISTRICTS.peach },
   { id: 'ryugu', name: '海底の竜宮城', ...DISTRICTS.ryugu },
-  { id: 'todaiji', name: '東大寺の大餅仏', ...DISTRICTS.todaiji },
+  { id: 'todaiji', name: '東大寺の大餅仏', ...DISTRICTS.todaiji, port:todaijiPoint(442,855) },
   { id: 'inari', name: '伏見稲荷', ...DISTRICTS.inari, district: districtPoint('inari',-213,-445), port: districtPoint('inari',-148,-376) },
   ...SEAPORTS.map(p=>{
     const [x,z]=portPoint(p,-5,7);
     return {...p,x,z};
   }),
+  {id:'ise',name:'伊勢神宮',...ISE_ARRIVAL},
 ];
+const earlierRegions=REGIONS.slice(0,-1).map(r=>r.id==='todaiji'?{...r,...OLD_TODAIJI}:r);
 function nearestRegion(x, z, regions, halfSpan) {
   let best = 0, distance = Infinity;
   for (let i=0; i<regions.length; i++) {
@@ -76,7 +82,11 @@ function nearestRegion(x, z, regions, halfSpan) {
   }
   return best;
 }
-export const regionAt = (x,z) => nearestRegion(wrapCoord(x),wrapCoord(z),REGIONS,BOUND);
+export function regionAt(x,z) {
+  x=wrapCoord(x);z=wrapCoord(z);
+  if(iseDistrictAt(x,z))return REGIONS.length-1;
+  return nearestRegion(...originalTodaijiPoint(x,z),earlierRegions,BOUND);
+}
 const plantingRegions = ORIGINAL_REGIONS.map(r=>r.id==='snow' ? FOREST_LAKE : r);
 const originalRegionAt = (x,z) => nearestRegion(x,z,plantingRegions,ORIGINAL_BOUND);
 const { sin, cos, exp, abs, min, max, hypot } = Math;
@@ -156,6 +166,7 @@ function originalShore(x, z) {
 // Signed shore distances unite the original coast with three peninsulas. The
 // western bay remains open to the sea between the peach valley and the temple.
 const templeHeadland = [112,382,210,166];
+const ryuguIslet = [-413,121,62,27];
 export const PENINSULAS = [
   // The coastal lobe beneath each route supplies real foothills on either side.
   [0,-464,282,228], [93,-640,253,241], [108,-822,290,204], [237,-889,210,166],
@@ -171,7 +182,7 @@ export const PENINSULAS = [
   templeHeadland, [193,497,156,181], [256,616,180,165],
   [336,707,177,163], [427,837,181,175],
   // Pine-covered islets flank the Ryugu sea lane, with open water between.
-  [-413,121,62,27], [-492,311,52,30], [-583,174,24,15],
+  ryuguIslet, [-492,311,52,30], [-583,174,24,15],
   ...FIRE_COAST,
 ];
 // A blended coast depends on the original order of the overlapping lobes.
@@ -190,7 +201,7 @@ for (const lobe of PENINSULAS) {
     }
   }
 }
-export function shoreDistance(x,z) {
+function earlierShoreDistance(x,z) {
   let shore=originalShore(x,z);
   const lobes=shoreCells.get(shoreCell(x,z));
   if(!lobes)return portShore(x,z,shore);
@@ -204,9 +215,18 @@ export function shoreDistance(x,z) {
   }
   return portShore(x,z,shore);
 }
+export function shoreDistance(x,z) {
+  return max(earlierShoreDistance(...originalTodaijiPoint(x,z)),iseShore(x,z));
+}
+function oldTodaijiLand(x,z) {
+  return inOldTodaijiSurvey(x,z) && earlierShoreDistance(x,z)> -30;
+}
+export function relocateTodaijiPosition(x,z) {
+  return oldTodaijiLand(x,z) ? todaijiPoint(x,z) : [x,z];
+}
 function outerHeight(x,z,base) {
   if (z > -305 && z < 311 && x > -180 && x < 310) return base;
-  const shore=shoreDistance(x,z);
+  const shore=earlierShoreDistance(x,z);
   let ground=base;
   if (originalShore(x,z)<22 && shore> -3.3) {
     const rolls=4.8+2.2*sin(x*.025+z*.008)*cos(z*.021)
@@ -315,8 +335,9 @@ function lotWeight(x,z,b) {
 }
 function landHeight(x, z, expanded = true) {
   x = wrapCoord(x); z = wrapCoord(z);
-  const native = ungradedHeight(x,z);
-  const base = expanded ? outerHeight(x,z,native) : native;
+  const [u,v]=expanded?originalTodaijiPoint(x,z):[x,z];
+  const native = ungradedHeight(u,v);
+  const base = expanded ? iseTerrain(x,z,outerHeight(u,v,native),iseShore(x,z)) : native;
   const nearby = lotGrid.get(Math.floor(x / 24) * 128 + Math.floor(z / 24));
   if (!nearby) return base;
   let weight = 0, graded = base;
@@ -468,7 +489,7 @@ export function waterSurfaceAt(x,z,time=0,feet=Infinity) {
       return springLevel(site)+tideRise(site,time);
   }
   if(abs(x-SNOW_SPRING.x)<15 && abs(z-SNOW_SPRING.z)<10 && springRadius(x,z)<1)return SNOW_SPRING.level;
-  return max(WATER_Y,mountainStreamWaterAt(x,z));
+  return max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z));
 }
 export const BRIDGES = [-137, 0, 134].map((x) => ({
   x,
@@ -478,6 +499,7 @@ export const BRIDGES = [-137, 0, 134].map((x) => ({
 }));
 BRIDGES.push(MAPLE_BRIDGE);
 export function bridgeHeight(bridge, z) {
+  if(bridge===ISE_BRIDGE)return ISE_DECK;
   if(bridge.maple)return mapleDeckHeight(z);
   const t = sat((z - bridge.z) / bridge.length + 0.5);
   const { x, length } = bridge,
@@ -490,6 +512,7 @@ export function bridgeHeight(bridge, z) {
   );
 }
 export function bridgeAt(x, z) {
+  if(onIseBridge(x,z))return ISE_BRIDGE;
   return BRIDGES.find((b) => abs(x - b.x) < b.halfWidth && abs(z - b.z) <= b.length / 2 + 0.12);
 }
 
@@ -942,7 +965,7 @@ ROADS.push(lakesideApproach);
 roadCells.clear();
 ROADS.forEach(indexRoad);
 [GATES[4].x,GATES[4].z]=snowPoint(GATES[4].x,GATES[4].z);
-const extensions = [...CONNECTING_ROADS, ...KYO_ROADS.map(([width,knots,paved])=>({...road(width,knots),paved})), {width:3.7,points:INARI_ROUTE}];
+const extensions = [...CONNECTING_ROADS, {...road(ISE_ROAD.width,ISE_ROAD.knots),id:ISE_ROAD.id}, ...KYO_ROADS.map(([width,knots,paved])=>({...road(width,knots),paved})), {width:3.7,points:INARI_ROUTE}];
 for (const avenue of extensions) { ROADS.push(avenue); indexRoad(avenue); }
 for (const args of KYO_BUILDINGS) house(...args);
 export const TREES = trees.filter(t => !portReserved(t.x,t.z) && !reservedScenery(t.x,t.z) && (isBamboo(t) || keep.has(t)) &&
@@ -1035,6 +1058,7 @@ saplings=seeded(0x76e798de);
 for (const headland of PENINSULAS) {
   // The southern coast starts a separate survey after the western valley.
   if(headland===templeHeadland)saplings=seeded(0x3a6f7a3b);
+  if(headland===ryuguIslet)saplings=seeded(0x0d3beb39);
   const [cx,cz,rx,rz]=headland;
   for(let grove=0;grove<13;grove++){
     const x=cx+(saplings()-.5)*rx*1.77,z=cz+(saplings()-.5)*rz*1.77;
@@ -1114,6 +1138,7 @@ let stoneSeed=seeded(0x11e41);
 for(const headland of PENINSULAS) {
   // Rock placement also depends on the local trunks.
   if(headland===templeHeadland)stoneSeed=seeded(0x569f83d3);
+  if(headland===ryuguIslet)stoneSeed=seeded(0x1cc61f7c);
   const [cx,cz,rx,rz]=headland;
   for(let bed=0;bed<8;bed++){
     const ax=cx+(stoneSeed()-.5)*rx*1.85,az=cz+(stoneSeed()-.5)*rz*1.8;
@@ -1146,7 +1171,7 @@ for(const s of RETREATS){
   }
 }
 saplingCells.clear();
-ROCKS.push(...offshoreReefs(terrainHeight,shoreDistance,seeded(0x687063)),
+ROCKS.push(...offshoreReefs(terrainHeight,shoreDistance,seeded),
   ...WINTER_REEFS.map(r=>({...r,h:r.top-terrainHeight(r.x,r.z)})));
 // Respect the same surveyed yards whatever the seeded planting sequence.
 // Cut after planting so a cleared trunk does not reshuffle distant woods.
@@ -1335,6 +1360,58 @@ for (const tree of TREES) {
   const site = roadsideSites.get(tree.seed);
   if (site) [tree.x, tree.z] = site;
 }
+// Place the established woodland by the same survey used for the shores,
+// then seed a separate, much taller grove on the new eastern headland.
+function inReplantedSouth(x,z) {
+  return oldTodaijiLand(x,z) ||
+    oldTodaijiLand(...originalTodaijiPoint(x,z)) || iseDistrictAt(x,z);
+}
+for(let i=TREES.length-1;i>=0;i--){
+  const {x,z}=TREES[i];
+  if(inReplantedSouth(x,z))TREES.splice(i,1);
+}
+const rotatedTrees=TODAIJI_TREES.map(([timberX,timberZ,h,kind,seed,form,woodland])=>{
+  const [x,z]=todaijiPoint(timberX,timberZ);
+  return {x,z,timberX,timberZ,h,kind:TODAIJI_TREE_KINDS[kind],seed,form:form??undefined,
+    woodland:woodland?'temple-pass':undefined,yawOffset:todaijiYaw(0,timberX,timberZ)};
+});
+for(const tree of rotatedTrees){
+  if(tree.form===undefined || !nearRoad(tree.x,tree.z,2.7))continue;
+  // Re-seat only trunks on the verge of the new fork or tapered road join.
+  const {x,z}=tree;
+  let clear=false;
+  for(let r=2;!clear && r<=14;r++){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      const u=x+r*cos(a),v=z+r*sin(a);
+      if(nearRoad(u,v,2.7) || shoreDistance(u,v)<10 || inHutYard(u,v) || reservedScenery(u,v) ||
+        rotatedTrees.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2))continue;
+      tree.x=u;tree.z=v;clear=true;break;
+    }
+  }
+}
+TREES.splice(TREES.findIndex(t=>t.form!==undefined),0,...rotatedTrees.filter(t=>t.form===undefined));
+TREES.push(...rotatedTrees.filter(t=>t.form!==undefined));
+for(let i=ROCKS.length-1;i>=0;i--){
+  const {x,z}=ROCKS[i];
+  if(inReplantedSouth(x,z))ROCKS.splice(i,1);
+}
+for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
+  const [x,z]=todaijiPoint(u,v);
+  if(!nearRoad(x,z,rx+1.1))ROCKS.push({x,z,rx,rz,h,yaw:todaijiYaw(yaw,u,v),stratum,tint});
+}
+const isePlanting=seeded(0x495345),cedarFamily=TREE_FAMILIES.findIndex(f=>f[0]==='cedar');
+const giantCedars=[];
+for(let i=0;i<1550 && giantCedars.length<126;i++){
+  const x=336+isePlanting()*327,z=519+isePlanting()*223;
+  const h=50+10*isePlanting(),ground=terrainHeight(x,z);
+  if(iseShore(x,z)<17 || ground<4 || nearRoad(x,z,9) ||
+    hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)<39 ||
+    abs(x-iseRiverX(z))<iseRiverHalfWidth(z)+6 ||
+    giantCedars.some(t=>(x-t.x)**2+(z-t.z)**2<14**2))continue;
+  giantCedars.push({x,z,h,kind:'cedar',form:cedarFamily*TREE_FORMS_PER_FAMILY+i%4,seed:8200000+i,ground});
+}
+TREES.push(...giantCedars);
 const forestFootings=new WeakMap();
 export function treeGround(tree) {
   const cached=forestFootings.get(tree);
@@ -1536,6 +1613,9 @@ for(const {hearths} of STREET_BEATS)for(const {x,z} of hearths)
   putSolid(x,z,.48,.48,0,terrainHeight(x,z)+1.68,'oval',false);
 gateSolids(terrainHeight,putSolid);
 pilgrimageSolids(terrainHeight,putSolid);
+iseShrineSolids(putSolid,terrainHeight);
+for(const side of [-1,1])putSolid(ISE_BRIDGE.x,ISE_BRIDGE.z+side*(ISE_BRIDGE.width/2-.11),
+  .11,ISE_BRIDGE.length/2,ISE_BRIDGE.yaw,ISE_DECK+1.13,'wall',false,0,ISE_DECK-.08);
 kiyomizuSolids(terrainHeight,putSolid);
 const surveyedRims=new Map();
 const rimKey=(site,index)=>site.index+'/'+index;
@@ -1665,7 +1745,7 @@ for(const tree of TREES){
   const base=grove?treeGround(tree):terrainHeight(tree.x,tree.z);
   const near=!grove && REGIONS.some(q=>(q.x-tree.x)**2+(q.z-tree.z)**2<38**2);
   const wood=grove?groveWood(tree.form):landmarkWood(tree,seeded(tree.seed),terrainHeight,tree===TREES[0],near);
-  plantWood(tree,base,scale,grove?tree.seed*2.39996323:0,wood,
+  plantWood(tree,base,scale,grove?tree.seed*2.39996323+(tree.yawOffset??0):0,wood,
     grove?tree.h*.027:tree.kind==='bamboo'?.3:.37,base+tree.h*.68);
 }
 for(const t of PEACH_TREES){
@@ -1818,7 +1898,7 @@ function highest(x, z, pad, feet, supportOnly, body = 1.42) {
 export const solidHeightAt = (x, z, clearance = 0, y = Infinity) => highest(x, z, clearance, y, false);
 // The swimming line is part of locomotion even when grass mochi passes through scenery.
 export function swimSurfaceAt(x,z,feet) {
-  return palaceWaterlineAt(x,z,feet) ?? max(WATER_Y,mountainStreamWaterAt(x,z));
+  return palaceWaterlineAt(x,z,feet) ?? max(WATER_Y,mountainStreamWaterAt(x,z),iseWaterAt(x,z));
 }
 export function canDiveAt(x,z,feet) {
   const line=swimSurfaceAt(x,z,feet);

@@ -268,3 +268,28 @@ test('a tenth-edition cabin-roof passenger resumes above the same moving hold an
   assert.equal(game.voyage.sample(x,z,pose.y-4,0,.7),null);
   assert.equal(game.voyage.sample(x,z,pose.y-2,0,1.66).solid,HOLD_Y+pose.y);
 });
+
+test('passengers on the former Todaiji fairways resume at the same spot aboard both rerouted passages',()=>{
+  const journeys=[
+    {ship:4,time:473,u:-2,v:3.5,floor:DECK_Y,x:128.99117980943532,z:1042.7432908811206,
+      y:3.5996685147958045,yaw:-1.7724239253460532},
+    {ship:5,time:698,u:0,v:-6.8,floor:HOLD_Y,x:110.97941089355788,z:1100.125357556288,
+      y:.718156329208716,yaw:1.3647819504700498},
+    {ship:6,time:108,u:0,v:-11.27,floor:DECK_Y+3.37,x:143.061439611696,z:1047.66067729027,
+      y:6.905905187981227,yaw:-1.7724239253460532},
+  ];
+  for(const version of [11,15]) for(const q of journeys) {
+    const saved=createGame().save();
+    Object.assign(saved,{version,time:q.time});
+    Object.assign(saved.player,{x:q.x,z:q.z,y:q.y,h:0,heading:q.yaw+.25,grounded:true});
+    const game=createGame(saved);
+    assert.ok(game.restored);
+    const player=game.state.player, pose=game.voyage.poses[q.ship];
+    assert.equal(player.vessel.id,pose.ship.id);
+    assert.ok(Math.hypot(player.vessel.u-q.u,player.vessel.v-q.v)<1e-5);
+    assert.ok(Math.abs(player.y-pose.y-q.floor)<1e-5);
+    assert.ok(Math.abs(Math.sin(player.heading-pose.yaw-.25))<1e-5);
+    const reopened=createGame(game.save()).state.player;
+    assert.ok(Math.hypot(reopened.x-player.x,reopened.z-player.z)<1e-5);
+  }
+});

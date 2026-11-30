@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../two/game.js';
 import { BOUND } from '../two/terrain.js';
+import { todaijiPoint } from '../two/todaiji-geography.js';
 import { atlasDestinations } from '../two/atlas-destinations.js';
 import { guideBearing, mapPoint, restoreMapGoal, savedMapGoal } from '../two/wayfinding.js';
 import { normalizeMiniMap, waypointRotation } from '../two/mini-map.js';
@@ -64,6 +65,18 @@ test('new and old map goals reopen at surveyed positions, and a custom pin retai
   for (const x of [Infinity, '30', null, BOUND + 1]) {
     assert.equal(restoreMapGoal({ kind: 'point', x, z: 0 }, destinations), null);
   }
+});
+
+test('a legacy custom pin on Todaiji follows the ground and is saved on the current survey', () => {
+  const game=createGame(),destinations=atlasDestinations(game.state);
+  const old={kind:'point',x:341,z:683};
+  const migrated=restoreMapGoal(old,destinations);
+  assert.deepEqual(migrated,mapPoint(...todaijiPoint(old.x,old.z)));
+  assert.deepEqual(restoreMapGoal(savedMapGoal(migrated),destinations),migrated);
+  const preferences={sound:true,yaw:.35,goal:old};
+  const hash=new URL(transferURL(PAGES_ORIGIN,game.save(),preferences)).hash;
+  const incoming=decodeTransfer(WORKER_ORIGIN,hash,createGame);
+  assert.deepEqual(incoming.settings.goal,savedMapGoal(migrated));
 });
 
 test('the atlas only names a hidden market after local trade and disclosure allow it', () => {

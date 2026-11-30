@@ -1,14 +1,15 @@
 // Surveyed clearings. Local +Z points towards the path in the forest and the water on the beach.
 import { sitePoint } from './retreat-layout.js';
+import { todaijiPose } from './todaiji-geography.js';
 
 const clearings=[
   ['peach-hearth','charcoal','桃山道の炭焼き小屋',-305,-140,-.319],
   ['snow-hearth','charcoal','湖畔の炭焼き小屋',-132,-217,1.856,65],
   ['capital-hearth','charcoal','京へ上る炭焼き小屋',187,-690,-2.312,66],
-  ['temple-hearth','charcoal','大仏道の炭焼き小屋',216,548,2.218,67],
+  ['temple-hearth','charcoal','大仏道の炭焼き小屋',...todaijiPose(216,548,2.218),67],
   ['west-beach','fisher','西浜の漁師小屋',-235,-10,-.795,68],
   ['morning-beach','fisher','朝凪の漁師小屋',335,252,2.081,69],
-  ['south-cove','fisher','入江の漁師小屋',92,616,-1.390,70],
+  ['south-cove','fisher','入江の漁師小屋',...todaijiPose(92,616,-1.390),70],
   ['tsuruga-beach','fisher','敦賀外浜の漁師小屋',557,-1308,2.062,71],
   ['willow-weir','fisher','柳瀬の漁師小屋',-76,31,-3.025,null,'river'],
   ['north-pass-hearth','charcoal','北山越の炭焼き小屋',454,-1059,-1.83],
@@ -38,7 +39,7 @@ export const CHAYA_SITES=[
   ['潮見の団子茶屋',385.89,-1380.06,-.9562,'藻塩の焼き団子','玄米茶','#ead5ae'],
   ['堺道の団子茶屋',47.15,-754.94,.6634,'黒ごま団子','煎茶','#91877d'],
   ['桃の間道の団子茶屋',-601.79,-183.72,-1.1071,'花桃団子','番茶','#edb5b1'],
-  ['参詣坂の団子茶屋',363.04,795.64,1.8844,'よもぎ団子','ほうじ茶','#a0b685'],
+  ['参詣坂の団子茶屋',...todaijiPose(363.04,795.64,1.8844),'よもぎ団子','ほうじ茶','#a0b685'],
 ].map(([name,x,z,yaw,dango,tea,dye],i)=>({kind:'chaya',name,x,z,yaw,dango,tea,dye,variant:i%4}));
 export const CHAYA_SEAT={x:1.64,z:2.63,width:2.18,depth:.68,top:.48};
 // Feet cut a softer bend from the verge into the covered seat.

@@ -64,10 +64,10 @@ test('repeated brief habutae taps alone sustain flight after full extension, the
   near(p.speed,6.4);
 });
 
-test('each district has a reachable working bicycle port with independent stock',()=>{
+test('the established bicycle ports are reachable and keep independent stock',()=>{
   const game=createGame();
   const ports=game.state.objects.filter(o=>o.type==='port');
-  assert.deepEqual(ports.map(p=>REGIONS[regionAt(p.x,p.z)].id), REGIONS.filter(r=>r.id!=='ryugu').map(r=>r.id));
+  assert.deepEqual(ports.map(p=>REGIONS[regionAt(p.x,p.z)].id), REGIONS.filter(r=>r.id!=='ryugu' && r.id!=='ise').map(r=>r.id));
   for (const port of ports) {
     const district = REGIONS[regionAt(port.x,port.z)].id;
     assert.equal(regionPort(game.state,district),port);

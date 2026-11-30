@@ -5,11 +5,12 @@ import { MARKET_STALLS, REGIONS, bridgeAt, nearRoad, overheadHeight, regionAt, r
   shoreDistance, wrapCoord, wrapDelta } from './terrain.js';
 import { onMountOtowa } from './kiyomizu-layout.js';
 import { lightAtMinute } from './world-clock.js';
+import { ISE_RIVER, iseRiverX } from './ise-landscape.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
 import { POUNDING } from './festival.js';
 import { createTempleBell } from './kiyomizu-bell.js';
 import { palaceInteriorAt } from './ryugu-layout.js';
-import { journeyMusicCue } from './journey-music.js';
+import { journeyMusicCue, regionMusicCue } from './journey-music.js';
 import { createJourneyPlayer } from './journey-player.js';
 import { isGroundedDango } from './dango-roll.js';
 
@@ -46,7 +47,8 @@ export function landscapeMix(p, season = seasonAt(p.x, p.z), weather) {
   const offshore = reach(Math.max(0, -shore), 90);
   const surface = reach(p.diveDepth || 0, 12);
   const bank = Math.max(0, Math.abs(p.z - riverZ(p.x)) - riverHalfWidth(p.x));
-  const river = reach(bank, 64) * (1 - coast);
+  const iseRiver=p.z>ISE_RIVER.head && p.z<ISE_RIVER.mouth ? reach(Math.abs(p.x-iseRiverX(p.z)),44) : 0;
+  const river = Math.max(iseRiver,reach(bank, 64)*(1 - coast));
   const lakeshore = reach(Math.abs(lakeRadius(p.x,p.z)-1)*FOREST_LAKE.rz,26);
   const creek = proximity(p, places.autumn, 44) * reach(Math.abs(p.z + 130 - 3.3 * Math.sin((p.x - 292) / 15)), 23);
   let falls=0;
@@ -107,7 +109,7 @@ export function upcomingMusicCue(state, cue, ports) {
   const seconds = Math.min(3, 45 / speed);
   const x = wrapCoord(p.x + p.vx * seconds), z = wrapCoord(p.z + p.vz * seconds);
   const region = onMountOtowa(x, z) ? 'kyo' : REGIONS[regionAt(x, z)].id;
-  let next = region;
+  let next = regionMusicCue(region);
   if (region === 'ryugu') {
     next = palaceInteriorAt(x, z, p.y) ? 'palace' : p.diveDepth > 0 ? 'ryugu' : 'coast';
   }
@@ -129,7 +131,7 @@ export function createSoundscape(ctx, master, channels = {}) {
   const outdoorEffects = outdoorFilter(effects);
   const templeBell = createTempleBell(ctx, outdoorEffects);
   const layers = Object.keys(loops).map(name => ({ name, source: null, amp: null, level: 0, lastHeard: 0 }));
-  const scores = REGIONS.map(({id}) => ({ name: 'score-'+id, id, source:null, amp:null, level:0, lastHeard:0 }));
+  const scores = REGIONS.filter(({id})=>regionMusicCue(id)===id).map(({id}) => ({ name: 'score-'+id, id, source:null, amp:null, level:0, lastHeard:0 }));
   const samples = new Map();
   const pending = new Set(), retries = new Map(), oneShots = new Set();
   const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .7), ctx.sampleRate);

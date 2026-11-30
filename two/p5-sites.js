@@ -1,4 +1,5 @@
 import {createMarketPlan, marketPlanContacts, marketPlanOverlap, marketBasketSlots} from './p5-market-plans.js';
+import {todaijiPoint,todaijiYaw} from './todaiji-geography.js';
 import {KYO_MARKET} from './kyo-layout.js';
 import {resolveOccupiedMarket} from './p5-market-legacy.js';
 import {BUILD_MODULES} from './living-build-state.js';
@@ -16,7 +17,7 @@ const yards={
   spring:[162,-154,'湯宿の炊事庭'],terraces:[162,150,'稲架の仕事庭'],coast:[-186.5,161,'浜の網繕い場'],
   snow:[665,-1125,'雪囲いの干し場'],autumn:[314.8,-43.1,'谷の木挽場'],moon:[-94,289.25,'薄原の供え台'],
   dawn:[303.5,158.7,'浦の祝い支度'],kyo:[254,-858,'京の市の職人庭'],peach:[-813.5,-183.1,'里の果樹仕事'],
-  ryugu:[-693,270,'板間の冷やし台'],todaiji:[428,842,'門前の配膳所'],inari:[413.5,-405.5,'社外の炊事場'],
+  ryugu:[-693,270,'板間の冷やし台'],todaiji:[...todaijiPoint(428,842),'門前の配膳所',todaijiYaw(0,428,842)],inari:[413.5,-405.5,'社外の炊事場'],
   tsuruga:[321,-1440,'船大工の仕事庭'],sakai:[-191.7,-644,'陶工の仕事庭'],
 };
 export const RYUGU_WORK_SHORE={x:-534,z:311,name:'里の普請浜',region:'ryugu',neutralRoute:true};
@@ -35,7 +36,7 @@ function workshop(region,x,z,name,yaw=0,verge=false){
   function foot(u,v){const p=worktopPoint(kitchen,u,v);return {...p,y:floorY(p.x,p.z)};}
   const pivot=foot(...COOKING_PIVOT);
   const visitor=foot(COOKING_PIVOT[0]-.62,COOKING_PIVOT[1]+.80);
-  const counter=verge?{x:x-3.05,z:z-.25}:{x:x+2.1,z:z+1.85};
+  const counter=verge?{x:x-3.05,z:z-.25}:worktopPoint({x,z,yaw},2.1,1.85);
   counter.y=floorY(counter.x,counter.z);
   return {id:'p5.workshop.'+region,kind:'workshop',region,name,...pivot,
     kitchen,table:kitchen,floorY,yaw,facing:yaw,center,counter,matEntrance:{...visitor,facing:yaw},

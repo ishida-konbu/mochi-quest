@@ -2,7 +2,7 @@
 // relative to its landmark, including when a journey moves to a larger map.
 import { TREES, REGIONS, BUILDINGS, regionAt, terrainHeight, treeGround, groundHeight, solidHeightAt, nearRoad, WATER_Y } from './terrain.js';
 import { isTimberFelled } from './living-build-trees.js';
-import { DAIBUTSU } from './pilgrimage-layout.js';
+import { daibutsuPoint } from './pilgrimage-layout.js';
 import { RYUGU, PALACE_BED, PALACE_LEVELS, PALACE_POOL, boardingHeightAt, palacePoint } from './ryugu-layout.js';
 import { animalRadius, openGround, canopyHeight, walkCircuit } from './village-paths.js';
 import { walkingScore } from './animal-motion.js';
@@ -100,7 +100,7 @@ function hawkRoute(index) {
   });
 }
 function groundOrigin(type,i) {
-  if(type==='elephant') return [DAIBUTSU.x+(i?1:-1)*12,DAIBUTSU.z+19];
+  if(type==='elephant') return daibutsuPoint((i?1:-1)*12,19);
   if(type==='chicken') {
     // Birds peck in small coveys along four neighbourhood streets.
     const flock=i>>2, angle=(i%4)*1.57+flock;

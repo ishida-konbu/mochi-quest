@@ -2,7 +2,7 @@ import { Group } from './vendor/three.module.min.js';
 import { createRegionalCharacter, poseRegionalCharacter } from './p5-artisan-art.js';
 import { canOccupy, wrapDelta } from './terrain.js';
 import { NPCS } from './p5-catalog.js';
-import { COOKING_MAT } from './living-layout.js';
+import { COOKING_MAT, worktopPoint } from './living-layout.js';
 import { createStoryCollisions } from './story-collisions.js';
 import { REGIONAL_SITES, regionalSiteFor, siteOccupied } from './p5-sites.js';
 import { busyInStory, localVisible, regionalRoutine, residentsFor, syncRegionalRoutine } from './p5-people.js';
@@ -34,13 +34,16 @@ export function regionalWorkerMark(site,index) {
   const location=(site.workerOffsets??(site.region==='kyo' ? kyotoWorkers : workers))[index];
   if (!location) return null;
   const [across,along] = location;
-  const x=site.center.x+across, z=site.center.z+along, base=site.floorY(x,z);
+  const yaw=site.region==='todaiji'?site.yaw:0;
+  const {x,z}=worktopPoint({...site.center,yaw},across,along);
+  const base=site.floorY(x,z);
   // The visitor's lane and cooking mat stay on the other side of the workbench.
   // Model travel is confined to tested ground immediately around this mark.
   if (!Number.isFinite(base) || !clearCookingMat(site,x,z) || !canOccupy(x,z,base+.035,.42,1.65)) return null;
   const origins = {};
   const offsets=index<2 ? alongWest : alongSouth;
-  for (const [slot,[dx,dz]] of Object.entries(offsets)) {
+  for (const [slot,[u,v]] of Object.entries(offsets)) {
+    const {x:dx,z:dz}=worktopPoint({x:0,z:0,yaw},u,v);
     const walkable=Array.from({length:5},(_,step) => {
       const fraction=step/4, ax=x+dx*fraction, az=z+dz*fraction, ay=site.floorY(ax,az);
       return Math.abs(ay-base)<.32 && clearCookingMat(site,ax,az) && canOccupy(ax,az,ay+.035,.42,1.65);

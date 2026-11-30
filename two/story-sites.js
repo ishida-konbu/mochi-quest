@@ -1,4 +1,5 @@
 import { groundHeight, terrainHeight } from './terrain.js';
+import { todaijiPose } from './todaiji-geography.js';
 import { COURT } from './retreat-layout.js';
 import { GATE_STONE, KYO_MARKET, RASHOMON } from './kyo-layout.js';
 import { KIYOMIZU_BELL } from './kiyomizu-layout.js';
@@ -27,7 +28,7 @@ export const STORY_SITES = Object.freeze([
   site('kyo', '京の米屋・中央の蔵', 195, -865.5, Math.PI / 2),
   site('peach', '桃林の月門', -789.5, -177.6, Math.PI / 2),
   site('ryugu', '竜宮御殿一階・上陸段の板間', hall.x, hall.z, Math.PI / 2, null, PALACE_BED + PALACE_LEVELS[0].h),
-  site('todaiji', '大仏殿前の仕事場', 440, 848, 0),
+  site('todaiji', '大仏殿前の仕事場', ...todaijiPose(440,848,0)),
   site('inari', '門前広場の婚礼荷置き場', 438.5, -412, Math.PI / 2),
   site('tsuruga', '敦賀の昆布屋・積み場', 345, -1455, Math.PI),
   site('sakai', '堺の陶器屋・積み場', -197.7, -617, -Math.PI / 2),
