@@ -37,7 +37,7 @@ try{
     const m=JSON.parse(e.data);
     if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.no(Error(m.error.message)):p.ok(m.result);}}
     if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
-    if(m.method==='Log.entryAdded'&&m.params.entry.level==='error')errors.push(m.params.entry.text);
+    if(m.method==='Log.entryAdded'&&m.params.entry.level==='error')errors.push((m.params.entry.url??'')+' '+m.params.entry.text);
     if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push(m.params.args.map(a=>a.value??a.description??'').join(' '));
   });
   await call('Runtime.enable');await call('Log.enable');await call('Page.enable');
@@ -54,7 +54,7 @@ try{
   await sleep(4500);
   const state=await evaluate("({metrics:JSON.parse(document.querySelector('#metrics').textContent),trial:document.querySelector('#trialmetrics').textContent,canvases:[...document.querySelectorAll('canvas')].map(c=>({w:c.width,h:c.height,webgl:!!c.getContext('webgl2'),lost:c.getContext('webgl2')?.isContextLost()}))})");
   if(state.canvases.length!==2||state.canvases.some(c=>!c.webgl||c.lost||c.w<1||c.h<1)||!state.metrics.finishes.includes('planedWood'))throw Error('Canvas/geometry missing');
-  const relevant=errors.filter(e=>!e.includes('favicon.ico')&&!e.includes('404'));
+  const relevant=errors.filter(e=>!e.includes('favicon.ico'));
   if(relevant.length)throw Error(relevant.slice(0,8).join('\n'));
   const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
   console.log(JSON.stringify({status:'rendered',...state,screenshotSha256:createHash('sha256').update(Buffer.from(shot.data,'base64')).digest('hex'),scope:'software WebGL smoke, not visual or Mac performance approval'}));
