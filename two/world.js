@@ -31,6 +31,7 @@ import { createKyo, kyoPavingMaterial } from './kyo.js';
 import { createIseShrine } from './ise-shrine.js';
 import { createIseRiver } from './ise-river.js';
 import { createIseGravel, iseGravelStartsAt } from './ise-gravel.js';
+import { createIseRenewal } from './ise-renewal.js';
 import { createIseMist } from './ise-mist.js';
 import { createSaimochiPilgrimage } from './saimochi-art.js';
 import { ISE_ROAD, onIseBridge } from './ise-landscape.js';
@@ -1987,6 +1988,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const iseApproach=ROADS.find(road=>road.id===ISE_ROAD.id);
   const iseRiver=createIseRiver(terrainContactHeight,art.gravel);
   const iseGravel=createIseGravel(iseApproach,terrainContactHeight);
+  iseGravel.add(createIseRenewal(terrainContactHeight));
   const iseMist=createIseMist(iseApproach,terrainContactHeight);
   const updateSaimochi=createSaimochiPilgrimage(scene,stageRoutePaint);
   scene.add(iseShrine,iseRiver.group,iseGravel,iseMist.group);

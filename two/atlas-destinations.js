@@ -10,7 +10,7 @@ import { canTrade } from './p5-trade.js';
 import { secretRegion } from './p5-resources.js';
 import { COURT } from './retreat-layout.js';
 import { HIGASHIYAMA, KITAYAMA } from './higashiyama.js';
-import { ISE_BRIDGE } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_RENEWAL } from './ise-landscape.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
 
 export const sceneNumbers = ['壱','弐','参','肆','伍','陸','漆','捌','玖','拾','十一','十二','十三','十四','十五','十六','十七','十八'];
@@ -41,7 +41,8 @@ export function atlasDestinations(state) {
     places.push({id:'wayside-'+(site.id || site.name),x:site.x,z:site.z,kind:site.kind,region:nearest(site).id,name:site.name,glyph,category});
   }
   const landmarks = [
-    ['ise-bridge', ISE_BRIDGE, '神宮の木橋', '橋', '橋'],
+    ['ise-bridge', ISE_BRIDGE, '餅宮の木橋', '橋', '橋'],
+    ['ise-renewal', ISE_RENEWAL, '式年遷宮の跡', '跡', '旧跡'],
     ['kiyomizu', KIYOMIZU, KIYOMIZU.name, '清', '寺院'], ['court', COURT, COURT.name, '裁', '評定所'],
     ['kitayama', KITAYAMA, '北山の送り火', '大', '送り火'], ['higashiyama', HIGASHIYAMA, '東山の送り火', '福', '送り火'],
     ...MOUNTAIN_STREAMS.map(s => ['fall-'+s.id,s.fall.toe,s.name,'滝','滝']),

@@ -5,8 +5,8 @@ import { createGame } from '../two/game.js';
 import { fellTree } from '../two/living-build.js';
 import { surveySite } from '../two/living-build-land.js';
 import { timberId } from '../two/living-build-trees.js';
-import { ISE_BRIDGE, ISE_RIVER, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
-import { ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
+import { ISE_BRIDGE, ISE_RENEWAL, ISE_RIVER, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
+import { ISE_COURT, ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
 import { DAIBUTSU, daibutsuPoint } from '../two/pilgrimage-layout.js';
 import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
 import { originalTodaijiPoint, todaijiPoint } from '../two/todaiji-geography.js';
@@ -123,4 +123,20 @@ test('a version 16 save from the old shrine court resumes at the new public entr
   assert.equal(onIseSacredGround(p.x,p.z),true);
   assert.equal(p.mode,'normal');
   assert.deepEqual([p.x,p.z],[811.349364905389,849.5]);
+});
+
+test('the adjacent renewal site matches the court dimensions and has a reachable atlas mark',()=>{
+  const game=createGame();
+  const site=atlasDestinations(game.state).find(p=>p.id==='landmark-ise-renewal');
+  assert.ok(site);
+  assert.equal(site.name,'式年遷宮の跡');
+  assert.equal(site.region,'ise');
+  assert.deepEqual({x:site.x,z:site.z},ISE_RENEWAL);
+  assert.deepEqual(ISE_RENEWAL,iseShrinePoint(47,ISE_COURT.z));
+  for(const u of [-ISE_COURT.width/2,0,ISE_COURT.width/2])
+    for(const v of [-ISE_COURT.depth/2,0,ISE_COURT.depth/2]){
+      const p=iseShrinePoint(47+u,ISE_COURT.z+v);
+      assert.equal(terrainHeight(p.x,p.z),12);
+      assert.equal(canOccupy(p.x,p.z,12),true);
+    }
 });

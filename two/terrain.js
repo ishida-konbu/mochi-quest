@@ -29,7 +29,7 @@ import { OLD_TODAIJI, inOldTodaijiSurvey, originalTodaijiPoint, todaijiPoint, to
 import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plantings.js';
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RENEWAL, ISE_ROAD, inIseSanctum, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -1419,6 +1419,7 @@ const giantCedars=[];
 function cedarSite(x,z) {
   return iseShore(x,z)>14 && terrainHeight(x,z)>4 &&
     !nearIseApproach(x,z,13) && hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)>43 &&
+    hypot(x-ISE_RENEWAL.x,z-ISE_RENEWAL.z)>31 &&
     (z<515 || z>780 || abs(x-iseRiverX(z))>iseRiverHalfWidth(z)+10) &&
     giantCedars.every(t=>(x-t.x)**2+(z-t.z)**2>=18**2);
 }

@@ -13,7 +13,7 @@ function travelNotes(coarse) {
     kyo: '南の石段を上り、羅生門をくぐって京へ。門の東脇の木階段は老婆が暮らす楼上へ。中央の辻から東の大路を進むと、左手の町家が京の市です。西の大路は評定所へ通じます。夕暮れには衛士が辻の篝火を灯し、軒の提灯と家々の行燈が浮かびます。大路から東を望めば「福」、北には「大」の送り火。都の南東、地図の「清」が清水寺です。舞台から西を望むと京が一望できます。鐘楼の梵鐘には三条通知が届きます。',
     peach: '竹隠れの社から西へ、尾根の間を縫う谷道をたどってください。山あいを抜けると桃林が開けます。里には花桃の瓢湯が湧き、木陰の土俵では兎と蛙が相撲を取っています。',
     ryugu: '海風の松原から西へ泳ぎ、'+(coarse?'「潜る」':'Space＋↓')+'を長押しして海底へ。真珠灯籠をたどり、楼門の先の御朱印所へ。御殿の水門をくぐると内海に出ます。正面の段から板間へ上がり、二つの階段をたどると三階の「栄螺の壺湯」です。',
-    ise: '初日の出の浦から、海沿いの参道を南へ。澄んだ川の木橋を渡り、霧が流れる杉林を玉砂利の参道に沿って歩きます。白木の鳥居の手前からお参りできます。神域では変身や普請に制限があります。',
+    ise: '初日の出の浦から、海沿いの参道を南へ。澄んだ川の木橋を渡り、霧が流れる杉林を玉砂利の参道に沿って歩きます。白木の鳥居の手前からお参りでき、向かって右には式年遷宮の跡があります。神域では変身や普請に制限があります。',
     todaiji: '回廊の先に、蓮の座に鎮まる大餅仏。参道で鹿が兎に一礼し、脇では猿と兎が筆を運びます。',
     tsuruga: '京から北山の麓をたどった先、北の入り江に開いた敦賀の津。昆布や塩を扱う家の先に、大船をつなぐ桟橋があります。甲板の船梯子を下ると荷の積まれた船倉です。',
     sakai: '京の南西の湊町。陶器や染布を荷造りする商家を抜けると、外洋をめぐる大船が出入りする波止場です。',
@@ -92,7 +92,9 @@ export function openAtlas(body, {state,yaw,destinations,initialRegion,goal,recip
     const region = regions.find(r=>r.id === selection.region), active = samePlace(goal,selection);
     const category = selection.category || '任意の地点';
     find('.atlas-category').textContent = (selection.kind === 'region' ? '名所' : region.name+'　·　'+category)+(active?'　／　案内中':'');
-    find('.atlas-detail-seal').textContent = selection.glyph || '印';
+    const seal=find('.atlas-detail-seal');
+    seal.textContent=selection.glyph || '印';
+    seal.toggleAttribute('data-wide',seal.textContent.length>1);
     find('.atlas-detail').dataset.active = String(Boolean(active));
     find('.atlas-detail h3').textContent = selection.kind === 'port' ? '電動自転車ポート' : selection.name;
     let distance = directions(player,selection);

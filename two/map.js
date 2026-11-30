@@ -7,8 +7,8 @@ import { miniMapWorldWidth } from './mini-map.js';
 import { FOREST_LAKE, LAKE_HOKORA, isletPoint, lakePoint, lakeRadius } from './snow-country.js';
 import { isNishiyamaTree } from './mountain-woodland.js';
 import { PEACH_RANGE_BOUNDS } from './peach-range.js';
-import { ISE_HALLS, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
-import { ISE_BRIDGE, ISE_RIVER, iseRiverHalfWidth, iseRiverX } from './ise-landscape.js';
+import { ISE_COURT, ISE_HALLS, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
+import { ISE_BRIDGE, ISE_RENEWAL, ISE_RIVER, iseRiverHalfWidth, iseRiverX } from './ise-landscape.js';
 import { DAIBUTSU, daibutsuPoint, INARI_SANCTUARY, PEACH_TREES } from './pilgrimage-layout.js';
 import { PALACE_APPROACH, RYUGU, HALLS, GATE_V } from './ryugu-layout.js';
 import { DISTRICTS } from './geography.js';
@@ -32,7 +32,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=tokowaka-1', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=tokowaka-2', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });
@@ -333,6 +333,14 @@ function* mapPaperSteps() {
   for(const b of BUILDINGS)roof(b.x,b.z,b.w,b.d,b.yaw,b.kind==='temple'||b.kind==='pagoda'?'#845645':'#8d8068');
   roof(DAIBUTSU.x,DAIBUTSU.z,40,29,DAIBUTSU.yaw,'#685a4b');
   for(const side of [-1,1])roof(...daibutsuPoint(side*22,9),34,7,DAIBUTSU.yaw+Math.PI/2,'#827560');
+  g.save();
+  g.translate(toX(ISE_RENEWAL.x),toX(ISE_RENEWAL.z));g.rotate(-ISE_SHRINE.yaw);
+  const oldCourtWidth=ISE_COURT.width*adj,oldCourtDepth=ISE_COURT.depth*adj;
+  g.fillStyle='#d1c7ad';
+  g.fillRect(-oldCourtWidth/2,-oldCourtDepth/2,oldCourtWidth,oldCourtDepth);
+  g.strokeStyle='#87765b';g.lineWidth=1.1;g.setLineDash([2,1.5]);
+  g.strokeRect(-oldCourtWidth/2,-oldCourtDepth/2,oldCourtWidth,oldCourtDepth);
+  g.restore();
   roof(ISE_BRIDGE.x,ISE_BRIDGE.z,ISE_BRIDGE.width,ISE_BRIDGE.length,ISE_BRIDGE.yaw,'#a88255');
   for(const hall of ISE_HALLS){
     const {x,z}=iseShrinePoint(hall.x,hall.z);

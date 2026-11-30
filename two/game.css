@@ -796,6 +796,7 @@ dialog:has(.atlas-layout) {
 .atlas-entries button:hover {background: #d1bc9240;}
 .atlas-detail {display: flex; align-items: center; gap: 12px; margin: 15px 0 12px; padding-top: 11px; border-top: 2px solid #9a8c6f;}
 .atlas-detail-seal {flex: none; display: grid; place-items: center; width: 36px; height: 37px; transform: rotate(-4deg); border: 3px double #994e36; border-radius: 3px; color: #92482f; font: 700 18px var(--min);}
+.atlas-detail-seal[data-wide] {font-size: 14px; white-space: nowrap;}
 .atlas-detail h3 {margin: 2px 0 4px; line-height: 1.3; font-family: var(--min); font-size: clamp(16px,1.5vw,20px);}
 .atlas-category, .atlas-distance {color: #635b48; font: 12px/1.5 var(--sans);}
 .atlas-detail[data-active='true'] .atlas-category {color: #843e2c; font-weight: 600;}
@@ -1502,7 +1503,7 @@ dialog[data-folio] .sheet > header .circle {width:34px;height:34px;}
 .study-controls [aria-pressed='true'] {color:#793f2c;border-color:#975642;}
 dialog[data-folio] .sheet > header {position:sticky;top:0;z-index:1;background:#f3ead7 url('../assets/ui/paper.png');}
 .supply-register {display:flow-root;margin-top:20px;border-top:1px solid #a99a7b;}
-.supply-map {position:relative;background:#e3dcc3 url('./assets/world/journey-map.webp?v=tokowaka-1') center / 100% 100%;float:left;width:clamp(90px,20vw,148px);aspect-ratio:1;margin:0 16px 8px 0;border:1px solid #a59979;}
+.supply-map {position:relative;background:#e3dcc3 url('./assets/world/journey-map.webp?v=tokowaka-2') center / 100% 100%;float:left;width:clamp(90px,20vw,148px);aspect-ratio:1;margin:0 16px 8px 0;border:1px solid #a59979;}
 .supply-pin {width:10px;height:10px;background:#934431;border:2px solid #fcf1da;position:absolute;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1px #763724;}
 .supply-select {display:flex;align-items:center;flex-wrap:wrap;gap:6px;font:600 13px var(--min);}
 .supply-picker {border:1px solid #ae9c7c;padding:5px;font:600 14px var(--min);color:#3e392f;background:#faf4e2;}

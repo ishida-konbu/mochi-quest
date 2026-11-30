@@ -1,4 +1,4 @@
-import { ISE_ARRIVAL, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
+import { ISE_ARRIVAL, ISE_COURT, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
 import { WATER_Y } from './geography.js';
 
 const {abs,cos,sin,hypot,min,max,exp}=Math;
@@ -10,6 +10,8 @@ function smooth(a,b,x) {
 export const ISE_NAME='常若の餅宮';
 export const ISE_PRAYER=iseShrinePoint(0,13.1);
 export const ISE_CARRIAGE_STOP=iseShrinePoint(0,38);
+const renewalSide=47;
+export const ISE_RENEWAL=iseShrinePoint(renewalSide,ISE_COURT.z);
 const lobes=[
   [348,296,83,81],[396,394,127,155],[481,491,160,158],
   [336,586,154,121],[455,615,135,115],[587,600,199,165],
@@ -24,6 +26,8 @@ export function iseShore(x,z) {
     const overlap=max(0,1-abs(shore-margin)/23);
     shore=max(shore,margin)+5*overlap*overlap;
   }
+  // Taper the new land into the working beach at the sunrise inlet.
+  shore-=72*(1-smooth(246,326,z));
   // Leave the south-facing river mouth open between the old and new coasts.
   if(x<625 && z>725){
     const inlet=(hypot((x-488)/78,(z-823)/78)-1)*57;
@@ -95,6 +99,11 @@ export function iseTerrain(x,z,native,shore) {
   let y=max(native,-2+(rise+2)*smooth(-10,22,shore)*smooth(195,248,z));
   const plaza=hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z);
   if(plaza<58)y=12+(y-12)*smooth(37,58,plaza);
+  if(hypot(x-ISE_RENEWAL.x,z-ISE_RENEWAL.z)<43){
+    const [u,v]=iseShrineLocal(x,z);
+    const edge=max(abs(u-renewalSide)-ISE_COURT.width/2,abs(v-ISE_COURT.z)-ISE_COURT.depth/2);
+    y=12+(y-12)*smooth(2,19,edge);
+  }
   if(z>514 && z<ISE_RIVER.mouth+12 && x>411 && x<543){
     const w=iseRiverHalfWidth(z),distance=abs(x-iseRiverX(z));
     const water=iseRiverLevel(z),bed=water-1.65-.5*sin(z*.16)**2;
