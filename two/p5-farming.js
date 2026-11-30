@@ -1,4 +1,4 @@
-import {REGIONS,regionAt,terrainContactHeight,waterSurfaceAt,nearRoad,staticVolumeAt,wrapDelta} from './terrain.js';
+import {REGIONS,landholdingRegionAt,terrainContactHeight,waterSurfaceAt,nearRoad,staticVolumeAt,wrapDelta} from './terrain.js';
 import {BUILD_MODULES} from './living-build-state.js';
 import {touches} from './p5-build-survey.js';
 import {P5_RESOURCES} from './p5-resources.js';
@@ -26,7 +26,7 @@ export function getSeed(world,region,id,player){
   return ok(crop.name+'の種を一袋受け取りました。');
 }
 export function farmSurvey(world,player,id){
-  const c=CROPS[id],region=REGIONS[regionAt(player.x,player.z)].id;
+  const c=CROPS[id],region=REGIONS[landholdingRegionAt(player.x,player.z)].id;
   if(!c?.regions.includes(region)||!canTrade(world,region)||!player.grounded||player.inWater||player.mount||player.vessel||player.skiff||player.activity)return fail('適した景の地面に降りてください。');
   if(!(world.seeds[id]>0))return fail('現地の市で種を一袋受け取ってください。');
   if(world.plots.length>=48||world.nextPlotId>=Number.MAX_SAFE_INTEGER)return fail('手入れできる区画は48面までです。');
@@ -80,7 +80,7 @@ export function validFarming(w){
     // Preserve fields recorded before market frontages were reserved for new planting.
     if(workshopOverlap(p.x,p.z,1.5)||nearRoad(p.x,p.z,2))return false;
     return c.regions.includes(p.region)&&[p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.x)<1600&&Math.abs(p.z)<1600&&
-      REGIONS[regionAt(p.x,p.z)].id===p.region&&Math.abs(terrainContactHeight(p.x,p.z)-p.y)<.05&&typeof p.irrigated==='boolean'&&(!p.irrigated||rice(p.crop)&&p.region==='terraces'&&dist(p,regionalSiteFor(p.region))<29)&&
+      REGIONS[landholdingRegionAt(p.x,p.z)].id===p.region&&Math.abs(terrainContactHeight(p.x,p.z)-p.y)<.05&&typeof p.irrigated==='boolean'&&(!p.irrigated||rice(p.crop)&&p.region==='terraces'&&dist(p,regionalSiteFor(p.region))<29)&&
       count(p.planted)&&count(p.lastMinute)&&p.planted<=p.lastMinute&&p.lastMinute<=w.worldMinute&&count(p.waterUntil)&&p.waterUntil<=p.lastMinute+1440&&count(p.growth)&&p.growth<=c.days*1440&&count(p.harvests)&&(!p.harvests||c.repeat>0);
   });
 }

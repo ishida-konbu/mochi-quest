@@ -98,10 +98,7 @@ function eastPassage(southernSoundings,eastShelf=[[724,756],[604,1035]]) {
   ],sakai);
 }
 const formerEastbound=eastPassage([[181,1054]]);
-const todaijiEastbound=roundCape(eastPassage(southernEast),formerEastbound,[724,756],[-798,649]);
-const eastbound=roundCape(eastPassage(southernEast,[
-  [973,503],[1114,613],[1174,732],[1184,848],[1104,1016],[944,1106],[700,1115],
-]),formerEastbound,[933,-127],[-1040,267]);
+const eastbound=roundCape(eastPassage(southernEast),formerEastbound,[724,756],[-798,649]);
 const sakaiChannel=[[-56,52],[-54.4,62],[-48,81],[-40,101],[-36,115]].map(([u,v])=>portPoint(sakai,u,v));
 function westPassage(southernSoundings,eastShelf=[[648,1084],[788,779]]) {
   return harbourLeg('counterclockwise-south',sakai,[
@@ -113,10 +110,7 @@ function westPassage(southernSoundings,eastShelf=[[648,1084],[788,779]]) {
   ],tsuruga);
 }
 const formerWestbound=westPassage([[185,1113]]);
-const todaijiWestbound=roundCape(westPassage(southernWest),formerWestbound,[-842,702],[788,779]);
-const westbound=roundCape(westPassage(southernWest,[
-  [705,1192],[980,1184],[1168,1082],[1262,897],[1261,750],[1193,601],[1048,474],
-]),formerWestbound,[-591,-585],[960,-1354]);
+const westbound=roundCape(westPassage(southernWest),formerWestbound,[-842,702],[788,779]);
 const northwest=harbourLeg('clockwise-north',sakai,[
   ...sakaiChannel,[-421,-631],[-583,-626],[-739,-669],
   [-857,-743],[-896,-898],[-869,-1050],[-825,-1197],[-683,-1306],[-478,-1396],
@@ -275,8 +269,18 @@ export function restoreSouthernVoyageTraveller(player,time) {
   previousSouthernFleet??=historicalFairways(formerEastbound,formerWestbound);
   return resumeVoyageTraveller(player,time,previousSouthernFleet);
 }
-export function restoreTokowakaVoyageTraveller(player,time) {
-  previousTokowakaFleet??=historicalFairways(todaijiEastbound,todaijiWestbound);
+export function restoreTokowakaVoyageTraveller(player,time,edition=16) {
+  if(edition!==17)return player;
+  if(!previousTokowakaFleet){
+    // Reopen journals from the interim survey while its east cape was wider.
+    const east=roundCape(eastPassage(southernEast,[
+      [973,503],[1114,613],[1174,732],[1184,848],[1104,1016],[944,1106],[700,1115],
+    ]),formerEastbound,[933,-127],[-1040,267]);
+    const west=roundCape(westPassage(southernWest,[
+      [705,1192],[980,1184],[1168,1082],[1262,897],[1261,750],[1193,601],[1048,474],
+    ]),formerWestbound,[-591,-585],[960,-1354]);
+    previousTokowakaFleet=historicalFairways(east,west);
+  }
   return resumeVoyageTraveller(player,time,previousTokowakaFleet);
 }
 export function restoreHarbourTraveller(player,time,edition){

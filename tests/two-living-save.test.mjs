@@ -6,7 +6,7 @@ import { SAVE_KEY, LEGACY_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY, decodeJou
 import { BASIC_RECIPE, craftRecipe } from '../two/living-craft.js';
 import { JOURNEY_VERSION } from '../two/living-save.js';
 import { timberTree } from '../two/living-build.js';
-import { nearIseApproach, relocateTodaijiPosition } from '../two/terrain.js';
+import { nearIseApproach, relocateTodaijiPosition, terrainContactHeight, waterDepth } from '../two/terrain.js';
 import { todaijiYaw } from '../two/todaiji-geography.js';
 
 function mockStore(initial) {
@@ -144,6 +144,29 @@ test('a dawn campsite and its yuzu plot reopen beside the new Ise road', () => {
   assert.equal(nearIseApproach(plot.x,plot.z,2),false);
   assert.deepEqual({...plot,x:yuzu.x,y:yuzu.y,z:yuzu.z},yuzu);
   assert.ok(createGame(game.save()).restored);
+});
+
+test('an enlarged-coast campsite and its yuzu plot survive the return to the original shore', () => {
+  const old=createGame().save();
+  old.version=17;
+  const camp={id:'build-1',kind:'camp',x:455,y:5.150732533451522,z:301,yaw:.37,terrain:'slope',
+    regionId:'dawn',foundationWood:4};
+  const plot={id:'p5.plot.1',crop:'yuzu',x:447,y:5.053054800617326,z:301,region:'dawn',campId:camp.id,
+    irrigated:false,planted:480,lastMinute:480,waterUntil:1920,growth:0,harvests:0};
+  Object.assign(old.livingWorld,{structures:[camp],nextStructureId:2,plots:[plot],nextPlotId:2});
+  assert.ok(waterDepth(camp.x,camp.z)>1);
+  const game=createGame(old);
+  assert.ok(game.restored);
+  const next=game.save();
+  const {structures:[newCamp],plots:[newPlot]}=next.livingWorld;
+  assert.equal(newCamp.id,camp.id);
+  assert.equal(newCamp.regionId,camp.regionId);
+  assert.equal(newCamp.yaw,camp.yaw);
+  assert.equal(waterDepth(newCamp.x,newCamp.z),0);
+  assert.equal(newPlot.y,terrainContactHeight(newPlot.x,newPlot.z));
+  assert.equal(waterDepth(newPlot.x,newPlot.z),0);
+  assert.deepEqual({...newPlot,x:plot.x,y:plot.y,z:plot.z},plot);
+  assert.deepEqual(createGame(next).save(),next);
 });
 
 test('resting at a built camp settles a distant staffed region once and preserves placement on a floor', async () => {

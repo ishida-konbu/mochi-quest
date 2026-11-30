@@ -1,5 +1,4 @@
 import * as THREE from './vendor/three.module.min.js';
-import { createGravelSurface } from './ise-gravel.js';
 import { ISE_RENEWAL } from './ise-landscape.js';
 import { ISE_COURT, ISE_HALLS, ISE_SHRINE } from './ise-shrine-layout.js';
 import { sculpture } from './pilgrimage-pigment.js';
@@ -16,13 +15,6 @@ export function createIseRenewal(groundAt) {
   const {width,depth,z:centre}=ISE_COURT;
   const c=Math.cos(ISE_SHRINE.yaw), s=Math.sin(ISE_SHRINE.yaw);
   const floor=(u,v)=>groundAt(x+u*c+v*s,z-u*s+v*c)-y;
-  const gravel=createGravelSurface(32,42,(row,col)=>{
-    const u=(col-.5)*width,v=(row/31-.5)*depth;
-    return [u,floor(u,v)+.038,v,1];
-  },{color:'#d7d1bf'});
-  gravel.name='旧宮地の敷石';
-  group.add(gravel);
-
   const stones=sculpture(), pebble=new THREE.IcosahedronGeometry(1,1);
   const vertices=pebble.getAttribute('position');
   for(let i=0;i<vertices.count;i++){

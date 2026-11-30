@@ -1,6 +1,6 @@
 // The raised court shares a survey with the approach, scenery and contacts.
 // Local +Z points out through the entrance toward the river crossing.
-export const ISE_SHRINE = {x:833, z:837, yaw:-Math.PI/3};
+export const ISE_SHRINE = {x:533, z:637, yaw:-Math.PI/3};
 const c=Math.cos(ISE_SHRINE.yaw), s=Math.sin(ISE_SHRINE.yaw);
 export function iseShrinePoint(u,v) {
   return {x:ISE_SHRINE.x+u*c+v*s,z:ISE_SHRINE.z-u*s+v*c};

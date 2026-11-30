@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../two/game.js';
-import { BOUND } from '../two/terrain.js';
+import { ISE_ARRIVAL } from '../two/ise-shrine-layout.js';
+import { BOUND, groundHeight, waterSurfaceAt } from '../two/terrain.js';
 import { todaijiPoint } from '../two/todaiji-geography.js';
 import { atlasDestinations } from '../two/atlas-destinations.js';
 import { guideBearing, mapPoint, restoreMapGoal, savedMapGoal } from '../two/wayfinding.js';
@@ -77,6 +78,19 @@ test('a legacy custom pin on Todaiji follows the ground and is saved on the curr
   const hash=new URL(transferURL(PAGES_ORIGIN,game.save(),preferences)).hash;
   const incoming=decodeTransfer(WORKER_ORIGIN,hash,createGame);
   assert.deepEqual(incoming.settings.goal,savedMapGoal(migrated));
+});
+
+test('custom pins from the expanded shrine follow the restored survey', () => {
+  const oldShrine = { kind: 'point', survey: 3, x: 833, z: 837 };
+  const entrance = mapPoint(ISE_ARRIVAL.x, ISE_ARRIVAL.z);
+  assert.deepEqual(restoreMapGoal(oldShrine, []), entrance);
+
+  const oldCoast = restoreMapGoal({ kind: 'point', survey: 3, x: 947, z: 875 }, []);
+  assert.ok(oldCoast && groundHeight(oldCoast.x, oldCoast.z) > waterSurfaceAt(oldCoast.x, oldCoast.z));
+  assert.deepEqual(restoreMapGoal(savedMapGoal(oldCoast), []), oldCoast);
+
+  const originalShrine = { ...entrance, survey: 2 };
+  assert.deepEqual(restoreMapGoal(originalShrine, []), entrance);
 });
 
 test('the atlas only names a hidden market after local trade and disclosure allow it', () => {

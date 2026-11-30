@@ -11,10 +11,11 @@ import { validFarming } from './p5-farming.js';
 import { validTrade } from './p5-trade.js';
 import {createMakingState,validMakingState} from './p5-build-account.js';
 import {migrateRoofOrnaments} from './p55-roof-socket-migration.js';
-import { nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
+import { REGIONS, landholdingRegionAt, nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
+import { expandedIseShore, ISE_ROAD } from './ise-landscape.js';
 import { todaijiYaw } from './todaiji-geography.js';
 import { resurveyRelocatedBuilds } from './living-build.js';
-export const JOURNEY_VERSION = 17;
+export const JOURNEY_VERSION = 18;
 function regionalState(){
   return {...createRegionalLedger(),...createMakingState(),timberChoice:false,...createLessonsState(),nextPlotId:1,plots:[],seeds:{},seedGifts:{}};
 }
@@ -30,8 +31,11 @@ function validProvisions(world) {
     validHoldings(world) && validCraftState(world);
 }
 
+function validLivingRecord(world) {
+  return world?.schemaVersion === 3 && typeof world.timberChoice==='boolean' && Array.isArray(world.structures) && world.structures.every(s=>s && typeof s==='object') && validRegionalLedger(world) && validLessonsState(world) && validTrade(world) && validProvisions(world) && validBuildState(world) && validMakingState(world) && validMarketState(world);
+}
 export function validLivingWorld(world) {
-  return world?.schemaVersion === 3 && typeof world.timberChoice==='boolean' && Array.isArray(world.structures) && world.structures.every(s=>s && typeof s==='object') && validRegionalLedger(world) && validLessonsState(world) && validFarming(world) && validTrade(world) && validProvisions(world) && validBuildState(world) && validMakingState(world) && validMarketState(world);
+  return validLivingRecord(world) && validFarming(world);
 }
 
 function relocateSurvey(world) {
@@ -69,20 +73,90 @@ function relocateSurvey(world) {
   return moved;
 }
 
+function existingPlotAt(world,plot,x,z) {
+  if(nearIseApproach(x,z,2) || world.plots.some(p=>p.id!==plot.id && Math.hypot(p.x-x,p.z-z)<3.45))return null;
+  const y=terrainContactHeight(x,z);
+  if(y-waterSurfaceAt(x,z,0,y)<.48 || staticVolumeAt(x,z,y+.04,.46,1.65))return null;
+  const candidate={...plot,x,y,z};
+  return validFarming({...world,plots:[candidate]}) ? candidate : null;
+}
 function relocateRoadsidePlot(world,plot) {
   for(const distance of [3,4.5,6,9,12,18]){
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6;
       const x=Math.round((plot.x+distance*Math.cos(a))*2)/2;
       const z=Math.round((plot.z+distance*Math.sin(a))*2)/2;
-      if(nearIseApproach(x,z,2) || world.plots.some(p=>p!==plot && Math.hypot(p.x-x,p.z-z)<3.45))continue;
-      const y=terrainContactHeight(x,z);
-      if(y-waterSurfaceAt(x,z,0,y)<.48 || staticVolumeAt(x,z,y+.04,.46,1.65))continue;
-      const candidate={...plot,x,y,z};
-      if(validFarming({...world,plots:[candidate]}))return candidate;
+      const candidate=existingPlotAt(world,plot,x,z);
+      if(candidate)return candidate;
     }
   }
   return plot;
+}
+
+function coastCandidates(origin,region) {
+  const candidates=[];
+  for(const [x,z] of ISE_ROAD.knots){
+    if(REGIONS[landholdingRegionAt(x,z)].id!==region)continue;
+    const distance=Math.hypot(x-origin.x,z-origin.z),steps=Math.max(1,Math.ceil(distance/8));
+    for(let i=1;i<=steps;i++){
+      const u=origin.x+(x-origin.x)*i/steps,v=origin.z+(z-origin.z)*i/steps;
+      const y=terrainContactHeight(u,v);
+      if(y-waterSurfaceAt(u,v,0,y)<.9 || REGIONS[landholdingRegionAt(u,v)].id!==region)continue;
+      candidates.push({x:u,z:v,distance:distance*i/steps});
+      // The first two inland sites supplement the older road's verges.
+      if(i<steps)candidates.push({x:u+(x-origin.x)/steps,z:v+(z-origin.z)/steps,distance:distance*(i+1)/steps});
+      break;
+    }
+    candidates.push({x,z,distance});
+  }
+  return candidates.sort((a,b)=>a.distance-b.distance);
+}
+function recoverExpandedCoast(world,state) {
+  const affected=point=>point && expandedIseShore(point.x,point.z)>-19;
+  const originals=new Map(world.structures.map(s=>[s.id,s])),groups=new Map();
+  for(const s of world.structures){
+    const key=s.campId??s.id;
+    if(!groups.has(key))groups.set(key,{ids:new Set(),changed:false});
+    const group=groups.get(key);
+    group.ids.add(s.id);
+    group.changed||=affected(s)||affected(s.lotPose);
+  }
+  for(const [key,{ids,changed}] of groups){
+    if(!changed)continue;
+    if(resurveyRelocatedBuilds(world,ids,state))continue;
+    const origin=originals.get(key);
+    let restored=false;
+    for(const at of coastCandidates(origin,origin.regionId)){
+      const dx=at.x-origin.x,dz=at.z-origin.z,move=p=>({...p,x:p.x+dx,z:p.z+dz});
+      const structures=world.structures.map(s=>ids.has(s.id) ? {
+        ...move(s),...(s.lotPose?{lotPose:move(s.lotPose)}:{}),...(s.estate?{estate:move(s.estate)}:{}),
+      } : s);
+      const trial={...world,structures};
+      if(!resurveyRelocatedBuilds(trial,ids,state))continue;
+      world.structures=trial.structures;
+      restored=true;
+      break;
+    }
+    if(!restored)return false;
+  }
+  const placed=new Map(world.structures.map(s=>[s.id,s]));
+  for(const [i,plot] of world.plots.entries()){
+    if(![plot.x,plot.y,plot.z].every(Number.isFinite))return false;
+    const oldCamp=originals.get(plot.campId),camp=placed.get(plot.campId);
+    const dx=camp&&oldCamp?camp.x-oldCamp.x:0,dz=camp&&oldCamp?camp.z-oldCamp.z:0;
+    if(!affected(plot) && dx===0 && dz===0)continue;
+    const preferred={...plot,x:plot.x+dx,z:plot.z+dz};
+    let crop=existingPlotAt(world,plot,preferred.x,preferred.z)??relocateRoadsidePlot(world,preferred);
+    if(crop===preferred){
+      for(const at of coastCandidates(preferred,plot.region)){
+        const spot={...plot,x:at.x,z:at.z};
+        const candidate=relocateRoadsidePlot(world,spot);
+        if(candidate!==spot){crop=candidate;break;}
+      }
+    }
+    world.plots[i]=crop;
+  }
+  return true;
 }
 
 export function readLivingWorld(version, record, state) {
@@ -101,7 +175,7 @@ export function readLivingWorld(version, record, state) {
      !Array.isArray(record?.plots) || record.plots.length>48 || !record.plots.every(p=>p && typeof p==='object'))return null;
   const world=structuredClone(record);
   const relocated=previousSurvey ? relocateSurvey(world) : new Set();
-  if(!validLivingWorld(world))return null;
+  if(!validLivingRecord(world) || version===17 && !recoverExpandedCoast(world,state) || !validFarming(world))return null;
   if(relocated.size && !resurveyRelocatedBuilds(world,relocated,state))return null;
   world.treeReadyAt??={};
   // Old journeys kept only the stump ID. Give each one a full day, and

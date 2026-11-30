@@ -28,8 +28,9 @@ import { portTerrain,portShore,portSolids,portReserved,SEAPORTS,portPoint } from
 import { OLD_TODAIJI, inOldTodaijiSurvey, originalTodaijiPoint, todaijiPoint, todaijiYaw } from './todaiji-geography.js';
 import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plantings.js';
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
+import { iseBridgeToriiSolids } from './ise-bridge-torii-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RENEWAL, ISE_ROAD, inIseSanctum, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RENEWAL, ISE_ROAD, inIseSanctum, onIseBridge, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseShrineLocal, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -85,6 +86,12 @@ function nearestRegion(x, z, regions, halfSpan) {
 }
 export function regionAt(x,z) {
   x=wrapCoord(x);z=wrapCoord(z);
+  return iseApproachDistrictAt(x,z) ? REGIONS.length-1 : surveyedRegionAt(x,z);
+}
+export function landholdingRegionAt(x,z) {
+  return surveyedRegionAt(wrapCoord(x),wrapCoord(z));
+}
+function surveyedRegionAt(x,z) {
   if(iseDistrictAt(x,z))return REGIONS.length-1;
   return nearestRegion(...originalTodaijiPoint(x,z),earlierRegions,BOUND);
 }
@@ -1368,7 +1375,7 @@ ROADS.push(iseApproach);
 indexRoad(iseApproach);
 export function nearIseApproach(x,z,extra=0){
   const radius=iseApproach.width/2+extra;
-  if(x<270-radius || x>816+radius || z<182-radius || z>870+radius)return false;
+  if(x<270-radius || x>512+radius || z<182-radius || z>660+radius)return false;
   return iseApproach.points.some(([u,v])=>(x-u)**2+(z-v)**2<radius**2);
 }
 // Place the established woodland by the same survey used for the shores,
@@ -1417,29 +1424,27 @@ for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
 }
 const giantCedars=[];
 function cedarSite(x,z) {
-  return iseShore(x,z)>14 && terrainHeight(x,z)>4 &&
-    !nearIseApproach(x,z,13) && hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)>43 &&
-    hypot(x-ISE_RENEWAL.x,z-ISE_RENEWAL.z)>31 &&
-    (z<515 || z>780 || abs(x-iseRiverX(z))>iseRiverHalfWidth(z)+10) &&
-    giantCedars.every(t=>(x-t.x)**2+(z-t.z)**2>=18**2);
+  const [u,v]=iseShrineLocal(x,z);
+  const fitsRenewal=Math.abs(u-47)>22 || Math.abs(v+2)>18;
+  return fitsRenewal && iseShore(x,z)>14 && terrainHeight(x,z)>4 &&
+    !nearIseApproach(x,z,9) && hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)>39 &&
+    (z<515 || z>780 || abs(x-iseRiverX(z))>iseRiverHalfWidth(z)+7) &&
+    giantCedars.every(t=>(x-t.x)**2+(z-t.z)**2>=14**2);
 }
-for(const [timberX,timberZ,height,formerForm,seed] of ISE_CEDAR_SURVEY){
-  const spread=smooth(485,651,timberX);
-  const a=timberX+300*spread,b=timberZ+200*spread;
-  let site=cedarSite(a,b)?[a,b]:null;
-  for(let r=6;!site && r<=174;r+=6){
+for(const [timberX,timberZ,h,formerForm,seed] of ISE_CEDAR_SURVEY){
+  let site=cedarSite(timberX,timberZ)?[timberX,timberZ]:null;
+  for(let r=3;!site && r<=96;r+=3){
     for(let i=0;i<24;i++){
       const angle=i*Math.PI/12+seed%37;
-      const x=a+r*cos(angle),z=b+r*sin(angle);
+      const x=timberX+r*cos(angle),z=timberZ+r*sin(angle);
       if(cedarSite(x,z)){site=[x,z];break;}
     }
   }
   if(site){
     const [x,z]=site;
-    // The short multi-stem forms bow their lowest limbs below the bare bole
-    // when doubled. Use the two open forms, choosing the taller bole at its foot.
-    const form=formerForm%2===0 && height>=54 ? 10 : 8;
-    giantCedars.push({x,z,timberX,timberZ,h:2*height,kind:'cedar',form,seed,ground:terrainContactHeight(x,z)});
+    // The two open forms keep the lowest twigs clear of the lower bole.
+    const form=formerForm!==8 && h>=57 ? 10 : 8;
+    giantCedars.push({x,z,timberX,timberZ,h,kind:'cedar',form,seed,ground:terrainContactHeight(x,z)});
   }
 }
 TREES.push(...giantCedars);
@@ -1645,6 +1650,7 @@ for(const {hearths} of STREET_BEATS)for(const {x,z} of hearths)
 gateSolids(terrainHeight,putSolid);
 pilgrimageSolids(terrainHeight,putSolid);
 iseShrineSolids(putSolid,terrainHeight);
+iseBridgeToriiSolids(putSolid,terrainContactHeight);
 for(const side of [-1,1])putSolid(ISE_BRIDGE.x,ISE_BRIDGE.z+side*(ISE_BRIDGE.width/2-.11),
   .11,ISE_BRIDGE.length/2,ISE_BRIDGE.yaw,ISE_DECK+1.13,'wall',false,0,ISE_DECK-.08);
 kiyomizuSolids(terrainHeight,putSolid);

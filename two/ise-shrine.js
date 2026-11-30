@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { ISE_NAME } from './ise-landscape.js';
+import { ISE_BRIDGE_TORII, iseBridgeToriiPoint } from './ise-bridge-torii-layout.js';
 import { sculpture } from './pilgrimage-pigment.js';
 import { brushWash, surfaceGrain } from './scroll-sculpt.js';
 import { ISE_SHRINE, ISE_COURT, ISE_STEPS, ISE_TORII, ISE_HALLS, ISE_FENCES,
@@ -8,16 +9,15 @@ import { ISE_SHRINE, ISE_COURT, ISE_STEPS, ISE_TORII, ISE_HALLS, ISE_FENCES,
 const timber='#c8a877', lightWood='#d5bc91', shadedWood='#9c7951';
 const wallBoards=['#c0a27c','#c8aa80','#c6a982','#ccaf88','#ba9c75'];
 const pickets=['#c4a67c','#c9ad84','#d5ba8f','#c6a681','#c7a97d'];
-const pebbles=['#989587','#a39d90','#d9cfb7','#c6bcaa','#b8b4a7','#ded4bd'];
 const stones=['#a69e89','#b3ac96','#aaa38f','#beb59d','#ada796'];
 const thatch=['#76634a','#806c51','#897356','#745f47','#8d7757','#927c5d'];
 const brass='#b89751';
 
-function torii(b,q,groundAt,origin) {
-  const {z,opening,height,radius}=q;
+function torii(b,q,baseAt) {
+  const {z,opening,height,radius}=q, y=baseAt(0);
   for (const side of [-1,1]) {
-    const u=side*(opening/2+radius), base=iseGateBase(q,u,groundAt,origin);
-    b.post(timber,u,base+(height-.62)/2,z,radius,height+.62,radius);
+    const u=side*(opening/2+radius), base=baseAt(u), foot=base-.62, top=y+height;
+    b.post(timber,u,(foot+top)/2,z,radius,top-foot,radius);
     b.post(shadedWood,u,base-.20,z,radius*1.015,.57,radius*1.015);
     for(let i=0;i<3;i++){
       const a=1.47+i*.35;
@@ -25,7 +25,7 @@ function torii(b,q,groundAt,origin) {
         .011,height*.78,.014,0,0,.008*(i-1));
     }
   }
-  const y=iseGateBase(q,0,groundAt,origin), lower=y+.755*height;
+  const lower=y+.755*height;
   b.box(shadedWood,0,lower,z,opening+1.78,.19,.28);
   b.box(lightWood,0,lower+.072,z,opening+1.79,.071,.30);
   for(const side of [-1,1]) b.box(lightWood,side*(opening/2+radius),lower-.03,z,.44,.34,.41);
@@ -73,19 +73,6 @@ function court(stone,wood) {
     wood.post(timber,x,1.31,11.95,.107,1,.107);
     wood.post(timber,x,.74,14.0,.105,.95,.105);
     wood.box(lightWood,x,1.54,12.98,.15,.145,2.37,.272);
-  }
-  // A patterned scatter breaks up the courtyard plane, with the meeting
-  // of each house and fence left free of large ornamental stones.
-  let seed=946920;
-  const random=()=>{
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    return seed/4294967296;
-  };
-  for(let i=0;i<1150;i++){
-    const x=(random()-.5)*(width-.36), v=z+(random()-.5)*(depth-.4);
-    if(Math.abs(x)<2.37 && v>-2.15 && v<10.73)continue;
-    const size=.021+.093*random()**2;
-    stone.box(pebbles[i%pebbles.length],x,top+.002,v,size,.009,size*(.7+random()*.6),0,random()*Math.PI);
   }
 }
 
@@ -259,19 +246,38 @@ export function createIseShrine(groundAt) {
   const wood=sculpture(), earth=sculpture();
   court(earth,wood);
   for(const q of ISE_FENCES) fence(wood,q);
-  for(const q of ISE_TORII) torii(wood,q,groundAt,y);
+  for(const q of ISE_TORII) torii(wood,q,u=>iseGateBase(q,u,groundAt,y));
   for(const q of ISE_HALLS) hall(wood,q);
 
   for(const [name,b,roughness,grain,shadow] of [
-    ['玉砂利と石段',earth,.98,5,false],['神明造の正殿と垣根',wood,.89,3,true],
+    ['基壇と石段',earth,.98,5,false],['神明造の正殿と垣根',wood,.89,3,true],
   ]) {
-    const material=brushWash(new T.MeshStandardMaterial({vertexColors:true,roughness}),.23);
-    if(typeof document!=='undefined') surfaceGrain(material,grain);
-    const mesh=new T.Mesh(b.finish(),material);
+    const mesh=new T.Mesh(b.finish(),shrineFinish(roughness,grain));
     mesh.name=name;
     mesh.castShadow=shadow;
     mesh.receiveShadow=true;
     root.add(mesh);
   }
   return root;
+}
+
+function shrineFinish(roughness,grain) {
+  const material=brushWash(new T.MeshStandardMaterial({vertexColors:true,roughness}),.23);
+  if(typeof document!=='undefined') surfaceGrain(material,grain);
+  return material;
+}
+
+export function createIseBridgeTorii(groundAt) {
+  const {x,z,yaw}=ISE_BRIDGE_TORII, y=groundAt(x,z);
+  const wood=sculpture();
+  torii(wood,{...ISE_BRIDGE_TORII,z:0},u=>{
+    const p=iseBridgeToriiPoint(u);
+    return groundAt(p.x,p.z)-y;
+  });
+  const mesh=new T.Mesh(wood.finish(),shrineFinish(.89,3));
+  mesh.name='木橋手前の鳥居';
+  mesh.position.set(x,y,z);
+  mesh.rotation.y=yaw;
+  mesh.castShadow=mesh.receiveShadow=true;
+  return mesh;
 }

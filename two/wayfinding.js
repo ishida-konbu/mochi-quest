@@ -1,7 +1,7 @@
-import { relocateFormerIse } from './ise-landscape.js';
-import { BOUND, REGIONS, regionAt, relocateTodaijiPosition, wrapDelta } from './terrain.js';
+import { relocateExpandedIse } from './ise-landscape.js';
+import { BOUND, REGIONS, groundHeight, regionAt, relocateTodaijiPosition, waterSurfaceAt, wrapDelta } from './terrain.js';
 
-const MAP_SURVEY = 3;
+const MAP_SURVEY = 4;
 
 export function mapPoint(x, z) {
   if (![x, z].every(Number.isFinite) || Math.abs(x) > BOUND || Math.abs(z) > BOUND) return null;
@@ -23,7 +23,8 @@ export function restoreMapGoal(value, destinations) {
   if(value?.kind!=='point')return null;
   const pin=mapPoint(value.x,value.z);
   if(!pin || value.survey===MAP_SURVEY)return pin;
-  if(value.survey===2)return mapPoint(...relocateFormerIse(pin.x,pin.z));
+  if(value.survey===3)return mapPoint(...relocateExpandedIse(pin.x,pin.z,(x,z)=>groundHeight(x,z)>waterSurfaceAt(x,z)));
+  if(value.survey===2)return pin;
   return mapPoint(...relocateTodaijiPosition(pin.x,pin.z));
 }
 

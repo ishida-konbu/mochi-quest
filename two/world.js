@@ -30,7 +30,6 @@ import { createKiyomizu } from './kiyomizu.js';
 import { createKyo, kyoPavingMaterial } from './kyo.js';
 import { createIseShrine } from './ise-shrine.js';
 import { createIseRiver } from './ise-river.js';
-import { createIseGravel, iseGravelStartsAt } from './ise-gravel.js';
 import { createIseRenewal } from './ise-renewal.js';
 import { createIseMist } from './ise-mist.js';
 import { createSaimochiPilgrimage } from './saimochi-art.js';
@@ -188,7 +187,6 @@ function buildRoads(scene, art) {
   for (const road of [...ROADS,...TEA_FOOTPATHS]) {
     const p=[], uv=[], ix=[], snow=[];
     const end=road.points.at(-1);
-    const dirtEnd=road.id===ISE_ROAD.id ? iseGravelStartsAt(road)+3 : road.points.length-1;
     for (let i=0; i<road.points.length; i++) {
       const [x,z]=road.points[i], prev=road.points[max(0,i-1)], next=road.points[min(i+1,road.points.length-1)];
       const dx=next[0]-prev[0], dz=next[1]-prev[1], l=Math.hypot(dx,dz)||1;
@@ -204,7 +202,7 @@ function buildRoads(scene, art) {
         if(road.paved) uv.push(xx,zz);
         else uv.push(j/4,endWeight);
         snow.push(snowAmount);
-        if(!underDeck && i<dirtEnd && j<4) {
+        if(!underDeck && i<road.points.length-1 && j<4) {
           const k=i*5+j;
           ix.push(k,k+1,k+5,k+1,k+6,k+5);
         }
@@ -1986,12 +1984,11 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   yield* dressPilgrimage(painter);
   const iseShrine=createIseShrine(terrainContactHeight);
   const iseApproach=ROADS.find(road=>road.id===ISE_ROAD.id);
-  const iseRiver=createIseRiver(terrainContactHeight,art.gravel);
-  const iseGravel=createIseGravel(iseApproach,terrainContactHeight);
-  iseGravel.add(createIseRenewal(terrainContactHeight));
+  const iseRiver=createIseRiver(terrainContactHeight);
+  iseRiver.group.add(createIseRenewal(terrainContactHeight));
   const iseMist=createIseMist(iseApproach,terrainContactHeight);
   const updateSaimochi=createSaimochiPilgrimage(scene,stageRoutePaint);
-  scene.add(iseShrine,iseRiver.group,iseGravel,iseMist.group);
+  scene.add(iseShrine,iseRiver.group,iseMist.group);
   dressRyugu(painter);
   yield;
   const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint);
@@ -2123,12 +2120,11 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         updateCourt(time,player);
         updateShrines(time,player,camera,inariWeather,profile);
         const iseX=wrapDelta(ISE_SHRINE.x-camera.position.x),iseZ=wrapDelta(ISE_SHRINE.z-camera.position.z);
-        iseShrine.visible=iseRiver.group.visible=iseGravel.visible=iseMist.group.visible=iseX*iseX+iseZ*iseZ<700**2;
+        iseShrine.visible=iseRiver.group.visible=iseMist.group.visible=iseX*iseX+iseZ*iseZ<700**2;
         if(iseShrine.visible){
           iseShrine.position.x=camera.position.x+iseX;
           iseShrine.position.z=camera.position.z+iseZ;
           iseRiver.group.position.set(iseShrine.position.x-ISE_SHRINE.x,0,iseShrine.position.z-ISE_SHRINE.z);
-          iseGravel.position.copy(iseRiver.group.position);
           iseMist.group.position.copy(iseRiver.group.position);
           iseRiver.clock.value=time;
           iseMist.update(time,camera);

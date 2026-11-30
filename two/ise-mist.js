@@ -1,7 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { ISE_NAME, ISE_RIVER, iseRiverX } from './ise-landscape.js';
+import { ISE_NAME, ISE_RIVER, iseRiverX, onIseBridge } from './ise-landscape.js';
 import { iseShrinePoint } from './ise-shrine-layout.js';
-import { iseGravelStartsAt } from './ise-gravel.js';
 
 const smooth=THREE.MathUtils.smoothstep;
 function mistRandom(n) {
@@ -62,7 +61,10 @@ function mistMaterial(phase) {
         float fringe=1.-smoothstep(.48,1.01,ellipse);
         float folds=.65*noiseMist(drift)+.25*noiseMist(drift*2.66+7.)+.10*noiseMist(drift*5.5+19.);
         float veils=smoothstep(.20,.82,folds)*fringe;
-        float alpha=thickness*veils*smoothstep(2.1,7.,eyeDistance);
+        // Three times the optical density of the original veil, composed in
+        // one transparent pass so the strongest swirls still have a soft edge.
+        float transmission=1.-thickness*veils*smoothstep(2.1,7.,eyeDistance);
+        float alpha=1.-transmission*transmission*transmission;
         if(alpha<.004)discard;
         vec3 tint=brightMist;
         #ifdef USE_FOG
@@ -83,7 +85,7 @@ export function createIseMist(approach,groundAt) {
   const anchors=[], plane=new THREE.PlaneGeometry(1,1);
   const add=(x,z,width,height,rise,weight=1)=>{
     const phase=anchors.length*17+163, mesh=new THREE.Mesh(plane,mistMaterial(phase));
-    mesh.scale.set(width,height,1);
+    mesh.scale.set(width*1.14,height,1);
     mesh.name='霧の帯';
     mesh.renderOrder=5;
     group.add(mesh);
@@ -95,7 +97,9 @@ export function createIseMist(approach,groundAt) {
     [ISE_RIVER.head+114,10,49,6.4,.2],[ISE_RIVER.mouth-68,-7,58,5.6,.6]]){
     add(iseRiverX(z)+offset,z,width,height,rise);
   }
-  const {points}=approach, start=iseGravelStartsAt(approach);
+  const {points}=approach;
+  const bridge=points.findIndex(([x,z])=>onIseBridge(x,z));
+  const start=Math.max(0,bridge-10);
   for(let i=0;i<10;i++){
     const k=Math.min(points.length-1,Math.round(start+(points.length-1-start)*(i+.4)/10));
     const [x,z]=points[k], [u,v]=points[Math.max(0,k-1)];

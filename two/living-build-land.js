@@ -5,7 +5,7 @@ import {measureRegional,bathApronAt} from './p5-build-survey.js';
 import {packageDistance} from './p5-package-fit.js';
 import {localVisible} from './p5-lessons.js';
 import {regionalSiteOverlap,ryuguWorkShore} from './p5-sites.js';
-import { BOUND, REGIONS, TIMBER_TREES, timberWood, BUILDINGS, nearRoad, terrainContactHeight, waterSurfaceAt, staticVolumeAt, terrainMeshHeight, treeGround, regionAt, wrapDelta } from './terrain.js';
+import { BOUND, REGIONS, TIMBER_TREES, timberWood, BUILDINGS, nearRoad, terrainContactHeight, waterSurfaceAt, staticVolumeAt, terrainMeshHeight, treeGround, landholdingRegionAt, wrapDelta } from './terrain.js';
 import { BUILD_MODULES, CAMP_REGIONS, MARKET_REGIONS, CAMP_RADIUS, ATTACHMENTS, HEIGHT_STEP, MAX_HEIGHT_STEPS, MAX_FLOOR_LIFT, bedOnFloor, chestOnFloor } from './living-build-state.js';
 import { LIVING_SITES } from './living-sites.js';
 import { STORY_SITES, storyLandParcels } from './story-sites.js';
@@ -144,7 +144,7 @@ function protectedPlot(p,r,region,restoring){
     BUILDINGS.some(b=>inRectangle(p,b,b.w,b.d,2+r)) || inRectangle(p,paddies,paddies.w,paddies.d,r);
 }
 export function clearRaisedTread(world,site,t,state){
-  const p=localPoint(site,t.x,t.z),r=Math.hypot(t.w,t.d)/2,region=REGIONS[regionAt(p.x,p.z)];
+  const p=localPoint(site,t.x,t.z),r=Math.hypot(t.w,t.d)/2,region=REGIONS[landholdingRegionAt(p.x,p.z)];
   if(Math.abs(p.x)+r>=BOUND || Math.abs(p.z)+r>=BOUND || nearRoad(p.x,p.z,r+3.5) ||
      !CAMP_REGIONS.includes(region.id) || protectedPlot(p,r,region,state?.restoringBuild) || portReserved(p.x,p.z) ||
      reservedScenery(p.x,p.z) || routeBlocked(state,p,r))return false;
@@ -153,7 +153,7 @@ export function clearRaisedTread(world,site,t,state){
     !nearbyTrees(p,r+2).some(t=>buildDistance(p,t)<=r+Math.min(2,t.h*.19) && !world.felledTrees.includes(timberId(t)));
 }
 function packageGroundSurvey(world,p,state,shape){
-  const region=REGIONS[regionAt(p.x,p.z)],r=shape.radius;
+  const region=REGIONS[landholdingRegionAt(p.x,p.z)],r=shape.radius;
   if(onIseSacredGround(p.x,p.z,r))return failure('神域では建てられません。');
   if(['peach','ryugu'].includes(region.id) && !localVisible(world,region.id,region.id))
     return failure('この土地ではまだ普請の許しを得ていません。');
@@ -228,7 +228,7 @@ function packageGroundSurvey(world,p,state,shape){
 export function groundSurvey(world,kind,p,state,legacyFoundation,packageShape) {
   if(packageShape)return packageGroundSurvey(world,p,state,packageShape);
   const def=frameBounds(BUILD_MODULES[kind==='floor'?'hut':kind],p), r=.5*Math.hypot(def.width,def.depth);
-  const region=REGIONS[regionAt(p.x,p.z)];
+  const region=REGIONS[landholdingRegionAt(p.x,p.z)];
   if(!state?.restoringBuild && (regionalSiteOverlap(p.x,p.z,r,world) || world.plots?.some(plot=>buildDistance(plot,p)<r+1.7)))return failure('市の店先や畑、職人の仕事場を空けてください。');
   if(['peach','ryugu'].includes(region.id) && !localVisible(world,region.id,region.id))return failure('この土地ではまだ普請の許しを得ていません。');
   if(region.id==='ryugu'&&!ryuguWorkShore(p.x,p.z,r))return failure('普請は許しを受けた浜の乾いた土地で行います。');

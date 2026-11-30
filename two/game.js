@@ -1,5 +1,5 @@
 import { ISE_ARRIVAL } from './ise-shrine-layout.js';
-import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateFormerIse } from './ise-landscape.js';
+import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
 import {houseDoorPassage,doorwayStep} from './house-door-passage.js';
 import {missingEquipment} from './p5-equipment.js';
 import {syncBuildTerrain} from './living-build.js';
@@ -44,7 +44,7 @@ import { makeScrollResidents, updateScrollResident } from './scroll-encounters.j
 import { SCROLL_FAUNA, makeScrollFauna, moveScrollFauna } from './scroll-fauna.js';
 import { SEA_SPECIES, retiredSeaIds, makeRyuguResidents, updateRyuguResident } from './ryugu-residents.js';
 import { RYUGU, PALACE_BED, palacePoint, palaceInteriorAt, boardingHeightAt } from './ryugu-layout.js';
-import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
+import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, landholdingRegionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
 
 import { POUNDING, POUNDING_CREW } from './festival.js';
 import { relocateTodaijiPosition } from './terrain.js';
@@ -1528,7 +1528,7 @@ function openGame(snapshot) {
     const atWorkShore=region.id==='ryugu' && !player.inWater && ryuguWorkShore(player.x,player.z) && localVisible(state.livingWorld,'ryugu','ryugu');
     const offshore = region.id === 'ryugu' && !atWorkShore && !inPalace && (player.diveDepth < 1 || player.y > terrainHeight(region.x,region.z) + 8);
     state.region = offshore ? '竜宮沖' : otowa && kiyomizuClearing(player.x,player.z) ? KIYOMIZU.name : region.name;
-    const here=offshore?'offshore':region.id;
+    const here=offshore?'offshore':region.id==='ise'?REGIONS[landholdingRegionAt(player.x,player.z)].id:region.id;
     if(state.holdingsRegion!==here)exchangeRegion(state.livingWorld,state.holdingsRegion,here);
     state.holdingsRegion=here;
     state.regionId = region.id;
@@ -1745,13 +1745,15 @@ function openGame(snapshot) {
       const [x,z]=relocateTodaijiPosition(t.x,t.z),[homeX,homeZ]=relocateTodaijiPosition(t.homeX,t.homeZ);
       t={...t,x,z,homeX,homeZ};
     }
-    if(data.version===16){
-      visitor=restoreTokowakaVoyageTraveller(visitor,data.time);
-      const [x,z]=relocateFormerIse(visitor.x,visitor.z);
-      if(x!==visitor.x || z!==visitor.z){
-        visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
-      }
-      const [tx,tz]=relocateFormerIse(t.x,t.z),[homeX,homeZ]=relocateFormerIse(t.homeX,t.homeZ);
+    if(data.version===17){
+      const passenger=restoreTokowakaVoyageTraveller(visitor,data.time,data.version);
+      const dry=(x,z)=>groundHeight(x,z)>waterSurfaceAt(x,z);
+      if(passenger===visitor){
+        const [x,z]=relocateExpandedIse(visitor.x,visitor.z,dry);
+        if(x!==visitor.x || z!==visitor.z)
+          visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
+      }else visitor=passenger;
+      const [tx,tz]=relocateExpandedIse(t.x,t.z,dry),[homeX,homeZ]=relocateExpandedIse(t.homeX,t.homeZ,dry);
       t={...t,x:tx,z:tz,homeX,homeZ};
     }
     if(inIseSanctum(visitor.x,visitor.z,.35)){

@@ -123,11 +123,9 @@ function riverPosition(skiff,time){
 }
 export function merchantPosition(index,time) {
   if(index>=2)return riverPosition(RIVER_SKIFFS[index-2],time);
-  const a=time*(index===0?.021:.009)+index*1.75;
+  const a=time*.021+index*1.75;
   const z=(index===0?159:210)+(index===0?83:117)*sin(a);
-  // The morning shore bends east where the new approach leaves the cove.
-  // Turn farther out before reaching that shelf and give the longer loop more time.
-  const coast=index===0?coastX(z):eastCoastX(z)+112*ramp(204,244,z)+47*ramp(245,329,z);
+  const coast=index===0?coastX(z):eastCoastX(z);
   return {x:coast+(index===0?-1:1)*(23+12*cos(a)),z};
 }
 export function merchantPose(index,time){

@@ -294,7 +294,7 @@ test('passengers on the former Todaiji fairways resume at the same spot aboard b
   }
 });
 
-test('passengers on the original Ise coastline reach the same deck position after the eastern cape grows',()=>{
+test('passengers on the original Ise coastline stay on the same deck after the shore is restored',()=>{
   // Both deck soundings are from the b41fa09 sailing timetable.
   const previous=[
     {ship:4,time:369.6,x:716.9061407242331,y:3.6284461053830968,z:781.7659985599663,heading:-.024387956848510695},
@@ -309,5 +309,35 @@ test('passengers on the original Ise coastline reach the same deck position afte
     assert.ok(Math.hypot(hit.u-.77,hit.v-5.21)<1e-6);
     assert.ok(Math.abs(moved.y-pose.y-DECK_Y)<1e-6);
     assert.ok(Math.abs(Math.sin(moved.heading-pose.yaw-.27))<1e-6);
+  }
+});
+
+test('passengers saved off the wider eastern cape resume on the original fairway',()=>{
+  // Deck and hold locations sampled from the enlarged coast in 1f535d2.
+  const previous=[
+    {ship:4,time:372,u:.77,v:5.21,floor:DECK_Y,x:1186.2161677697018,y:3.5221881339816146,
+      z:785.1928150523229,heading:.4104614973852518},
+    {ship:5,time:804.4,u:0,v:-6.8,floor:HOLD_Y,x:1269.3313464868224,y:.6796541868195043,
+      z:806.8456037460352,heading:-2.7882975097748854},
+  ];
+  for(const {ship,time,u,v,floor,...position} of previous){
+    const player={...position,h:0,mode:'normal',diveDepth:0};
+    const moved=restoreTokowakaVoyageTraveller(player,time,17);
+    const voyage=createVoyage(time),pose=voyage.poses[ship];
+    const hit=voyage.sample(moved.x,moved.z,moved.y);
+    assert.equal(hit.pose.ship.id,pose.ship.id);
+    assert.ok(Math.hypot(hit.u-u,hit.v-v)<1e-6);
+    assert.ok(Math.abs(moved.y-pose.y-floor)<1e-6);
+    assert.ok(Math.abs(Math.sin(moved.heading-pose.yaw-.27))<1e-6);
+    const saved=createGame().save();
+    saved.version=17;
+    saved.time=time;
+    Object.assign(saved.player,player,{grounded:true});
+    const game=createGame(saved),rider=game.state.player;
+    assert.ok(game.restored);
+    assert.equal(rider.vessel.id,pose.ship.id);
+    assert.ok(Math.hypot(rider.vessel.u-u,rider.vessel.v-v)<1e-6);
+    const reopened=createGame(game.save()).state.player;
+    assert.ok(Math.hypot(reopened.x-rider.x,reopened.y-rider.y,reopened.z-rider.z)<1e-6);
   }
 });

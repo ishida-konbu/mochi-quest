@@ -6,9 +6,11 @@ import { fellTree } from '../two/living-build.js';
 import { surveySite } from '../two/living-build-land.js';
 import { timberId } from '../two/living-build-trees.js';
 import { ISE_BRIDGE, ISE_RENEWAL, ISE_RIVER, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
+import { forestGeometry } from '../two/forest-mesh.js';
+import { ISE_BRIDGE_TORII, iseBridgeToriiPoint } from '../two/ise-bridge-torii-layout.js';
 import { ISE_COURT, ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
 import { DAIBUTSU, daibutsuPoint } from '../two/pilgrimage-layout.js';
-import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
+import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, overheadHeight, staticVolumeAt, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
 import { originalTodaijiPoint, todaijiPoint } from '../two/todaiji-geography.js';
 
 test('the original cape and the Great Buddha hall share the rotated survey',()=>{
@@ -43,6 +45,9 @@ test('the eighteenth atlas entry leads to a dry shrine and a bridge over a swimm
   assert.ok(ROADS.some(road=>road!==roads[0] && road.points.some(([x,z])=>x===startX && z===startZ)));
   const templeRoad=ROADS.find(road=>road.id==='temple-road');
   assert.ok(approach.every(([x,z])=>templeRoad.points.every(([u,v])=>Math.hypot(x-u,z-v)>60)));
+  const regions=approach.map(([x,z])=>REGIONS[regionAt(x,z)].id);
+  assert.deepEqual([...new Set(regions)],['dawn','ise']);
+  assert.ok(approach.every(([x,z])=>REGIONS[regionAt(x+4,z)].id!=='todaiji'));
   const [endX,endZ]=approach.at(-1);
   assert.deepEqual([endX,endZ],[place.x,place.z]);
   let xOnRoad=startX,zOnRoad=startZ,feet=groundHeight(startX,startZ);
@@ -58,8 +63,16 @@ test('the eighteenth atlas entry leads to a dry shrine and a bridge over a swimm
       assert.ok(feet>waterSurfaceAt(step.x,step.z,0,feet),'wet approach at '+[nx,nz]);
     }
   }
-  const giants=TREES.filter(tree=>tree.kind==='cedar' && tree.h>=100 && REGIONS[regionAt(tree.x,tree.z)].id==='ise');
-  assert.ok(giants.length>=100 && giants.every(tree=>tree.h<=120));
+  const giants=TREES.filter(tree=>tree.kind==='cedar' && tree.h>=50 && REGIONS[regionAt(tree.x,tree.z)].id==='ise');
+  assert.ok(giants.length>=100 && giants.every(tree=>tree.h<=60));
+  for(const form of new Set(giants.map(tree=>tree.form))){
+    let branch=0,minimum=Infinity;
+    forestGeometry(form,false,false,(points,radii)=>{
+      if(branch++)points.forEach((point,i)=>{minimum=Math.min(minimum,point.y-radii[i]);});
+    });
+    const shortest=Math.min(...giants.filter(tree=>tree.form===form).map(tree=>tree.h));
+    assert.ok(minimum*shortest>=2.9);
+  }
   const {x,z,length}=ISE_BRIDGE;
   for(let u=x-length/2+.4;u<x+length/2;u+=.5){
     const deck=groundHeight(u,z);
@@ -107,22 +120,22 @@ test('the far bank limits transformations, timber harvesting and building',()=>{
   p.mode='habutae';
   game.step(1/60);
   assert.equal(p.mode,'normal');
-  const cedar=TREES.find(t=>t.h>100 && onIseSacredGround(t.x,t.z));
+  const cedar=TREES.find(t=>t.h>50 && onIseSacredGround(t.x,t.z));
   assert.equal(fellTree(game.state.livingWorld,timberId(cedar)).ok,false);
   assert.equal(surveySite(game.state.livingWorld,'camp',{...here,yaw:0}).ok,false);
 });
 
-test('a version 16 save from the old shrine court resumes at the new public entrance',()=>{
+test('a version 17 save from the expanded shrine resumes at the restored public entrance',()=>{
   const game=createGame(),save=game.save();
-  save.version=16;
-  Object.assign(save.player,{x:533,z:637,y:12,mode:'dango'});
+  save.version=17;
+  Object.assign(save.player,{x:833,z:837,y:12,mode:'dango'});
   const reopened=createGame(save);
   assert.equal(reopened.restored,true);
   const p=reopened.state.player;
   assert.equal(inIseSanctum(p.x,p.z),false);
   assert.equal(onIseSacredGround(p.x,p.z),true);
   assert.equal(p.mode,'normal');
-  assert.deepEqual([p.x,p.z],[811.349364905389,849.5]);
+  assert.deepEqual([p.x,p.z],[511.34936490538905,649.5]);
 });
 
 test('the adjacent renewal site matches the court dimensions and has a reachable atlas mark',()=>{
@@ -136,7 +149,18 @@ test('the adjacent renewal site matches the court dimensions and has a reachable
   for(const u of [-ISE_COURT.width/2,0,ISE_COURT.width/2])
     for(const v of [-ISE_COURT.depth/2,0,ISE_COURT.depth/2]){
       const p=iseShrinePoint(47+u,ISE_COURT.z+v);
-      assert.equal(terrainHeight(p.x,p.z),12);
-      assert.equal(canOccupy(p.x,p.z,12),true);
+      const y=groundHeight(p.x,p.z);
+      assert.ok(y>waterSurfaceAt(p.x,p.z));
+      assert.equal(canOccupy(p.x,p.z,y+.03),true);
     }
+});
+
+test('the landward torii opens the approach to walkers and Saimochi’s ox cart',()=>{
+  const gate=ISE_BRIDGE_TORII;
+  const floor=groundHeight(gate.x,gate.z);
+  assert.ok(gate.x<ISE_BRIDGE.x-ISE_BRIDGE.length/2 && gate.z===ISE_BRIDGE.z);
+  assert.ok(gate.opening>6 && overheadHeight(gate.x,gate.z,floor)-floor>5.5);
+  assert.equal(staticVolumeAt(gate.x,gate.z,floor+.03,1.4,4),false);
+  const post=iseBridgeToriiPoint(gate.opening/2+gate.radius);
+  assert.equal(staticVolumeAt(post.x,post.z,groundHeight(post.x,post.z)+.08),true);
 });
