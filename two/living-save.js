@@ -7,14 +7,15 @@ import { DAY_MINUTES, INITIAL_WORLD_MINUTE } from './world-clock.js';
 import { createRegionalLedger, validRegionalLedger } from './p5-ledger.js';
 
 import { createLessonsState, validLessonsState } from './p5-lessons.js';
-import { validFarming } from './p5-farming.js';
+import { farmGroundClear, validFarming } from './p5-farming.js';
 import { validTrade } from './p5-trade.js';
 import {createMakingState,validMakingState} from './p5-build-account.js';
 import {migrateRoofOrnaments} from './p55-roof-socket-migration.js';
 import { REGIONS, landholdingRegionAt, nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
-import { expandedIseShore, ISE_ROAD } from './ise-landscape.js';
+import { expandedIseShore, ISE_FOREST_LANTERNS, ISE_ROAD } from './ise-landscape.js';
 import { todaijiYaw } from './todaiji-geography.js';
-import { resurveyRelocatedBuilds } from './living-build.js';
+import { resurveyRelocatedBuilds, withBuildTerrain } from './living-build.js';
+import { touches } from './p5-build-survey.js';
 export const JOURNEY_VERSION = 18;
 function regionalState(){
   return {...createRegionalLedger(),...createMakingState(),timberChoice:false,...createLessonsState(),nextPlotId:1,plots:[],seeds:{},seedGifts:{}};
@@ -28,6 +29,8 @@ export function createLivingWorld(worldMinute = INITIAL_WORLD_MINUTE) {
 function validProvisions(world) {
   return Number.isSafeInteger(world.revision) && world.revision >= 0 &&
     Number.isFinite(world.worldMinute) && world.worldMinute >= 0 && world.worldMinute < Number.MAX_SAFE_INTEGER / 2 &&
+    (world.saimochiAzukiVisit===undefined || Number.isSafeInteger(world.saimochiAzukiVisit) &&
+      world.saimochiAzukiVisit>=0 && world.saimochiAzukiVisit<=Math.floor(world.worldMinute/DAY_MINUTES)) &&
     validHoldings(world) && validCraftState(world);
 }
 
@@ -80,17 +83,34 @@ function existingPlotAt(world,plot,x,z) {
   const candidate={...plot,x,y,z};
   return validFarming({...world,plots:[candidate]}) ? candidate : null;
 }
-function relocateRoadsidePlot(world,plot) {
-  for(const distance of [3,4.5,6,9,12,18]){
+function relocateRoadsidePlot(world,plot,distances=[3,4.5,6,9,12,18],fits=()=>true) {
+  for(const distance of distances){
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6;
       const x=Math.round((plot.x+distance*Math.cos(a))*2)/2;
       const z=Math.round((plot.z+distance*Math.sin(a))*2)/2;
       const candidate=existingPlotAt(world,plot,x,z);
-      if(candidate)return candidate;
+      if(candidate && fits(candidate))return candidate;
     }
   }
   return plot;
+}
+
+function forestLanternOverlaps(plot) {
+  const bed={x:plot.x,z:plot.z,yaw:0};
+  return ISE_FOREST_LANTERNS.some(lamp=>touches(bed,2.4,2.4,lamp,.64*lamp.scale,.60*lamp.scale,0));
+}
+function recoverForestPlots(world) {
+  if(!world.plots.some(forestLanternOverlaps))return;
+  withBuildTerrain(world,()=>{
+    for(const [i,plot] of world.plots.entries()){
+      if(!forestLanternOverlaps(plot))continue;
+      const camp=world.structures.find(s=>s.id===plot.campId);
+      world.plots[i]=relocateRoadsidePlot(world,plot,[1,1.5,2,2.5,3,4.5,6,9,12,18],p=>
+        (!camp || Math.hypot(p.x-camp.x,p.z-camp.z)<24) && !forestLanternOverlaps(p) &&
+        farmGroundClear(p.x,p.z,p.y,p.crop));
+    }
+  });
 }
 
 function coastCandidates(origin,region) {
@@ -177,6 +197,7 @@ export function readLivingWorld(version, record, state) {
   const relocated=previousSurvey ? relocateSurvey(world) : new Set();
   if(!validLivingRecord(world) || version===17 && !recoverExpandedCoast(world,state) || !validFarming(world))return null;
   if(relocated.size && !resurveyRelocatedBuilds(world,relocated,state))return null;
+  recoverForestPlots(world);
   world.treeReadyAt??={};
   // Old journeys kept only the stump ID. Give each one a full day, and
   // persist its due time so subsequent loads do not restart the grace period.

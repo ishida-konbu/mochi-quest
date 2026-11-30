@@ -25,6 +25,13 @@ export function getSeed(world,region,id,player){
   world.wallet-=cost;world.seeds[id]=(world.seeds[id]??0)+1;world.seedGifts[id]=true;
   return ok(crop.name+'の種を一袋受け取りました。');
 }
+export function farmGroundClear(x,z,y,id){
+  for(const u of [-1.2,0,1.2])for(const v of [-1.2,0,1.2]){
+    const h=terrainContactHeight(x+u,z+v);
+    if(Math.abs(h-y)>(rice(id)?.32:.48)||h-waterSurfaceAt(x+u,z+v,0,h)<.18||staticVolumeAt(x+u,z+v,h+.04,.46,1.65))return false;
+  }
+  return true;
+}
 export function farmSurvey(world,player,id){
   const c=CROPS[id],region=REGIONS[landholdingRegionAt(player.x,player.z)].id;
   if(!c?.regions.includes(region)||!canTrade(world,region)||!player.grounded||player.inWater||player.mount||player.vessel||player.skiff||player.activity)return fail('適した景の地面に降りてください。');
@@ -35,11 +42,7 @@ export function farmSurvey(world,player,id){
   const x=Math.round(player.x*2)/2,z=Math.round(player.z*2)/2,y=terrainContactHeight(x,z);
   if(regionalSiteOverlap(x,z,1.5,world)||nearRoad(x,z,2)||world.structures.some(s=>{const def=BUILD_MODULES[s.kind];return def&&touches({x,z,yaw:0},2.4,2.4,s,def.width,def.depth,.35);})||world.plots.some(p=>dist(p,{x,z})<3.45))
     return fail('仕事台や道を空け、別の空き地へ移動してください。');
-  for(const u of [-1.2,0,1.2])for(const v of [-1.2,0,1.2]){
-    const h=terrainContactHeight(x+u,z+v);
-    if(Math.abs(h-y)>(rice(id)?.32:.48)||h-waterSurfaceAt(x+u,z+v,0,h)<.18||staticVolumeAt(x+u,z+v,h+.04,.46,1.65))
-      return fail('水ぎわ・急な斜面・建物を避け、平らな土地を選んでください。');
-  }
+  if(!farmGroundClear(x,z,y,id))return fail('水ぎわ・急な斜面・建物を避け、平らな土地を選んでください。');
   return {ok:true,x,z,y,region,campId:camp?.id??null,irrigated:rice(id)&&region==='terraces'&&dist(site,player)<28};
 }
 export function plant(world,player,id){

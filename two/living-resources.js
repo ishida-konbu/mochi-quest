@@ -68,6 +68,17 @@ function fits(living,id,amount) {
   return (living.inventory[id] ?? 0)+amount<=RESOURCES[id].limit;
 }
 
+export function receiveSaimochiAzuki(living,visitId) {
+  if(!natural(visitId))return {ok:false,reason:'参拝の一行が着いたときに、小豆を分けてもらえます。'};
+  if((living.saimochiAzukiVisit??-1)>=visitId)
+    return {ok:false,reason:'「今日の小豆はお渡ししました。また次の参拝でお会いしましょう。」'};
+  const {amount}=RESOURCES.azuki;
+  if(!fits(living,'azuki',amount))return {ok:false,reason:'「素材袋がいっぱいのようですね。空きができたらまたどうぞ。」'};
+  living.inventory.azuki=(living.inventory.azuki??0)+amount;
+  living.saimochiAzukiVisit=visitId;
+  return {ok:true,message:'「よく煮て漉すと、なめらかなこし餡になりますよ。」小豆'+amount+'gを受け取った。'};
+}
+
 // The morning delivery is shared by all visits to a particular shop.
 // A dated receipt is sufficient even after a long journey or overnight rest.
 const supplyDay = minute => Math.floor((minute + 1080) / 1440);

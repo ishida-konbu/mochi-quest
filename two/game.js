@@ -1,5 +1,6 @@
 import { ISE_ARRIVAL } from './ise-shrine-layout.js';
-import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
+import { saimochiPose } from './saimochi-pilgrimage.js';
+import { ISE_FOREST_LANTERNS, clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
 import {houseDoorPassage,doorwayStep} from './house-door-passage.js';
 import {missingEquipment} from './p5-equipment.js';
 import {syncBuildTerrain} from './living-build.js';
@@ -13,7 +14,7 @@ import {privateTubFit,occupiedBath,privateWaterPose,nearbyInstallation,startPriv
 import { collectBasket } from './p5-trade.js';
 import { exchangeRegion } from './p5-ledger.js';
 import { LIVING_SITES, livingSiteDistance } from './living-sites.js';
-import { deliveryReward, gatherResource } from './living-resources.js';
+import { deliveryReward, gatherResource, receiveSaimochiAzuki } from './living-resources.js';
 import { createStoryCollisions } from './story-collisions.js';
 import { createNotebook } from './mochiyori-progress.js';
 import { onSuzuriLand,okaFront } from './suzuri-basin-plan.js';
@@ -494,6 +495,17 @@ function openGame(snapshot) {
     if (player.mount === 'turtle') return chopping??{target:turtle,label:'カメから降りる',action:'dismount',distance:0};
     if (passengerBoat) return chopping??{target:passengerBoat,label:'小舟から降りる',action:'dismount',distance:0};
     let best=null;
+    if(!player.mount && !player.inWater && gap(ISE_ARRIVAL)<42){
+      const {cart,attendants,chests}=saimochiPose(player.worldMinute);
+      for(const {role,x,y,z} of attendants){
+        const chest=chests.find(load=>load.id===role && load.serving);
+        if(!chest)continue;
+        const distance=gap({x,z});
+        if(distance>3.25 || Math.abs(y-player.y)>1.6 || best && best.distance<=distance)continue;
+        const label=role==='refreshments'?'五十鈴餅とほうじ茶をいただく':'お供から小豆を分けてもらう';
+        best={target:{saimochiService:role,visitId:cart.visitId,x,z},label,action:'interact',distance};
+      }
+    }
     if (!player.mount) {
       for (const boat of SKIFFS) {
         const pose=skiffPose(boat,state.time);
@@ -636,6 +648,11 @@ function openGame(snapshot) {
       case 'chaya':
         player.hp=player.mp=MAX_VITAL;
         message('お茶を飲みほして、体力とモッチポイントが全回復！');
+        break;
+      case 'isuzu':
+        player.hp=Math.min(MAX_VITAL,player.hp+20);
+        player.mp=Math.min(MAX_VITAL,player.mp+24);
+        message('なめらかなこし餡の甘みのあとに、ほうじ茶の香ばしさが残った。');
         break;
       case 'tea':
         player.mp = Math.min(MAX_VITAL,player.mp+32);
@@ -817,6 +834,18 @@ function openGame(snapshot) {
     if (passengerBoat || player.mount) return dismount();
     if (!found) return false;
     const target = found.target;
+    if(target.saimochiService==='refreshments'){
+      player.heading=Math.atan2(wrapDelta(target.x-player.x),wrapDelta(target.z-player.z));
+      beginActivity('isuzu',4.6);
+      message('「宮の五十鈴餅です。やわらかいお餅とこし餡を、香ばしいほうじ茶とどうぞ。」');
+      return true;
+    }
+    if(target.saimochiService==='beans'){
+      const result=receiveSaimochiAzuki(state.livingWorld,target.visitId);
+      message(result.message||result.reason);
+      if(result.ok){sound('pickup');emit('livingChanged',{});}
+      return result.ok;
+    }
     if(target.installation){
       const {record,kind}=target.installation;
       if(target.installation.missing?.length){emit('living',{section:'making'});return true;}
@@ -1693,7 +1722,7 @@ function openGame(snapshot) {
         !finite(p.vx,-MAX_TRAVEL_SPEED,MAX_TRAVEL_SPEED) || !finite(p.vz,-MAX_TRAVEL_SPEED,MAX_TRAVEL_SPEED) || !finite(p.vy,-135,27) ||
         !finite(p.speed,0,MAX_TRAVEL_SPEED) || !finite(p.heading,-Math.PI,Math.PI) || typeof p.grounded!=='boolean' ||
         !finite(p.hp,0,100) || !finite(p.mp,0,100) || !Object.hasOwn(MODE_COST,p.mode) ||
-        ![null,'turtle','bike'].includes(p.mount) || ![null,'fall','sleep','bath','read','drink','eat','tsukimi','tea','mitarashi','chaya'].includes(p.activity) ||
+        ![null,'turtle','bike'].includes(p.mount) || ![null,'fall','sleep','bath','read','drink','eat','tsukimi','tea','mitarashi','chaya','isuzu'].includes(p.activity) ||
         !finite(p.activityTime,0,6) || !p.buffs || !Object.keys(BUFF_TIME).every(k=>finite(p.buffs[k],0,BUFF_TIME[k])) ||
         ![p.stretch,p.invulnerable,p.throwTime].every(n=>finite(n,0,3)) ||
         !Array.isArray(data.items) || !validItemCounts.includes(data.items.length) || !data.items.every(n=>finite(n,0,65)) ||
@@ -1759,6 +1788,12 @@ function openGame(snapshot) {
     if(inIseSanctum(visitor.x,visitor.z,.35)){
       const {x,z}=ISE_ARRIVAL;
       visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
+    }
+    if(ISE_FOREST_LANTERNS.some(q=>Math.hypot(visitor.x-q.x,visitor.z-q.z)<1.8) &&
+       staticVolumeAt(visitor.x,visitor.z,visitor.y,.62,1.65)){
+      const [left,right]=ISE_FOREST_LANTERNS,x=(left.x+right.x)/2,z=(left.z+right.z)/2;
+      visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
+      if(visitor.mount==='turtle')t={...t,x,z};
     }
     if(inIseSanctum(t.x,t.z,.95) || inIseSanctum(t.homeX,t.homeZ,.95)){
       const {x,z}=ISE_ARRIVAL;

@@ -5,12 +5,12 @@ import { createGame } from '../two/game.js';
 import { fellTree } from '../two/living-build.js';
 import { surveySite } from '../two/living-build-land.js';
 import { timberId } from '../two/living-build-trees.js';
-import { ISE_BRIDGE, ISE_RENEWAL, ISE_RIVER, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
+import { ISE_BRIDGE, ISE_FOREST_LANTERNS, ISE_RENEWAL, ISE_RIVER, onIseRenewalPlot, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
 import { forestGeometry } from '../two/forest-mesh.js';
 import { ISE_BRIDGE_TORII, iseBridgeToriiPoint } from '../two/ise-bridge-torii-layout.js';
 import { ISE_COURT, ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
 import { DAIBUTSU, daibutsuPoint } from '../two/pilgrimage-layout.js';
-import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, overheadHeight, staticVolumeAt, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
+import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, overheadHeight, staticVolumeAt, terrainContactHeight, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
 import { originalTodaijiPoint, todaijiPoint } from '../two/todaiji-geography.js';
 
 test('the original cape and the Great Buddha hall share the rotated survey',()=>{
@@ -145,17 +145,49 @@ test('the adjacent renewal site matches the court dimensions and has a reachable
   assert.equal(site.name,'式年遷宮の跡');
   assert.equal(site.region,'ise');
   assert.deepEqual({x:site.x,z:site.z},ISE_RENEWAL);
-  assert.deepEqual(ISE_RENEWAL,iseShrinePoint(47,ISE_COURT.z));
-  for(const u of [-ISE_COURT.width/2,0,ISE_COURT.width/2])
-    for(const v of [-ISE_COURT.depth/2,0,ISE_COURT.depth/2]){
-      const p=iseShrinePoint(47+u,ISE_COURT.z+v);
-      const y=groundHeight(p.x,p.z);
-      assert.ok(y>waterSurfaceAt(p.x,p.z));
-      assert.equal(canOccupy(p.x,p.z,y+.03),true);
-    }
+  assert.deepEqual(ISE_RENEWAL,iseShrinePoint(-47,ISE_COURT.z));
+  const level=terrainContactHeight(ISE_SHRINE.x,ISE_SHRINE.z);
+  for(let i=0;i<=14;i++)for(let j=0;j<=12;j++){
+    const u=ISE_COURT.width*(i/14-.5),v=ISE_COURT.depth*(j/12-.5);
+    const p=iseShrinePoint(-47+u,ISE_COURT.z+v);
+    const y=groundHeight(p.x,p.z);
+    assert.ok(Math.abs(y-level)<1e-8,'the whole stone plot is level');
+    assert.ok(y>waterSurfaceAt(p.x,p.z));
+    assert.equal(canOccupy(p.x,p.z,y+.03),true);
+  }
+  assert.ok(TREES.every(t=>!onIseRenewalPlot(t.x,t.z,4)));
 });
 
-test('the landward torii opens the approach to walkers and Saimochi’s ox cart',()=>{
+test('the tall cedars clear visible soil under their lower branches on the slopes',()=>{
+  const giants=TREES.filter(t=>t.kind==='cedar' && t.h>=50 && REGIONS[regionAt(t.x,t.z)].id==='ise');
+  const forms=new Map([...new Set(giants.map(t=>t.form))].map(form=>[form,forestGeometry(form).getAttribute('position')]));
+  for(const t of giants){
+    const turn=t.seed*2.39996323+(t.yawOffset??0), c=Math.cos(turn)*t.h, s=Math.sin(turn)*t.h;
+    const vertices=forms.get(t.form);
+    for(let i=0;i<vertices.count;i++){
+      const u=vertices.getX(i), y=vertices.getY(i), v=vertices.getZ(i);
+      if(y>.61 || Math.hypot(u,v)<.061)continue;
+      const ground=terrainContactHeight(t.x+u*c+v*s,t.z-u*s+v*c);
+      assert.ok(t.ground+y*t.h-ground>=2.95,'low branch of cedar '+t.seed);
+    }
+  }
+});
+
+test('two large stone lanterns flank the road before the forest entrance without blocking it',()=>{
+  assert.equal(ISE_FOREST_LANTERNS.length,2);
+  const [a,b]=ISE_FOREST_LANTERNS;
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+  assert.ok(ROADS.find(r=>r.id==='ise-approach').points.some(p=>Math.hypot(x-p[0],z-p[1])<.05));
+  assert.equal(REGIONS[regionAt(x,z)].id,'dawn');
+  assert.equal(REGIONS[regionAt(303,517)].id,'ise');
+  assert.equal(canOccupy(x,z,groundHeight(x,z)+.04,1.5,3.4),true);
+  for(const q of [a,b]){
+    assert.ok(q.scale>=1.6);
+    assert.equal(staticVolumeAt(q.x,q.z,terrainContactHeight(q.x,q.z)+.05),true);
+  }
+});
+
+test('the landward torii leaves the bridge approach open to the walking procession',()=>{
   const gate=ISE_BRIDGE_TORII;
   const floor=groundHeight(gate.x,gate.z);
   assert.ok(gate.x<ISE_BRIDGE.x-ISE_BRIDGE.length/2 && gate.z===ISE_BRIDGE.z);

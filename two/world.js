@@ -33,7 +33,7 @@ import { createIseRiver } from './ise-river.js';
 import { createIseRenewal } from './ise-renewal.js';
 import { createIseMist } from './ise-mist.js';
 import { createSaimochiPilgrimage } from './saimochi-art.js';
-import { ISE_ROAD, onIseBridge } from './ise-landscape.js';
+import { ISE_FOREST_LANTERNS, ISE_ROAD, onIseBridge } from './ise-landscape.js';
 import { todaijiPose } from './todaiji-geography.js';
 import { ISE_SHRINE } from './ise-shrine-layout.js';
 import { dressPilgrimage, pilgrimageLife } from './pilgrimage.js';
@@ -1946,6 +1946,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const water = makeWater(scene, art, atmosphere.panorama, atmosphere.winterWash);
   const painter = new Painter(landGroup, paper, art);
   painter.lamps=createLampCollection(painter);
+  for(const q of ISE_FOREST_LANTERNS)painter.lamps.stoneLantern(q.x,terrainContactHeight(q.x,q.z),q.z,q.yaw,q.scale);
   yield;
   for (const [i, g] of GATES.entries()) gate(painter, g, i);
   for (const b of BRIDGES) bridge(painter, b);

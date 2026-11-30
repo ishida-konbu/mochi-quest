@@ -69,7 +69,41 @@ export function traveller(parent,noble){
   },'旅装と手回り品').material=scrollPigment();
   return root;
 }
-export function carriageBody(closed=true) {
+function paintMisuCabin(b) {
+  for(const side of [-1,1]) {
+    b.box(side*.93,1.63,-.53,.09,.45,2.17,pine);
+    for(const z of [-1.58,.53]) b.box(side*.93,2.09,z,.086,1.48,.086,lacquer);
+    // Rolled misu blinds frame both side windows and leave a view of the passenger.
+    for(let i=0;i<4;i++) {
+      b.box(side*.95,2.78-i*.039,-.52,.065,.033,2.15,i%2?straw:'#c9ae7d');
+    }
+    for(const z of [-1.34,.31]) b.box(side*.98,2.43,z,.045,.54,.24,'#8f634a');
+    b.box(side*.91,2.80,-.54,.11,.095,2.58,gold);
+  }
+  for(let i=-6;i<=6;i++) {
+    const u=i/6, height=2.99-.18*u*u;
+    b.box(u*1.14,height,-.54,.194,.105,2.81,'#50584e',[0,0,-.25*u]);
+  }
+  for(const z of [-1.97,.90]) b.stroke([[-1.16,2.80,z],[-.55,2.96,z],[0,3.02,z],[.55,2.96,z],[1.16,2.80,z]],.052,lacquer);
+  for(const side of [-1,1]){
+    b.stroke([[side*1.22,2.923,-2.05],[side*1.18,2.834,-1.56],[side*1.16,2.792,-.53],
+      [side*1.18,2.834,.51],[side*1.22,2.923,.97]],.061,lacquer);
+    b.stroke([[side*1.22,2.948,-2.05],[side*1.18,2.861,-1.56],[side*1.16,2.825,-.53],
+      [side*1.18,2.861,.51],[side*1.22,2.948,.97]],.018,gold);
+  }
+  for(let j=0;j<12;j++){
+    const z=-1.87+j*.237;
+    b.stroke([[-1.10,2.85,z],[-.62,2.98,z],[0,3.049,z],[.62,2.98,z],[1.10,2.85,z]],.013,
+      j%3?'#6c7164':'#858773');
+  }
+  for(const z of [-1.8,.761]){
+    b.ball(0,3.12,z,.071,.099,.079,gold);
+    b.ball(0,3.21,z,.046,.079,.048,lacquer);
+  }
+  courtCurtains(b);
+}
+
+export function carriageBody(closed=true,paintCabin=paintMisuCabin) {
   const root=new THREE.Group();
   const oxZ=OX_HITCH;
   // The yoke and strap follow the ox; the rear shaft sockets belong to the wagon.
@@ -80,36 +114,8 @@ export function carriageBody(closed=true) {
     b.box(0,1.36,-.56,1.88,.12,2.47,straw);
     for(const side of [-1,1]) {
       b.rod([side*.87,1.13,-1.95],shaftTip(side),.065,'#766342');
-      b.box(side*.93,1.63,-.53,.09,.45,2.17,pine);
-      for(const z of [-1.58,.53]) b.box(side*.93,2.09,z,.086,1.48,.086,lacquer);
-      // Rolled misu blinds frame both side windows and leave a view of the passenger.
-      for(let i=0;i<4;i++) {
-        b.box(side*.95,2.78-i*.039,-.52,.065,.033,2.15,i%2?straw:'#c9ae7d');
-      }
-      for(const z of [-1.34,.31]) b.box(side*.98,2.43,z,.045,.54,.24,'#8f634a');
-      b.box(side*.91,2.80,-.54,.11,.095,2.58,gold);
     }
-    for(let i=-6;i<=6;i++) {
-      const u=i/6, height=2.99-.18*u*u;
-      b.box(u*1.14,height,-.54,.194,.105,2.81,'#50584e',[0,0,-.25*u]);
-    }
-    for(const z of [-1.97,.90]) b.stroke([[-1.16,2.80,z],[-.55,2.96,z],[0,3.02,z],[.55,2.96,z],[1.16,2.80,z]],.052,lacquer);
-    for(const side of [-1,1]){
-      b.stroke([[side*1.22,2.923,-2.05],[side*1.18,2.834,-1.56],[side*1.16,2.792,-.53],
-        [side*1.18,2.834,.51],[side*1.22,2.923,.97]],.061,lacquer);
-      b.stroke([[side*1.22,2.948,-2.05],[side*1.18,2.861,-1.56],[side*1.16,2.825,-.53],
-        [side*1.18,2.861,.51],[side*1.22,2.948,.97]],.018,gold);
-    }
-    for(let j=0;j<12;j++){
-      const z=-1.87+j*.237;
-      b.stroke([[-1.10,2.85,z],[-.62,2.98,z],[0,3.049,z],[.62,2.98,z],[1.10,2.85,z]],.013,
-        j%3?'#6c7164':'#858773');
-    }
-    for(const z of [-1.8,.761]){
-      b.ball(0,3.12,z,.071,.099,.079,gold);
-      b.ball(0,3.21,z,.046,.079,.048,lacquer);
-    }
-    courtCurtains(b);
+    paintCabin(b);
     b.box(0,1.46,-.12,1.03,.12,1.04,'#a37657');
     const bow=[[-.40,1.625,.365],[-.21,1.86,.375],[0,1.895,.38],[.21,1.86,.375],[.40,1.625,.365]];
     b.stroke([shaftTip(-1),...bow.map(onOx),shaftTip(1)],.0375*OX_SCALE,'#80674d');

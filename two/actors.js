@@ -33,6 +33,7 @@ import { seatedFeet } from './bath-gestures.js';
 import { makeRiceModel, poseRice, placeRiceGrip, reachRiceGrip, gripChayaServing, gripRinsingLadle } from './mochi-model.js';
 import { createDangoBrush } from './dango-brush.js';
 import { isGroundedDango } from './dango-roll.js';
+import { paintIsuzuMochi } from './isuzu-mochi-art.js';
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -220,6 +221,7 @@ function dot(ctx, x, y, rx, ry, fill, angle = 0) {
 }
 
 function servingPose(p) {
+  if(p.activity==='isuzu')return p.activityTime>2.15?'isuzu':'hojicha';
   return p.activity==='chaya' ? (p.activityTime>2.15?'mitarashi':'tea') : p.activity;
 }
 export function getExpression(p, time = 0) {
@@ -228,9 +230,9 @@ export function getExpression(p, time = 0) {
   if (p.activity === 'sleep') return 'sleepy';
   if (p.activity === 'bath') return 'bath';
   const serving=servingPose(p);
-  if (p.activity === 'read' || serving === 'tea') return 'joy';
+  if (p.activity === 'read' || serving === 'tea' || serving === 'hojicha') return 'joy';
   if (p.activity === 'drink') return 'blush';
-  if (p.activity === 'eat' || p.activity === 'tsukimi' || serving === 'mitarashi') return 'eating';
+  if (p.activity === 'eat' || p.activity === 'tsukimi' || serving === 'mitarashi' || serving === 'isuzu') return 'eating';
   if (!p.grounded && p.airStretch > 0) return 'joy';
   if (p.throwTime > 0) return 'calling';
   if (p.mount && p.speed > 0.25) return 'joy';
@@ -1583,14 +1585,14 @@ function gaitHero(h, p, t, dt, state) {
     h.wingParts[i].rotation.y = -s*1.03*(bath?.kettle?boarding:0);
     h.wingParts[i].rotation.z = s * (0.24 + Math.sin(t * (p.grounded ? 5 : 13)) * 0.47*(1-(bath?.recline || 0)));
   }
-  for (const key of ['read', 'drink', 'eat', 'tsukimi','tea','mitarashi']) {
-    const item = h.held[key];
+  for (const [key,item] of Object.entries(h.held)) {
     item.visible = sit === key;
     if (item.visible) {
-      if (key==='tsukimi' || key==='mitarashi') {
+      const cup=key==='tea'||key==='hojicha';
+      if (key==='tsukimi' || key==='mitarashi' || key==='isuzu') {
         const bite=.5+.5*Math.sin(t*3.7);
         item.position.set(.34-.15*bite,.66+.37*bite,.91-.13*bite);
-      } else if (key === 'drink' || key === 'tea') {
+      } else if (key === 'drink' || cup) {
         const sip = 0.5 + 0.5 * Math.sin(t * 4.3);
         item.position.set(0.203 - 0.068 * sip, 0.733 + 0.095 * sip, 0.879 - 0.035 * sip);
         item.rotation.set(-0.20 - sip * 0.57, 0, -0.12 - sip * 0.07);
@@ -1603,9 +1605,9 @@ function gaitHero(h, p, t, dt, state) {
         item.position.set(0, 0.45, 1.085);
         item.rotation.x = 0.12;
       }
-      if(p.activity==='chaya'){
+      if(p.activity==='chaya' || p.activity==='isuzu'){
         if(key==='mitarashi')item.rotation.z=1.02;
-        gripChayaServing(h.rice,item,key==='tea');
+        gripChayaServing(h.rice,item,cup,key==='isuzu');
       }else if(key==='mitarashi')item.rotation.z=0;
     }
   }
@@ -1884,6 +1886,13 @@ export function createActors(scene, renderer, stageRoutePaint) {
       b.ball(0,.051,0,.135,.01,.135,'#879542');
       b.loop(0,-.15,0,.073,.073,.011,'#697769');
     })),
+    hojicha: model('held-roasted-tea', parent=>batch(parent,b=>{
+      b.rod([0,-.15,0],[0,.052,0],.088,'#a79981',.151);
+      b.loop(0,.055,0,.151,.151,.009,'#e0c7a6');
+      b.ball(0,.048,0,.135,.010,.135,'#9d5b32');
+      b.loop(0,-.15,0,.073,.073,.011,'#715648');
+    })),
+    isuzu: model('held-isuzu-mochi',parent=>batch(parent,b=>paintIsuzuMochi(b,0,-.045,0,.94))),
     mitarashi: model('held-mitarashi',parent=>batch(parent,b=>{
       b.rod([-.17,-.19,0],[.14,.16,0],.011,'#bd975f');
       for(let i=0;i<3;i++){
@@ -1897,6 +1906,7 @@ export function createActors(scene, renderer, stageRoutePaint) {
     eat: model('held-ramen', (parent) => ramen(parent, false)),
   };
   h.held.tea.add(createSteam([steamSource('tea',0,.055,0)],steamClock));
+  h.held.hojicha.add(createSteam([steamSource('tea',0,.055,0)],steamClock));
   h.held.mitarashi.add(createSteam([steamSource('food',.026,.11,0,{rx:.053,rz:.035,height:.34,width:.082,count:2})],steamClock));
   h.held.eat.add(createSteam([steamSource('food',0,.278,0)],steamClock));
   h.spoon = model('ramen-spoon', ramenSpoon);

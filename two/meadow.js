@@ -1,4 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
+import { ISE_RENEWAL, onIseRenewalPlot } from './ise-landscape.js';
+import { ISE_COURT, ISE_HALLS, ISE_SHRINE } from './ise-shrine-layout.js';
 import { prunePlantBatch } from './homestead-groundcover.js';
 import { BOUND, wrapDelta } from './terrain.js';
 import { HERB_ATLAS_SIDE } from './meadow-herbs.js';
@@ -23,6 +25,21 @@ function leafFans() {
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setIndex(indices);
   return g;
+}
+
+function renewalCover(x,z) {
+  if(!onIseRenewalPlot(x,z,.65))return 1;
+  const dx=x-ISE_RENEWAL.x,dz=z-ISE_RENEWAL.z;
+  const c=Math.cos(ISE_SHRINE.yaw),s=Math.sin(ISE_SHRINE.yaw);
+  const u=dx*c-dz*s,v=dx*s+dz*c;
+  function stoneRow(u,v,width,depth){
+    const w=width/2,d=depth/2,a=Math.abs(u),b=Math.abs(v);
+    return a<w+.65 && b<d+.65 && (a>w-.92 || b>d-.92);
+  }
+  if(stoneRow(u,v,ISE_COURT.width,ISE_COURT.depth) ||
+    ISE_HALLS.some(h=>stoneRow(u-h.x,v-h.z+ISE_COURT.z,h.width+1,h.depth+1.54)))return 0;
+  // Keep occasional low tufts on the bare earth between the stone rows.
+  return Math.sin(x*13.17+z*47.3)>.32 ? .34 : 0;
 }
 
 export function createMeadow(scene,objects,coarse,residents) {
@@ -69,10 +86,13 @@ export function createMeadow(scene,objects,coarse,residents) {
     const canonical=v=>((v%MEADOW_TILES)+MEADOW_TILES)%MEADOW_TILES;
     const ci=canonical(i),cj=canonical(j),x0=ci*MEADOW_TILE-BOUND,z0=cj*MEADOW_TILE-BOUND;
     const positions=[],habits=[],tints=[];let low=Infinity,high=-Infinity;
-    const count=visitMeadowTile(ci,cj,clearings,(x,y,z,w,h,angle,plate,shade,hue)=>{
-      positions.push(x-x0,y,z-z0);habits.push(w,h,angle,plate);tints.push(shade,hue);
-      low=Math.min(low,y);high=Math.max(high,y+h);
+    visitMeadowTile(ci,cj,clearings,(x,y,z,w,h,angle,plate,shade,hue)=>{
+      const cover=renewalCover(x,z);
+      if(!cover)return;
+      positions.push(x-x0,y,z-z0);habits.push(w*cover,h*cover,angle,plate);tints.push(shade,hue);
+      low=Math.min(low,y);high=Math.max(high,y+h*cover);
     });
+    const count=positions.length/3;
     if(!count)return null;
     const g=new THREE.InstancedBufferGeometry();
     // Each tile owns its attributes so retiring it also releases the GPU buffers.

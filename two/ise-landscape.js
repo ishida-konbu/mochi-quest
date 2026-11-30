@@ -9,7 +9,16 @@ function smooth(a,b,x) {
 export const ISE_NAME='常若の餅宮';
 export const ISE_PRAYER=iseShrinePoint(0,13.1);
 export const ISE_CARRIAGE_STOP=iseShrinePoint(0,38);
-export const ISE_RENEWAL=iseShrinePoint(47,ISE_COURT.z);
+const renewalOffset=-47;
+export const ISE_RENEWAL=iseShrinePoint(renewalOffset,ISE_COURT.z);
+function renewalEdge(x,z,pad=0) {
+  const [u,v]=iseShrineLocal(x,z);
+  return hypot(max(0,abs(u-renewalOffset)-ISE_COURT.width/2-pad),
+    max(0,abs(v-ISE_COURT.z)-ISE_COURT.depth/2-pad));
+}
+export function onIseRenewalPlot(x,z,pad=0) {
+  return hypot(x-ISE_RENEWAL.x,z-ISE_RENEWAL.z)<23+pad*1.5 && renewalEdge(x,z,pad)===0;
+}
 const lobes=[[336,586,154,121],[487,625,176,125],[546,614,130,106]];
 export function iseShore(x,z) {
   if(x<210 || x>740 || z<428 || z>820)return -Infinity;
@@ -39,6 +48,13 @@ export const ISE_ROAD = {id:'ise-approach',destination:ISE_NAME,origin:'初日�
   [ISE_BRIDGE.x-23,657],[ISE_BRIDGE.x-11,657],[bridgeEnd,657],
   [492,657],[ISE_CARRIAGE_STOP.x,ISE_CARRIAGE_STOP.z],[505,653],[ISE_ARRIVAL.x,ISE_ARRIVAL.z],
 ]};
+
+// Both pedestals fit inside the verge already reserved from construction.
+const lanternYaw=.356;
+export const ISE_FOREST_LANTERNS=[-1,1].map(side=>({
+  x:299.921875+side*4.20*cos(lanternYaw),z:508.7578125-side*4.20*sin(lanternYaw),
+  yaw:lanternYaw,scale:1.65,
+}));
 
 export function iseWaterAt(x,z) {
   if(z<=ISE_RIVER.head || z>=ISE_RIVER.mouth || x<431 || x>520)return -Infinity;
@@ -103,7 +119,15 @@ export function iseTerrain(x,z,native,shore) {
     const bank=smooth(7,10,distance);
     y+=(ISE_DECK-y)*ramp*bank*(1-smooth(3,13,abs(z-657)));
   }
-  return approachGrade(x,z,y);
+  y=approachGrade(x,z,y);
+  if(hypot(x-ISE_RENEWAL.x,z-ISE_RENEWAL.z)<55){
+    // Allow a full terrain cell around the rotated rectangle before the
+    // slope resumes so the stone rows touch the same plane at every corner.
+    const edge=renewalEdge(x,z,3.6);
+    const feather=(1-smooth(0,27,edge))*smooth(bridgeEnd+3,bridgeEnd+9,x)*smooth(3,13,shore);
+    y+=(12-y)*feather;
+  }
+  return y;
 }
 
 // The precinct is a vertical exclusion area, irrespective of height or mode.

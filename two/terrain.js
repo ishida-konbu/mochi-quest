@@ -30,7 +30,7 @@ import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plan
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
 import { iseBridgeToriiSolids } from './ise-bridge-torii-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RENEWAL, ISE_ROAD, inIseSanctum, onIseBridge, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseShrineLocal, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_FOREST_LANTERNS, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -40,6 +40,7 @@ import { FERRY_CURTAIN, ferryCurtainPoint } from './festival.js';
 import { CEDAR_GROVES, CLIFF_PINES, PEACH_TREES, GATE_PEACH, INARI_ROUTE, nearPeachTrunk, pilgrimageHeight, pilgrimageSolids } from './pilgrimage-layout.js';
 import { TRADE_ROADS, freightRoadEarthwork } from './trade-routes.js';
 import { STREET_BEATS } from './street-watch-layout.js';
+import { forestGeometry } from './forest-mesh.js';
 import { forestForm, TREE_FAMILIES, TREE_FORMS_PER_FAMILY } from './forest-forms.js';
 import { roomPlan, pagodaPlan, roofForm, roofProfile, houseRoof, roofSkinDepth, roofWallContacts } from './architecture.js';
 // Coordinates and dimensions are metres. Positive Z is south.
@@ -1393,15 +1394,20 @@ const rotatedTrees=TODAIJI_TREES.map(([timberX,timberZ,h,kind,seed,form,woodland
   return {x,z,timberX,timberZ,h,kind:TODAIJI_TREE_KINDS[kind],seed,form:form??undefined,
     woodland:woodland?'temple-pass':undefined,yawOffset:todaijiYaw(0,timberX,timberZ)};
 });
+function nearIseLantern(x,z,pad) {
+  return ISE_FOREST_LANTERNS.some(lamp=>hypot(x-lamp.x,z-lamp.z)<pad);
+}
 function clearRoadTree(tree){
   const {x,z}=tree;
-  // Re-seat only trunks on the verge of the approach or tapered road join.
+  // Re-seat the trunks inside the new clearing without changing their timber IDs.
+  const range=onIseRenewalPlot(x,z,5)?48:14;
   let clear=false;
-  for(let r=2;!clear && r<=14;r++){
+  for(let r=2;!clear && r<=range;r++){
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6;
       const u=x+r*cos(a),v=z+r*sin(a);
       if(nearRoad(u,v,2.7) || shoreDistance(u,v)<10 || inHutYard(u,v) || reservedScenery(u,v) ||
+        onIseRenewalPlot(u,v,5) || nearIseLantern(u,v,2.65) ||
         rotatedTrees.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2) ||
         TREES.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2))continue;
       tree.timberX??=x;tree.timberZ??=z;
@@ -1409,43 +1415,69 @@ function clearRoadTree(tree){
     }
   }
 }
-for(const tree of TREES)if(nearIseApproach(tree.x,tree.z,2.7))clearRoadTree(tree);
-for(const tree of rotatedTrees)
-  if(nearIseApproach(tree.x,tree.z,2.7) || tree.form!==undefined && nearRoad(tree.x,tree.z,2.7))clearRoadTree(tree);
+for(const tree of TREES) {
+  const {x,z}=tree;
+  if(nearIseApproach(x,z,2.7) || onIseRenewalPlot(x,z,5) || nearIseLantern(x,z,2.65))clearRoadTree(tree);
+}
+for(const tree of rotatedTrees) {
+  const {x,z}=tree;
+  if(nearIseApproach(x,z,2.7) || onIseRenewalPlot(x,z,5) || nearIseLantern(x,z,2.65) ||
+    tree.form!==undefined && nearRoad(x,z,2.7))clearRoadTree(tree);
+}
 TREES.splice(TREES.findIndex(t=>t.form!==undefined),0,...rotatedTrees.filter(t=>t.form===undefined));
 TREES.push(...rotatedTrees.filter(t=>t.form!==undefined));
 for(let i=ROCKS.length-1;i>=0;i--){
   const {x,z,rx,rz}=ROCKS[i];
-  if(inReplantedSouth(x,z) || nearIseApproach(x,z,max(rx,rz)+1.1))ROCKS.splice(i,1);
+  if(inReplantedSouth(x,z) || nearIseApproach(x,z,max(rx,rz)+1.1) ||
+    onIseRenewalPlot(x,z,max(rx,rz)) || nearIseLantern(x,z,max(rx,rz)+1.35))ROCKS.splice(i,1);
 }
 for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
   const [x,z]=todaijiPoint(u,v);
-  if(!nearRoad(x,z,rx+1.1))ROCKS.push({x,z,rx,rz,h,yaw:todaijiYaw(yaw,u,v),stratum,tint});
+  if(!nearRoad(x,z,rx+1.1) && !onIseRenewalPlot(x,z,max(rx,rz)) && !nearIseLantern(x,z,max(rx,rz)+1.35))
+    ROCKS.push({x,z,rx,rz,h,yaw:todaijiYaw(yaw,u,v),stratum,tint});
 }
 const giantCedars=[];
-function cedarSite(x,z) {
-  const [u,v]=iseShrineLocal(x,z);
-  const fitsRenewal=Math.abs(u-47)>22 || Math.abs(v+2)>18;
-  return fitsRenewal && iseShore(x,z)>14 && terrainHeight(x,z)>4 &&
-    !nearIseApproach(x,z,9) && hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)>39 &&
-    (z<515 || z>780 || abs(x-iseRiverX(z))>iseRiverHalfWidth(z)+7) &&
-    giantCedars.every(t=>(x-t.x)**2+(z-t.z)**2>=14**2);
+const lowerCedarForms=new Map([8,10].map(form=>{
+  const mesh=forestGeometry(form), positions=mesh.getAttribute('position'), cells=new Map();
+  for(let i=0;i<positions.count;i++){
+    const u=positions.getX(i),y=positions.getY(i),v=positions.getZ(i);
+    if(y>.52 || hypot(u,v)<.061)continue;
+    const key=Math.round(u*55)*128+Math.round(v*55);
+    if(!cells.has(key) || cells.get(key)[1]>y)cells.set(key,[u,y,v]);
+  }
+  mesh.dispose();
+  return [form,[...cells.values()].sort((a,b)=>a[1]-b[1])];
+}));
+const cedarTurns=[0,Math.PI/3,-Math.PI/3,2*Math.PI/3,-2*Math.PI/3,Math.PI];
+function cedarSite(x,z,h,preferred,seed) {
+  if(onIseRenewalPlot(x,z,7) || iseShore(x,z)<=14 || terrainHeight(x,z)<=4 ||
+    nearIseApproach(x,z,9) || nearIseLantern(x,z,4.3) || hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)<=39 ||
+    z>=515 && z<=780 && abs(x-iseRiverX(z))<=iseRiverHalfWidth(z)+7 ||
+    giantCedars.some(t=>(x-t.x)**2+(z-t.z)**2<14**2))return null;
+  const ground=terrainContactHeight(x,z);
+  // Clearance from the ground at the trunk misses boughs reaching out onto
+  // a rising hillside. Test both the low wood and the leaf-bearing sprays
+  // against the visible ground across the entire lower crown.
+  for(const form of preferred===8?[8]:[preferred,8])for(const yawOffset of cedarTurns){
+    const angle=seed*2.39996323+yawOffset,c=cos(angle)*h,s=sin(angle)*h;
+    if(lowerCedarForms.get(form).every(([u,y,v])=>
+      ground+y*h-terrainContactHeight(x+u*c+v*s,z-u*s+v*c)>=3.25))
+      return {x,z,ground,form,yawOffset};
+  }
+  return null;
 }
 for(const [timberX,timberZ,h,formerForm,seed] of ISE_CEDAR_SURVEY){
-  let site=cedarSite(timberX,timberZ)?[timberX,timberZ]:null;
-  for(let r=3;!site && r<=96;r+=3){
+  const preferred=formerForm!==8 && h>=57 ? 10 : 8;
+  let site=cedarSite(timberX,timberZ,h,preferred,seed);
+  for(let r=3;!site && r<=102;r+=3){
     for(let i=0;i<24;i++){
       const angle=i*Math.PI/12+seed%37;
       const x=timberX+r*cos(angle),z=timberZ+r*sin(angle);
-      if(cedarSite(x,z)){site=[x,z];break;}
+      site=cedarSite(x,z,h,preferred,seed);
+      if(site)break;
     }
   }
-  if(site){
-    const [x,z]=site;
-    // The two open forms keep the lowest twigs clear of the lower bole.
-    const form=formerForm!==8 && h>=57 ? 10 : 8;
-    giantCedars.push({x,z,timberX,timberZ,h,kind:'cedar',form,seed,ground:terrainContactHeight(x,z)});
-  }
+  if(site)giantCedars.push({...site,timberX,timberZ,h,kind:'cedar',seed});
 }
 TREES.push(...giantCedars);
 const forestFootings=new WeakMap();
@@ -1651,6 +1683,10 @@ gateSolids(terrainHeight,putSolid);
 pilgrimageSolids(terrainHeight,putSolid);
 iseShrineSolids(putSolid,terrainHeight);
 iseBridgeToriiSolids(putSolid,terrainContactHeight);
+for(const {x,z,yaw,scale} of ISE_FOREST_LANTERNS){
+  const base=terrainContactHeight(x,z);
+  putSolid(x,z,.32*scale,.30*scale,yaw,base+2.58*scale,'wall',false,0,base-.12);
+}
 for(const side of [-1,1])putSolid(ISE_BRIDGE.x,ISE_BRIDGE.z+side*(ISE_BRIDGE.width/2-.11),
   .11,ISE_BRIDGE.length/2,ISE_BRIDGE.yaw,ISE_DECK+1.13,'wall',false,0,ISE_DECK-.08);
 kiyomizuSolids(terrainHeight,putSolid);

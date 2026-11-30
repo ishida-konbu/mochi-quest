@@ -321,7 +321,7 @@ export function reachRiceGrip(r,side,marker,reach){
 }
 
 // Seat the prop against the moving palm, including the rice skin's soft stretch.
-export function gripChayaServing(r,item,cup){
+export function gripChayaServing(r,item,cup,cake=false){
   r.teaGrip ??= {sample:palmSamples(r.body,r.hands[1]),palm:new T.Vector3(),back:new T.Vector3()};
   const {sample,palm,back}=r.teaGrip;
   r.model.parent.updateWorldMatrix(true,false);
@@ -331,7 +331,7 @@ export function gripChayaServing(r,item,cup){
   palm.lerp(back,.5);
   item.parent.worldToLocal(r.body.localToWorld(palm));
   // The cup rests on its foot in the mitt. The skewer is held by the bare end.
-  back.set(cup?.075:-.14,cup?-.15:-.17,cup?-.035:0);
+  back.set(cup?.075:cake?-.055:-.14,cup?-.15:cake?-.045:-.17,cup?-.035:0);
   item.position.copy(palm).sub(back.multiply(item.scale).applyQuaternion(item.quaternion));
 }
 
@@ -616,7 +616,7 @@ export function poseRice(r,p,t,dt,mood,bath,carryGohei=true) {
       hand.position.z+=.17;
       hand.rotateX(-.16);
     }
-    if (p.activity==='chaya') {
+    if (p.activity==='chaya' || p.activity==='isuzu') {
       foot.position.z+=.13;
       foot.rotateX(-.26);
       if(i===1){

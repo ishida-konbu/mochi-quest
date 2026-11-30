@@ -6,6 +6,7 @@ import { SAVE_KEY, LEGACY_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY, decodeJou
 import { BASIC_RECIPE, craftRecipe } from '../two/living-craft.js';
 import { JOURNEY_VERSION } from '../two/living-save.js';
 import { timberTree } from '../two/living-build.js';
+import { farmGroundClear } from '../two/p5-farming.js';
 import { nearIseApproach, relocateTodaijiPosition, terrainContactHeight, waterDepth } from '../two/terrain.js';
 import { todaijiYaw } from '../two/todaiji-geography.js';
 
@@ -196,4 +197,27 @@ test('resting at a built camp settles a distant staffed region once and preserve
     assert.equal(world.wallet,purse+4*price);
     assert.equal(collectSales(world,shelf.id).ok,false);
   } finally {syncBuildTerrain(null);}
+});
+
+
+test('a v18 yuzu plot under the new forest lantern reopens on nearby clear ground', () => {
+  const snapshot=createGame().save();
+  snapshot.version=18;
+  // The campsite and field were placed through the 433f965 build and farm surveys.
+  const camp={id:'build-1',kind:'camp',x:311.33962722695975,y:6.784854694845019,z:509.11478720302284,
+    yaw:0,terrain:'slope',regionId:'dawn',foundationWood:1};
+  const former={id:'p5.plot.1',crop:'yuzu',x:304,y:5.07572770723388,z:507.5,region:'dawn',campId:camp.id,
+    irrigated:false,planted:480,lastMinute:480,waterUntil:1920,growth:0,harvests:0};
+  Object.assign(snapshot.livingWorld,{structures:[camp],nextStructureId:2,plots:[former],nextPlotId:2});
+  const game=createGame(snapshot);
+  assert.ok(game.restored);
+  const {structures,plots:[moved]}=game.state.livingWorld;
+  assert.deepEqual(structures,[camp]);
+  assert.deepEqual({...moved,x:former.x,y:former.y,z:former.z},former);
+  const shift=Math.hypot(moved.x-former.x,moved.z-former.z);
+  assert.ok(shift>0 && shift<=3);
+  assert.ok(farmGroundClear(moved.x,moved.z,moved.y,moved.crop));
+  const roundTrip=createGame(game.save());
+  assert.ok(roundTrip.restored);
+  assert.deepEqual(roundTrip.state.livingWorld.plots,[moved]);
 });

@@ -4,35 +4,31 @@ import { carriageBody } from './travelling-merchants.js';
 import { harnessBeast } from './otsu-travellers.js';
 import { scrollPigment } from './kyo-scrollwork.js';
 import { paintedSilk, townPortrait } from './emaki-costume.js';
-import { workingHabit, townHeadwear, townHand } from './heian-dress.js';
+import { workingHabit, townHand } from './heian-dress.js';
 import { dressedRiceFace } from './mochi-model.js';
 import { OX_SCALE } from './scroll-fauna.js';
 import { OX_HITCH, carriageGroundHeight, carriagePose } from './traveller-positions.js';
 import { groundHeight, terrainHeight, wrapDelta } from './terrain.js';
 import { SAIMOCHI_SEAT, SAIMOCHI_TIMES, saimochiCarriagePose, saimochiPose } from './saimochi-pilgrimage.js';
+import { SAIMOCHI_SCALE, paintSaimochiCabin, paintSaimochiHair, paintFoldingFan, saimochiRobes } from './saimochi-regalia.js';
+import { saimochiAttendant, saimochiChest } from './saimochi-retinue-art.js';
 
 const { abs, atan, cos, hypot, max, min, sin }=Math;
 function group(parent,name,x=0,y=0,z=0){
   const model=new THREE.Group();
   model.name=name;model.position.set(x,y,z);parent?.add(model);return model;
 }
-function pilgrimFigure(){
+export function saimochiFigure(){
   const root=group(null,'斎餅');
   const hips=group(root,'装束の腰',0,.31,0);
   const torso=group(hips,'装束',0,-.31,0);
-  const {body,sleeves}=workingHabit(0);
-  const cloth=paintedSilk(),coat=new THREE.Mesh(body,cloth);coat.castShadow=coat.receiveShadow=true;torso.add(coat);
-  const neck=group(torso,'首',0,1.16,0),crown=group(neck,'旅笠と黒髪',0,-1.16,0);
+  const {sleeves}=workingHabit(0);
+  const cloth=paintedSilk(),coat=new THREE.Mesh(saimochiRobes(),cloth);coat.castShadow=coat.receiveShadow=true;torso.add(coat);
+  const neck=group(torso,'首',0,1.16,0),crown=group(neck,'長い黒髪と金の髪飾り',0,-1.16,0);
   const face=dressedRiceFace(0,0,townPortrait(0));
   face.scale.set(.423,.352,.347);face.position.set(0,.768,-.011);crown.add(face);
-  paint(crown,b=>{
-    townHeadwear(b,0);
-    for(const side of [-1,1]){
-      b.stroke([[side*.43,1.574,.185],[side*.423,1.43,.235],[side*.328,1.324,.297],
-        [side*.214,1.281,.283]],.0095,'#ba7563',16);
-      b.stroke([[side*.24,1.296,.282],[side*.217,1.245,.272],[side*.244,1.207,.253]],.012,'#ac685d',11);
-    }
-  },'淡紅の紐を結んだ旅笠').material=scrollPigment();
+  paint(crown,paintSaimochiHair,'額の金飾りと長い髪').material=scrollPigment();
+  let fan;
   const arms=[],feet=[];
   for(const [i,side] of [-1,1].entries()){
     const arm=group(torso,'斎餅の袂',side*.266,.854,-.027);
@@ -40,6 +36,10 @@ function pilgrimFigure(){
     sleeve.position.copy(arm.position).negate();sleeve.castShadow=sleeve.receiveShadow=true;arm.add(sleeve);
     const hand=paint(arm,b=>townHand(b,0,side),'袖口の手');
     hand.position.copy(sleeve.position);arms.push(arm);
+    if(side===1){
+      fan=paint(arm,paintFoldingFan,'檜扇',[.235,-.065,.376]);
+      fan.material=scrollPigment();
+    }
     const shoe=paint(root,b=>{
       b.box(0,.047,.028,.148,.05,.235,'#775441');
       for(const z of [-.05,.077])b.box(0,.021,z,.129,.042,.032,'#634e3d');
@@ -59,6 +59,8 @@ function pilgrimFigure(){
       const side=i===0?-1:1;
       arm.rotation.set(-.42*q.hands+.15*side*beat+(resting?.13:0),-side*.68*q.hands,0,'YXZ');
     });
+    fan.rotation.set(.46+.24*q.hands,0,-.88+.68*q.hands);
+    fan.visible=q.phase!=='dismount' && q.phase!=='board';
     feet.forEach((shoe,i)=>{
       const side=i===0?-1:1;
       shoe.visible=seated<.6;
@@ -85,26 +87,30 @@ function rearSteps(cart){
 
 export function createSaimochiPilgrimage(scene,stagePaint){
   const paintKey={};
+  const steamClock={value:0};
   let model;
   function build(){
     if(model)return model;
-    const cart=carriageBody(false);
+    const cart=carriageBody(false,paintSaimochiCabin);
     cart.name='斎餅の牛車';
     const wheels=cart.children.filter(part=>part.name==='車輪');
     const ox=harnessBeast(cart,'ox',OX_SCALE,OX_HITCH),steps=rearSteps(cart);
-    const pilgrim=pilgrimFigure();
-    model={cart,wheels,ox,steps,pilgrim};
+    const pilgrim=saimochiFigure();
+    const attendants=Array.from({length:8},(_,i)=>saimochiAttendant(i));
+    const chests=['refreshments','beans'].map(id=>saimochiChest(id,steamClock));
+    const roots=[cart,pilgrim.root,...attendants.map(a=>a.root),...chests.map(c=>c.root)];
+    model={cart,wheels,ox,steps,pilgrim,attendants,chests,roots};
     return model;
   }
   return (time,player)=>{
-    const q=saimochiCarriagePose(time),dx=wrapDelta(q.x-player.x),dz=wrapDelta(q.z-player.z);
+    const q=saimochiCarriagePose(player.worldMinute),dx=wrapDelta(q.x-player.x),dz=wrapDelta(q.z-player.z);
     const range=hypot(dx,dz),atShrine=q.phase>=SAIMOCHI_TIMES.arrive && q.phase<SAIMOCHI_TIMES.turnCart;
-    if(stagePaint && range<175)stagePaint(paintKey,range/175,()=>[build().cart,build().pilgrim.root]);
+    if(stagePaint && range<175)stagePaint(paintKey,range/175,()=>build().roots);
     if(range>=155){
-      if(model){model.cart.visible=false;model.pilgrim.root.visible=false;}
+      if(model)for(const root of model.roots)root.visible=false;
       return;
     }
-    const {cart,wheels,ox,steps,pilgrim}=build();
+    const {cart,wheels,ox,steps,pilgrim,attendants,chests}=build();
     if(!cart.parent)scene.add(cart);
     carriagePose(null,time,q);
     cart.visible=true;cart.position.set(player.x+dx,q.y,player.z+dz);
@@ -112,26 +118,46 @@ export function createSaimochiPilgrimage(scene,stagePaint){
     wheels.forEach(w=>w.rotation.x=q.travelled/.98);
     ox.pose(time,q.pace,q.travelled*3.44/OX_SCALE,carriageGroundHeight);
     steps.visible=atShrine;
-    // Fit the folded wooden steps to the exact parked frame above the gravel.
+    // Fit the unfolded steps to the shoulder where the carriage parks.
     if(atShrine){
       const rearX=q.x-3.5*sin(q.yaw),rearZ=q.z-3.5*cos(q.yaw);
       const floor=groundHeight(rearX,rearZ,terrainHeight(rearX,rearZ)+.2);
       steps.scale.y=max(.72,min(1.28,1+q.y-floor));
     }
-    const {person}=saimochiPose(time,q),actor=pilgrim.root;
+    const poses=saimochiPose(player.worldMinute,q),{person}=poses,actor=pilgrim.root;
+    steamClock.value=time;
     actor.visible=true;
     if(person.phase==='seated'){
       const seat=SAIMOCHI_SEAT;
       if(actor.parent!==cart)cart.add(actor);
       actor.position.set(seat.x,seat.y,seat.z);
       actor.rotation.set(0,seat.yaw,.022*cos(time*1.19)*q.pace);
-      actor.scale.setScalar(.72);
+      actor.scale.setScalar(SAIMOCHI_SCALE);
     }else{
       if(actor.parent!==scene)scene.add(actor);
       actor.position.set(player.x+wrapDelta(person.x-player.x),person.y,player.z+wrapDelta(person.z-player.z));
       actor.rotation.set(0,person.yaw,0);
-      actor.scale.setScalar(.94-.22*(person.seated??0));
+      actor.scale.setScalar(SAIMOCHI_SCALE);
     }
     pilgrim.setPose(person,time);
+    const place=(root,pose)=>{
+      if(!root.parent)scene.add(root);
+      root.visible=true;
+      root.position.set(player.x+wrapDelta(pose.x-player.x),pose.y,player.z+wrapDelta(pose.z-player.z));
+      root.rotation.y=pose.yaw;
+    };
+    for(const [i,attendant] of attendants.entries()){
+      const pose=poses.attendants[i];
+      place(attendant.root,pose);
+      attendant.setPose(pose,time,poses.chests.find(chest=>chest.id===(pose.chestId??pose.carrying)));
+    }
+    for(const [i,chest] of chests.entries()){
+      const pose=poses.chests[i];
+      place(chest.root,pose);
+      const open=THREE.MathUtils.smoothstep(q.phase,SAIMOCHI_TIMES.unload+2.4,SAIMOCHI_TIMES.prayer)
+        *(1-THREE.MathUtils.smoothstep(q.phase,SAIMOCHI_TIMES.load,SAIMOCHI_TIMES.walkBack-2.4));
+      chest.lid.rotation.x=-1.27*open;
+      chest.display.visible=pose.serving;
+    }
   };
 }
