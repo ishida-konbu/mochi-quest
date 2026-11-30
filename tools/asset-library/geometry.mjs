@@ -27,3 +27,20 @@ export function inspectSample(mesh){
   return {triangles:(g.index?.count??g.attributes.position.count)/3,vertices:g.attributes.position.count,
     boundsM:[box.min.toArray(),box.max.toArray()],finishIds,finishes:finishIds.map(i=>carpentryFinishes[i]??null)};
 }
+
+// Use the identical carpentry sample, replacing only its planar wood faces.
+// Keep end grain and the shared shader intact, even in the trial.
+export function createMaterialTrial(material){
+  const row={id:'finish:planedWood',name:'planedWood',kind:'finish',finishId:carpentryFinishes.indexOf('planedWood')};
+  const mesh=createSample(row),g=mesh.geometry;
+  const index=g.index.array,finish=g.attributes.finishId.array;
+  g.clearGroups();
+  let start=0,slot=finish[index[0]]===row.finishId?1:0;
+  for(let i=3;i<index.length;i+=3){
+    const next=finish[index[i]]===row.finishId?1:0;
+    if(next!==slot){g.addGroup(start,i-start,slot);start=i;slot=next;}
+  }
+  g.addGroup(start,index.length-start,slot);
+  mesh.material=[mesh.material,material];
+  return mesh;
+}

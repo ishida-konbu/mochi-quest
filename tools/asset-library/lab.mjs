@@ -1,6 +1,6 @@
 import * as T from '../../two/vendor/three.module.min.js';
 import { catalogue,search } from './catalog.mjs';
-import { createSample,inspectSample } from './geometry.mjs';
+import { createSample,inspectSample,createMaterialTrial } from './geometry.mjs';
 const byId=id=>document.getElementById(id);
 const status=message=>byId('status').textContent=message;
 const rows=catalogue().filter(r=>['finish','homestead'].includes(r.kind)||(r.kind==='regional'&&r.part!=='package'));
@@ -66,11 +66,13 @@ byId('compare').addEventListener('click',async()=>{
    for(const role of ['baseColor','normal','roughness'])next.push(await readTexture(byId(role).files[0],role==='baseColor'));
    if(request!==epoch){next.forEach(t=>t.dispose());return;}
    const material=new T.MeshStandardMaterial({map:next[0],normalMap:next[1],roughnessMap:next[2],roughness:1,metalness:0});
-   const geometry=new T.BoxGeometry(1.05,.16,.65,1,1,1);
    const width=byId('pilot').value==='hinoki_planks'?1.9:1.1;
-   for(const texture of next)texture.repeat.set(1.05/width,.65/width);
-   right.replace(new T.Mesh(geometry,material));release();owned=next;trialMaterial=material;
-   byId('trialmetrics').textContent='外部PBR試験片（形状比較用ではない） / '+byId('pilot').value+' / 元幅 '+width+'m / '+next.map(t=>t.image.width+'×'+t.image.height).join(', ')+' / 取得・権利・画風・性能未承認';
+   // The original writer projects UVs at .72m and .48m. Keep its mesh,
+   // compare only planedWood faces, and preserve the existing end grain.
+   for(const texture of next)texture.repeat.set(.72/width,.48/(width*texture.image.height/texture.image.width));
+   byId('query').value='finish:planedWood';fill();
+   right.replace(createMaterialTrial(material));release();owned=next;trialMaterial=material;
+   byId('trialmetrics').textContent='同一造形の側面PBR試験（木口は既存） / '+byId('pilot').value+' / 元幅 '+width+'m / '+next.map(t=>t.image.width+'×'+t.image.height).join(', ')+' / 取得・権利・画風・性能未承認';
    status('ローカル比較のみ。既存アセットは変更していません。');
  }catch(e){next.forEach(t=>t.dispose());if(request===epoch)status(e.message);}
 });

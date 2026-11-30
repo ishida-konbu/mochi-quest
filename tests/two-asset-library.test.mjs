@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { catalogue,search,materialMaps } from '../tools/asset-library/catalog.mjs';
-import { createSample,inspectSample } from '../tools/asset-library/geometry.mjs';
+import { createSample,inspectSample,createMaterialTrial } from '../tools/asset-library/geometry.mjs';
 import { selectMaps,verifyMap } from '../tools/asset-library/pilot.mjs';
 import { REGIONAL_MODULES } from '../two/p5-build-catalog.js';
 import { regionalGeometry } from '../two/p5-build-art.js';
@@ -40,4 +40,19 @@ test('bounded 1k intake selects GL normals and validates source bytes',()=>{
   assert.equal(verifyMap(bytes,maps[0]),createHash('sha256').update(bytes).digest('hex'));
   assert.throws(()=>verifyMap(Buffer.from([1]),maps[0]));
   assert.throws(()=>selectMaps({Diffuse:{'1k':{jpg:{...file,url:'https://other.example/a.jpg'}}}}));
+});
+
+test('material pilot preserves the identical geometry and isolates the planar wood faces',()=>{
+  const baseline=createSample(search(catalogue(),{id:'finish:planedWood'})[0]);
+  const trialMaterial={name:'fixture'},trial=createMaterialTrial(trialMaterial);
+  try{
+    assert.deepEqual(trial.geometry.attributes.position.array,baseline.geometry.attributes.position.array);
+    assert.deepEqual(trial.geometry.index.array,baseline.geometry.index.array);
+    assert.equal(trial.material[0],baseline.material);assert.equal(trial.material[1],trialMaterial);
+    const g=trial.geometry,ids=g.attributes.finishId.array,ix=g.index.array;
+    assert.equal(g.groups.reduce((n,group)=>n+group.count,0),ix.length);
+    assert.ok(g.groups.some(x=>x.materialIndex===0)&&g.groups.some(x=>x.materialIndex===1));
+    for(const group of g.groups)for(let j=group.start;j<group.start+group.count;j++)
+      assert.equal(ids[ix[j]]===carpentryFinishes.indexOf('planedWood'),group.materialIndex===1);
+  }finally{baseline.geometry.dispose();trial.geometry.dispose();}
 });
