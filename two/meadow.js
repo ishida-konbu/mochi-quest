@@ -5,19 +5,20 @@ import { ISE_COURT, ISE_HALLS, ISE_SHRINE } from './ise-shrine-layout.js';
 import { prunePlantBatch } from './homestead-groundcover.js';
 import { BOUND, wrapDelta } from './terrain.js';
 import { HERB_ATLAS_SIDE } from './meadow-herbs.js';
-import { MEADOW_TILE, MEADOW_TILES, meadowExclusions, visitMeadowTile } from './meadow-layout.js';
+import { MEADOW_TILE, MEADOW_TILES, meadowExclusions, meadowTileKey, visitMeadowTile } from './meadow-layout.js';
+import { ISE_SWARD_PATCHES, iseSwardDetail, visitIseSwardPatch } from './ise-sward-layout.js';
 
-function leafFans() {
+function leafFans(rows=3) {
   const points=[],uv=[],indices=[],normal=[];
   // Two bowed strips give the plant depth even when the camera looks down.
-  // A middle joint bends in the wind. Each clump uses eight triangles.
+  // Nearby blades have a bending joint. Distant pairs use four triangles.
   for (let k=0;k<2;k++) {
     const a=k*Math.PI*.47, c=Math.cos(a),s=Math.sin(a), base=points.length/3;
-    for (let row=0;row<3;row++) for (let col=0;col<2;col++) {
-      const v=row*.5, x=col-.5, depth=(k ? -.17 : .21)*v*v;
+    for (let row=0;row<rows;row++) for (let col=0;col<2;col++) {
+      const v=row/(rows-1), x=col-.5, depth=(k ? -.17 : .21)*v*v;
       points.push(x*c-depth*s,v,x*s+depth*c);normal.push(0,1,0);uv.push(col,v);
     }
-    for(let row=0;row<2;row++){
+    for(let row=0;row<rows-1;row++){
       const n=base+row*2;indices.push(n,n+1,n+2,n+1,n+3,n+2);
     }
   }
@@ -43,21 +44,18 @@ function renewalCover(x,z) {
   return Math.sin(x*13.17+z*47.3)>.32 ? .34 : 0;
 }
 
-export function createMeadow(scene,objects,coarse,residents) {
-  const clearings=meadowExclusions(objects,residents), shape=leafFans(), cache=new Map();
-  const time={value:0}, traveller={value:new THREE.Vector2()}, range=coarse?42:54;
-  const atlas=new THREE.TextureLoader().load(new URL('./assets/world/meadow-herbs.webp?v=2',import.meta.url).href);
-  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4;
+function meadowMaterial(atlas,time,traveller,band) {
   const material=new THREE.MeshLambertMaterial({map:atlas,alphaTest:.26,side:THREE.DoubleSide});
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{meadowTime:time,meadowTraveller:traveller});
-    shader.vertexShader='attribute vec3 planting; attribute vec4 habit; attribute vec2 tint; uniform float meadowTime; uniform vec2 meadowTraveller; varying vec3 vHerbTint;\n'+shader.vertexShader;
+    Object.assign(shader.uniforms,{meadowTime:time,meadowTraveller:traveller,meadowBand:band});
+    shader.vertexShader='attribute vec3 planting; attribute vec4 habit; attribute vec2 tint; uniform float meadowTime; uniform vec2 meadowTraveller; uniform vec4 meadowBand; varying vec3 vHerbTint;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       float plate=habit.w;
       const float side=${HERB_ATLAS_SIDE.toFixed(1)};
       vMapUv=(vec2(mod(plate,side),side-1.-floor(plate/side))+uv)/side;
       vec2 plot=modelMatrix[3].xz+planting.xz;
-      float lod=1.-smoothstep(${range-15}.,${range}.,length(plot-cameraPosition.xz));
+      float reach=length(plot-cameraPosition.xz);
+      float lod=smoothstep(meadowBand.x,meadowBand.y,reach)*(1.-smoothstep(meadowBand.z,meadowBand.w,reach));
       float age=tint.y;
       vHerbTint=mix(vec3(.93,1.,.9),vec3(1.35,1.07,.75),min(age*2.,1.));
       vHerbTint=mix(vHerbTint,vec3(1.40,1.41,1.40),smoothstep(.48,.96,age));
@@ -74,12 +72,82 @@ export function createMeadow(scene,objects,coarse,residents) {
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb *= vHerbTint;')
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));');
   };
+  return material;
+}
+
+function plantMesh(shape,material,positions,habits,tints,low,high,span,name){
+  const g=new THREE.InstancedBufferGeometry();
+  // Each patch owns its attributes so retiring it also releases the GPU buffers.
+  g.setIndex(shape.index.clone());
+  for(const [key,attr] of Object.entries(shape.attributes))g.setAttribute(key,attr.clone());
+  g.setAttribute('planting',new THREE.InstancedBufferAttribute(new Float32Array(positions),3));
+  g.setAttribute('habit',new THREE.InstancedBufferAttribute(new Float32Array(habits),4));
+  g.setAttribute('tint',new THREE.InstancedBufferAttribute(new Float32Array(tints),2));
+  g.instanceCount=positions.length/3;
+  g.boundingBox=new THREE.Box3(new THREE.Vector3(-1,low,-1),new THREE.Vector3(span+1,high,span+1));
+  g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere());
+  const mesh=new THREE.Mesh(g,material);
+  mesh.name=name;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
+  return mesh;
+}
+
+export function createMeadow(scene,objects,coarse,residents,quality=()=>undefined) {
+  const clearings=meadowExclusions(objects,residents),shape=leafFans(),swardShape=leafFans(2),cache=new Map();
+  const time={value:0},traveller={value:new THREE.Vector2()},range=coarse?42:54;
+  const atlas=new THREE.TextureLoader().load(new URL('./assets/world/meadow-herbs.webp?v=2',import.meta.url).href);
+  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4;
+  const material=meadowMaterial(atlas,time,traveller,{value:new THREE.Vector4(-2,-1,range-15,range)});
+  const swardBand={value:new THREE.Vector4(range-13,range+7,0,1)};
+  const swardMaterial=meadowMaterial(atlas,time,traveller,swardBand);
+  const swards=ISE_SWARD_PATCHES.map(patch=>({patch,mesh:undefined}));
+  const isCleared=(x,z,leafReach)=>onSaimochiServingPad(x,z,leafReach) ||
+    clearings.get(meadowTileKey(x,z))?.some(f=>f(x,z));
+  let swardQueue=[],swardQuality=null,swardDetail=iseSwardDetail(quality(),coarse);
+  function placeSward(mesh,x,z){
+    mesh.position.set(x,0,z);mesh.updateMatrix();
+  }
+  function prepareSwards(x,z){
+    swardQueue=[];
+    for(const sward of swards){
+      const {patch,mesh}=sward,radius=patch.size*.71;
+      const dx=wrapDelta(patch.x+patch.size*.5-x),dz=wrapDelta(patch.z+patch.size*.5-z);
+      const distance=dx*dx+dz*dz,visible=distance<(swardDetail.reach+radius+6)**2;
+      if(mesh){
+        mesh.visible=visible;
+        if(visible){
+          placeSward(mesh,x+dx-patch.size*.5,z+dz-patch.size*.5);
+          mesh.geometry.instanceCount=Math.ceil(mesh.userData.rootCount*swardDetail.density);
+        }
+      }else if(mesh!==null && visible){
+        swardQueue.push({sward,distance});
+      }
+    }
+    swardQueue.sort((a,b)=>b.distance-a.distance);
+  }
+  function makeSward(patch,x,z){
+    const plots=[],positions=[],habits=[],tints=[];
+    let low=Infinity,high=-Infinity;
+    visitIseSwardPatch(patch,isCleared,(...plot)=>plots.push(plot));
+    if(!plots.length)return null;
+    // Every quality keeps an evenly spread prefix of the same root positions.
+    plots.sort((a,b)=>a[9]-b[9]);
+    for(const [px,y,pz,w,h,angle,plate,shade,hue] of plots){
+      positions.push(px-patch.x,y,pz-patch.z);habits.push(w,h,angle,plate);tints.push(shade,hue);
+      low=Math.min(low,y);high=Math.max(high,y+h);
+    }
+    const mesh=plantMesh(swardShape,swardMaterial,positions,habits,tints,low,high,patch.size,'常若の餅宮の下草');
+    mesh.userData.rootCount=mesh.geometry.instanceCount;
+    mesh.geometry.instanceCount=Math.ceil(mesh.userData.rootCount*swardDetail.density);
+    placeSward(mesh,x+wrapDelta(patch.x-x),z+wrapDelta(patch.z-z));
+    trimTile(mesh,patch.size);scene.add(mesh);
+    return mesh;
+  }
   const empty=[];
   let clipped=empty;
-  function trimTile(m) {
+  function trimTile(m,span=MEADOW_TILE) {
     const x0=wrapDelta(m.position.x),z0=wrapDelta(m.position.z);
-    const near=clipped.filter(p=>Math.abs(p.x-x0-MEADOW_TILE/2)<MEADOW_TILE/2+4 &&
-      Math.abs(p.z-z0-MEADOW_TILE/2)<MEADOW_TILE/2+4);
+    const near=clipped.filter(p=>Math.abs(p.x-x0-span/2)<span/2+4 &&
+      Math.abs(p.z-z0-span/2)<span/2+4);
     if(!near.length && !m.userData.pruned?.size)return;
     prunePlantBatch(m.geometry.attributes.planting,0,x0,z0,m.userData.pruned??=new Map(),near,.42);
   }
@@ -93,20 +161,9 @@ export function createMeadow(scene,objects,coarse,residents) {
       positions.push(x-x0,y,z-z0);habits.push(w*cover,h*cover,angle,plate);tints.push(shade,hue);
       low=Math.min(low,y);high=Math.max(high,y+h*cover);
     });
-    const count=positions.length/3;
-    if(!count)return null;
-    const g=new THREE.InstancedBufferGeometry();
-    // Each tile owns its attributes so retiring it also releases the GPU buffers.
-    g.setIndex(shape.index.clone());
-    for (const [name,attr] of Object.entries(shape.attributes)) g.setAttribute(name,attr.clone());
-    g.setAttribute('planting',new THREE.InstancedBufferAttribute(new Float32Array(positions),3));
-    g.setAttribute('habit',new THREE.InstancedBufferAttribute(new Float32Array(habits),4));
-    g.setAttribute('tint',new THREE.InstancedBufferAttribute(new Float32Array(tints),2));
-    g.instanceCount=count;
-    g.boundingBox=new THREE.Box3(new THREE.Vector3(-1,low,-1),new THREE.Vector3(MEADOW_TILE+1,high,MEADOW_TILE+1));
-    g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const m=new THREE.Mesh(g,material);m.name='道端の草花';m.receiveShadow=true;
-    m.position.set(i*MEADOW_TILE-BOUND,0,j*MEADOW_TILE-BOUND);m.updateMatrix();m.matrixAutoUpdate=false;
+    if(!positions.length)return null;
+    const m=plantMesh(shape,material,positions,habits,tints,low,high,MEADOW_TILE,'道端の草花');
+    m.position.set(i*MEADOW_TILE-BOUND,0,j*MEADOW_TILE-BOUND);m.updateMatrix();
     trimTile(m);scene.add(m);return m;
   }
   let oldX=Infinity,oldZ=Infinity,pending=[];
@@ -116,9 +173,17 @@ export function createMeadow(scene,objects,coarse,residents) {
     if(plots!==clipped){
       clipped=plots;
       for(const m of cache.values())if(m)trimTile(m);
+      for(const {mesh,patch} of swards)if(mesh)trimTile(mesh,patch.size);
     }
     const x=camera.position.x,z=camera.position.z;
-    if(Math.abs(x-oldX)>4 || Math.abs(z-oldZ)>4){
+    const moved=Math.abs(x-oldX)>4 || Math.abs(z-oldZ)>4;
+    const currentQuality=quality(),qualityChanged=swardQuality!==currentQuality;
+    if(qualityChanged){
+      swardQuality=currentQuality;swardDetail=iseSwardDetail(currentQuality,coarse);
+      swardBand.value.z=swardDetail.reach-64;swardBand.value.w=swardDetail.reach;
+    }
+    if(moved || qualityChanged)prepareSwards(x,z);
+    if(moved){
       oldX=x;oldZ=z;
       const kept=new Set(),wanted=[];
       const limit=range+MEADOW_TILE*.72;
@@ -138,6 +203,10 @@ export function createMeadow(scene,objects,coarse,residents) {
     while(pending.length) {
       const t=pending.pop();cache.set(t.key,makeTile(t.i,t.j));
       if(performance.now()-start>2.5)break;
+    }
+    if(swardQueue.length && performance.now()-start<2.5){
+      const {sward}=swardQueue.pop();
+      sward.mesh=makeSward(sward.patch,x,z);
     }
   };
 }

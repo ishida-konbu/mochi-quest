@@ -41,6 +41,29 @@ export const iseRiverHalfWidth = z => (6.4+1.28*cos(z*.045)+3.15*smooth(735,765,
 export const iseRiverLevel = z => WATER_Y + 9.7*(1-smooth(520,773,z));
 export const ISE_BRIDGE = {x:iseRiverX(657),z:657, width:5.3, length:22, yaw:Math.PI/2 };
 export const ISE_DECK = iseRiverLevel(ISE_BRIDGE.z)+1.93;
+export const ISE_BRIDGE_TIMBER = {
+  thickness:.235, rise:.30, railOffset:ISE_BRIDGE.width/2-.17,
+  railHeight:1.16, railHalfWidth:.14, bents:[-7.65,-2.80,2.80,7.65],
+  pileOffsets:[-1.87,1.87], pileSize:.39,
+};
+export function iseBridgeDeckHeight(x) {
+  const t=max(0,1-abs(x-ISE_BRIDGE.x)/(ISE_BRIDGE.length/2));
+  // Level at each landing, with a shallow, continuous crown at midspan.
+  return ISE_DECK+ISE_BRIDGE_TIMBER.rise*sin(t*Math.PI/2)**2;
+}
+export function iseBridgeSolids(putSolid,groundAt) {
+  const {x,z,length}=ISE_BRIDGE;
+  const {thickness,railOffset,railHeight,railHalfWidth,bents,pileOffsets,pileSize}=ISE_BRIDGE_TIMBER;
+  for(const side of [-1,1]){
+    const rail=putSolid(x,z+side*railOffset,length/2,railHalfWidth,0,
+      ISE_DECK+ISE_BRIDGE_TIMBER.rise+railHeight,'wall',false,0,ISE_DECK-.065);
+    rail.roofSurface=u=>iseBridgeDeckHeight(x+u)+railHeight;
+    rail.roofUnderside=u=>iseBridgeDeckHeight(x+u)-.065;
+  }
+  for(const u of bents)for(const v of pileOffsets)
+    putSolid(x+u,z+v,pileSize/2,pileSize/2,0,iseBridgeDeckHeight(x+u)-thickness,
+      'wall',false,0,groundAt(x+u,z+v)-.20);
+}
 export const onIseBridge = (x,z) => abs(x-ISE_BRIDGE.x)<=ISE_BRIDGE.length/2+.08 && abs(z-ISE_BRIDGE.z)<ISE_BRIDGE.width/2;
 const bridgeEnd = ISE_BRIDGE.x+ISE_BRIDGE.length/2;
 export const ISE_ROAD = {id:'ise-approach',destination:ISE_NAME,origin:'初日の出の浦',width:4.6,knots:[
@@ -62,6 +85,36 @@ export function iseApproachDistrictAt(x,z) {
   // This follows the inland bend of the approach before it meets the cape.
   const center=z<548 ? 303+(z-517)*13/31 : z<580 ? 316+(z-548)*22/32 : 338+(z-580)*22/27;
   return abs(x-center)<22;
+}
+
+// The named scene includes the 100 m apron around both existing outlines.
+// Read the actual old survey, including the eroded shore and the approach
+// bend, before tracing the buffer. The terrain and shrine retain their own masks.
+const sceneMargin=100,sceneSurvey={west:278,east:740,north:500,south:758},sceneStep=2;
+const originalIseScene=(x,z)=>iseDistrictAt(x,z) || iseApproachDistrictAt(x,z);
+const sceneEdge=[],surveyDirections=[[sceneStep,0],[0,sceneStep]];
+for(let z=sceneSurvey.north;z<=sceneSurvey.south;z+=sceneStep){
+  for(let x=sceneSurvey.west;x<=sceneSurvey.east;x+=sceneStep){
+    const inside=originalIseScene(x,z);
+    for(const [dx,dz] of surveyDirections){
+      if(inside===originalIseScene(x+dx,z+dz))continue;
+      let a=0,b=1;
+      for(let i=0;i<7;i++){
+        const at=(a+b)*.5;
+        if(originalIseScene(x+dx*at,z+dz*at)===inside)a=at;else b=at;
+      }
+      sceneEdge.push([x+dx*(a+b)*.5,z+dz*(a+b)*.5]);
+    }
+  }
+}
+export function iseSceneDistrictAt(x,z){
+  const {west,east,north,south}=sceneSurvey;
+  if(x<west-sceneMargin || x>east+sceneMargin || z<north-sceneMargin || z>south+sceneMargin)return false;
+  if(originalIseScene(x,z))return true;
+  for(const [u,v] of sceneEdge){
+    if(abs(v-z)<=sceneMargin && (u-x)**2+(v-z)**2<=sceneMargin**2)return true;
+  }
+  return false;
 }
 
 export function onIseSacredGround(x,z,pad=0) {

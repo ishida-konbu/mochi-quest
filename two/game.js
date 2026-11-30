@@ -50,7 +50,7 @@ import { makeScrollResidents, updateScrollResident } from './scroll-encounters.j
 import { SCROLL_FAUNA, makeScrollFauna, moveScrollFauna } from './scroll-fauna.js';
 import { SEA_SPECIES, retiredSeaIds, makeRyuguResidents, updateRyuguResident } from './ryugu-residents.js';
 import { RYUGU, PALACE_BED, palacePoint, palaceInteriorAt, boardingHeightAt } from './ryugu-layout.js';
-import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, timberWood, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, landholdingRegionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
+import { BUILDINGS, ORIGINAL_REGIONS, terrainHeight, terrainContactHeight, timberWood, swimSurfaceAt, canDiveAt, groundHeight, landscapeFloor, constrainMove, canOccupy, staticVolumeAt, overheadHeight, canLand, REGIONS, regionAt, sceneRegionAt, landholdingRegionAt, BOUND, waterDepth, wrapDelta, wrapCoord, springLevel, waterSurfaceAt, SNOW_SPRING, TSUKIMI, springRadius, seasonAt } from './terrain.js';
 
 import { POUNDING, POUNDING_CREW } from './festival.js';
 import { relocateTodaijiPosition } from './terrain.js';
@@ -369,7 +369,7 @@ function openGame(snapshot) {
     activityTime: 0, idleTime: 0, airStretch: 0, diveDepth: 0, inWater: false, night: false, kyoClockOffset: 0, stretch: 0, landing: 0, impact: 0, throwTime: 0, invulnerable: 0,
     buffs: { warm: 0, swift: 0, drunk: 0, full: 0, wrap: 0 }
   };
-  const region = REGIONS[regionAt(player.x,player.z)];
+  const region = REGIONS[sceneRegionAt(player.x,player.z)];
   const state = {
     time: 0, livingWorld: createLivingWorld(), player, npcs, nearbyNpcs: [], objects, shots: [], events: [], score: 0, bellStrike: null,
     delivered: new Set(), recipientTotal:npcs.length, kagamiUnlocked:false,
@@ -595,8 +595,9 @@ function openGame(snapshot) {
         best={target:{livingSite:site}, label, action:'interact', distance};
       }
     }
-    const regional=nearestRegionalSite(player,state.regionId,state.livingWorld);
-    const node=nearbyRegionalNode(player,state.regionId,state.livingWorld);
+    const district=localFacilitiesRegion();
+    const regional=nearestRegionalSite(player,district,state.livingWorld);
+    const node=nearbyRegionalNode(player,district,state.livingWorld);
     if(node&&(!best||gap(node)<best.distance))best={target:{regionalNode:node},label:node.name+'から受け取る',action:'interact',distance:gap(node)};
     if(regional){
       const distance=Math.min(gap(regional),gap(regional.matEntrance),gap(regional.counter));
@@ -1579,9 +1580,12 @@ function openGame(snapshot) {
     }
   }
   const capital=REGIONS.find(r=>r.id==='kyo');
+  function localFacilitiesRegion() {
+    return state.regionId==='ise' ? REGIONS[regionAt(player.x,player.z)].id : state.regionId;
+  }
   function updateRegion(collectStamp) {
     const otowa=onMountOtowa(player.x,player.z);
-    const region = otowa ? capital : REGIONS[regionAt(player.x,player.z)];
+    const region = otowa ? capital : REGIONS[sceneRegionAt(player.x,player.z)];
     const inPalace=palaceInteriorAt(player.x,player.z,player.y);
     const atWorkShore=region.id==='ryugu' && !player.inWater && ryuguWorkShore(player.x,player.z) && localVisible(state.livingWorld,'ryugu','ryugu');
     const offshore = region.id === 'ryugu' && !atWorkShore && !inPalace && (player.diveDepth < 1 || player.y > terrainHeight(region.x,region.z) + 8);
@@ -1707,8 +1711,9 @@ function openGame(snapshot) {
   }
 
   function restSite() {
-    const seat=nearestRegionalSite(player,state.regionId,state.livingWorld);
-    if(seat&&localVisible(state.livingWorld,seat.region,state.regionId))return seat.name+'の腰掛け';
+    const district=localFacilitiesRegion();
+    const seat=nearestRegionalSite(player,district,state.livingWorld);
+    if(seat&&localVisible(state.livingWorld,seat.region,district))return seat.name+'の腰掛け';
     return nearbyRestSite(player)?.name ?? (nearBuildStructure(state.livingWorld,player,'camp') ? '野営地の寝床' : null);
   }
   function waitUntil(hour, inEvent = false) {

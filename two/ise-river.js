@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { clearWaterPigment } from './clear-water-pigment.js';
+import { createIseBridge } from './ise-bridge.js';
 import { createIseBridgeTorii } from './ise-shrine.js';
-import { sculpture } from './pilgrimage-pigment.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RIVER, iseRiverHalfWidth, iseRiverLevel, iseRiverX } from './ise-landscape.js';
+import { ISE_NAME, ISE_RIVER, iseRiverHalfWidth, iseRiverLevel, iseRiverX } from './ise-landscape.js';
 
 function waterRibbon(clock) {
   const vertices=[],uv=[],indices=[];
@@ -30,32 +30,7 @@ function waterRibbon(clock) {
 
 export function createIseRiver(groundAt) {
   const group=new THREE.Group(),clock={value:0};
-  group.add(waterRibbon(clock),createIseBridgeTorii(groundAt));
-  const bridge=sculpture();
-  const {x,z,width,length}=ISE_BRIDGE,deck=ISE_DECK;
-  const cedar=['#97714c','#a88155','#987851','#b28d60','#92704e'];
-  for(let i=0;i<52;i++)
-    bridge.box(cedar[i%cedar.length],x+length*((i+.5)/52-.5),deck-.12,z,length/52-.018,.24,width);
-  for(const side of [-1,1]){
-    const bank=z+side*(width/2-.13);
-    bridge.box('#816045',x,deck-.32,bank,length,.36,.22);
-    bridge.box('#764f33',x,deck+1.02,bank,length+.3,.14,.21);
-    bridge.box('#a98055',x,deck+.53,bank,length,.103,.12);
-    for(let i=0;i<9;i++){
-      const u=x+(i-4)*length/8;
-      bridge.box('#9d7754',u,deck+.47,bank,.16,1.16,.16);
-      bridge.box('#6d523c',u,deck+1.11,bank,.23,.08,.23);
-    }
-    for(const offset of [-7.1,-2.36,2.36,7.1]){
-      const u=x+offset,bottom=groundAt(u,bank)-.20;
-      bridge.box('#7c654d',u,(deck+bottom)/2,bank,.31,deck-bottom,.31);
-    }
-  }
-  for(const side of [-1,1]) {
-    bridge.box('#aaa99a',x+side*(length/2-.24),deck-.58,z,.76,1.15,width+.28);
-  }
-  const crossing=new THREE.Mesh(bridge.finish(),new THREE.MeshLambertMaterial({vertexColors:true}));
-  crossing.name=ISE_NAME+'の木橋';crossing.castShadow=crossing.receiveShadow=true;group.add(crossing);
+  group.add(waterRibbon(clock),createIseBridgeTorii(groundAt),createIseBridge(groundAt));
 
   // The original scattered river stones remain visible through the blue-green surface.
   const stones=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),550);

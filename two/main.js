@@ -1784,7 +1784,7 @@ async function boot() {
     world.setSceneryQuality(sceneryQuality);
     storyWorld = createStoryWorld(scene, game.notebook, game.storyCollisions, () => actors?.hero, site => dialogue.pickupAt(site),world.regionalDuty,ink.routePaint.request);
     storyWorld.update(state.time, p);
-    meadow = createMeadow(scene, state.objects, coarse, state.npcs);
+    meadow = createMeadow(scene, state.objects, coarse, state.npcs, () => sceneryQuality);
     wake = createWake(scene);
     sun.target.position.set(p.x, p.y, p.z);
     applyClimateLights(hemisphere, sun, bounce, p, state.time);

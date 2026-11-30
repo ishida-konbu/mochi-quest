@@ -200,7 +200,8 @@ function buildRoads(scene, art) {
       const endWeight=road.fadeEnd?min(1,Math.hypot(end[0]-x,end[1]-z)/road.fadeEnd):1;
       const width=road.paved ? road.width : road.width*(1+.045*sin(x*1.2+z*.7)+.035*sin(z*1.8));
       const snowAmount=seasonAt(x,z,climate).snow;
-      const underDeck=onIseBridge(x,z) || BRIDGES.some(b=>abs(x-b.x)<b.halfWidth+.5 && abs(z-b.z)<b.length*.5-.4);
+      const underDeck=onIseBridge((x+next[0])*.5,(z+next[1])*.5) ||
+        BRIDGES.some(b=>abs(x-b.x)<b.halfWidth+.5 && abs(z-b.z)<b.length*.5-.4);
       for(let j=0;j<=4;j++) {
         const across=(j/4-.5)*width, xx=x+(dz/l)*across, zz=z-(dx/l)*across;
         p.push(xx,terrainContactHeight(xx,zz)+(road.footpath ? .045 : .08),zz);

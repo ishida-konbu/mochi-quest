@@ -2,7 +2,7 @@ import { GOSHO_GATE } from './gosho-layout.js';
 import { BUILD_MODULES } from './living-build-state.js';
 import { LIVING_SITES } from './living-sites.js';
 import { REST_SITES } from './rest-sites.js';
-import { REGIONS, SNOW_SPRING, regionAt } from './terrain.js';
+import { REGIONS, SNOW_SPRING, sceneRegionAt } from './terrain.js';
 import { WAYSIDE_SITES } from './wayside-hut-layout.js';
 import { KIYOMIZU } from './kiyomizu-layout.js';
 import { marketsForWorld } from './p5-sites.js';
@@ -15,7 +15,7 @@ import { ISE_BRIDGE, ISE_RENEWAL } from './ise-landscape.js';
 import { MOUNTAIN_STREAMS } from './mountain-streams.js';
 
 export const sceneNumbers = ['壱','弐','参','肆','伍','陸','漆','捌','玖','拾','十一','十二','十三','十四','十五','十六','十七','十八'];
-const nearest = ({x,z}) => REGIONS[regionAt(x,z)];
+const nearest = ({x,z}) => REGIONS[sceneRegionAt(x,z)];
 const waysideTypes = {chaya:['茶','茶屋'], fisher:['漁','漁師小屋'], charcoal:['炭','炭焼き小屋']};
 
 export function atlasDestinations(state) {

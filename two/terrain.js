@@ -34,7 +34,7 @@ import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plan
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
 import { iseBridgeToriiSolids } from './ise-bridge-torii-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseBridgeDeckHeight, iseBridgeSolids, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseSceneDistrictAt, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { ISE_FOREST_LANTERNS, iseForestLanternSolids, nearIseLanternFooting } from './ise-forest-lantern-layout.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
@@ -93,6 +93,11 @@ function nearestRegion(x, z, regions, halfSpan) {
 export function regionAt(x,z) {
   x=wrapCoord(x);z=wrapCoord(z);
   return iseApproachDistrictAt(x,z) ? REGIONS.length-1 : surveyedRegionAt(x,z);
+}
+// Scene names and music extend into the space around the old land survey.
+export function sceneRegionAt(x,z) {
+  x=wrapCoord(x);z=wrapCoord(z);
+  return iseSceneDistrictAt(x,z) ? REGIONS.length-1 : surveyedRegionAt(x,z);
 }
 export function landholdingRegionAt(x,z) {
   return surveyedRegionAt(wrapCoord(x),wrapCoord(z));
@@ -519,8 +524,8 @@ export const BRIDGES = [-137, 0, 134].map((x) => ({
   halfWidth: x === 0 ? 3.45 : 2.6,
 }));
 BRIDGES.push(MAPLE_BRIDGE);
-export function bridgeHeight(bridge, z) {
-  if(bridge===ISE_BRIDGE)return ISE_DECK;
+export function bridgeHeight(bridge, z, atX=bridge.x) {
+  if(bridge===ISE_BRIDGE)return iseBridgeDeckHeight(atX);
   if(bridge.maple)return mapleDeckHeight(z);
   const t = sat((z - bridge.z) / bridge.length + 0.5);
   const { x, length } = bridge,
@@ -1742,8 +1747,7 @@ goshoStreamSolids(putSolid,terrainContactHeight);
 iseShrineSolids(putSolid,terrainHeight);
 iseBridgeToriiSolids(putSolid,terrainContactHeight);
 iseForestLanternSolids(putSolid,terrainContactHeight);
-for(const side of [-1,1])putSolid(ISE_BRIDGE.x,ISE_BRIDGE.z+side*(ISE_BRIDGE.width/2-.11),
-  .11,ISE_BRIDGE.length/2,ISE_BRIDGE.yaw,ISE_DECK+1.13,'wall',false,0,ISE_DECK-.08);
+iseBridgeSolids(putSolid,terrainContactHeight);
 kiyomizuSolids(terrainHeight,putSolid);
 const surveyedRims=new Map();
 const rimKey=(site,index)=>site.index+'/'+index;
@@ -2042,7 +2046,7 @@ export function landscapeFloor(x, z, feet=Infinity) {
 }
 export function groundHeight(x, z, feet = -Infinity) {
   const b = bridgeAt(x, z);
-  const deck = b ? bridgeHeight(b, z) : -Infinity;
+  const deck = b ? bridgeHeight(b, z, x) : -Infinity;
   const onBridge = b && (feet === -Infinity || feet >= deck - .36);
   return max(onBridge ? deck : -Infinity, landscapeFloor(x, z, feet), highest(x, z, 0, feet, true));
 }
@@ -2071,7 +2075,7 @@ function lowerFace(item,top,x,z,pad) {
 }
 export function overheadHeight(x, z, feet, radius = 0, roofsOnly = false) {
   const bridge = bridgeAt(x,z);
-  const deck = bridge ? bridgeHeight(bridge,z) : -Infinity;
+  const deck = bridge ? bridgeHeight(bridge,z,x) : -Infinity;
   let ceiling = feet < deck - .34 ? deck - .235 : Infinity;
   for (const item of cells.get(cell(x,z)) || []) {
     if (roofsOnly && item.kind !== 'roof' && item.kind !== 'awning' &&
@@ -2095,7 +2099,7 @@ export function staticVolumeAt(x,z,feet,radius=.24,body=1.42,baseOnly=false) {
   if (inIseSanctum(x,z,radius) || terrainContactHeight(x,z) > feet+.001 || palaceSolid(x,z,feet,palaceBed,body,radius)) return true;
   const bridge=bridgeAt(x,z);
   if (bridge) {
-    const deck=bridgeHeight(bridge,z);
+    const deck=bridgeHeight(bridge,z,x);
     if (deck > feet+.001 && deck-.235 < feet+body) return true;
   }
   for (const item of cells.get(cell(x,z)) || []) {

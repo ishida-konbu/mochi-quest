@@ -1,12 +1,12 @@
 import { relocateExpandedIse } from './ise-landscape.js';
-import { BOUND, REGIONS, groundHeight, regionAt, relocateTodaijiPosition, waterSurfaceAt, wrapDelta } from './terrain.js';
+import { BOUND, REGIONS, groundHeight, sceneRegionAt, relocateTodaijiPosition, waterSurfaceAt, wrapDelta } from './terrain.js';
 
 const MAP_SURVEY = 4;
 
 export function mapPoint(x, z) {
   if (![x, z].every(Number.isFinite) || Math.abs(x) > BOUND || Math.abs(z) > BOUND) return null;
   return {
-    kind: 'point', name: '地図に打った印', region: REGIONS[regionAt(x, z)].id,
+    kind: 'point', name: '地図に打った印', region: REGIONS[sceneRegionAt(x, z)].id,
     x: wrapDelta(x), z: wrapDelta(z),
   };
 }

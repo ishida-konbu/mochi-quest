@@ -31,7 +31,7 @@ export const CARRIAGES=[
 
 export function carriageGroundHeight(x,z){
   const bridge=bridgeAt(x,z);
-  if(bridge)return bridgeHeight(bridge,z);
+  if(bridge)return bridgeHeight(bridge,z,x);
   const paving=gateStoneRise(x-RASHOMON.x,z-RASHOMON.z)>0?0:.08;
   return roadSurfaceHeight(x,z)+paving;
 }

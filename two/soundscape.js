@@ -1,7 +1,7 @@
 // The original synthesis and mixer in this module are released under CC0-1.0.
 // The field recordings and foley have separate credits in ../audio/CREDITS.txt.
 import { FOREST_LAKE, lakeRadius } from './snow-country.js';
-import { MARKET_STALLS, REGIONS, bridgeAt, nearRoad, overheadHeight, regionAt, riverHalfWidth, riverZ, seasonAt,
+import { MARKET_STALLS, REGIONS, bridgeAt, nearRoad, overheadHeight, sceneRegionAt, riverHalfWidth, riverZ, seasonAt,
   shoreDistance, wrapCoord, wrapDelta } from './terrain.js';
 import { onMountOtowa } from './kiyomizu-layout.js';
 import { lightAtMinute } from './world-clock.js';
@@ -108,7 +108,7 @@ export function upcomingMusicCue(state, cue, ports) {
   if (speed < .5 || !Number.isFinite(speed)) return null;
   const seconds = Math.min(3, 45 / speed);
   const x = wrapCoord(p.x + p.vx * seconds), z = wrapCoord(p.z + p.vz * seconds);
-  const region = onMountOtowa(x, z) ? 'kyo' : REGIONS[regionAt(x, z)].id;
+  const region = onMountOtowa(x, z) ? 'kyo' : REGIONS[sceneRegionAt(x, z)].id;
   let next = region;
   if (region === 'ryugu') {
     next = palaceInteriorAt(x, z, p.y) ? 'palace' : p.diveDepth > 0 ? 'ryugu' : 'coast';

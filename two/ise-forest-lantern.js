@@ -40,22 +40,6 @@ function stoneProfile(levels){
   return g;
 }
 
-function inscription(){
-  const image=document.createElement('canvas');
-  image.width=128;image.height=324;
-  const g=image.getContext('2d');
-  g.font='600 88px "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
-  g.textAlign='center';g.textBaseline='middle';
-  for(const [i,glyph] of [...'常夜燈'].entries()){
-    const y=56+106*i;
-    g.fillStyle='#d6cfb6';g.fillText(glyph,66,y+2);
-    g.fillStyle='#494d40';g.fillText(glyph,64,y);
-  }
-  const map=new T.CanvasTexture(image);
-  map.colorSpace=T.SRGBColorSpace;
-  return new T.MeshLambertMaterial({map,alphaTest:.27,polygonOffset:true,polygonOffsetFactor:-1});
-}
-
 export function dressIseForestLanterns(p,groundAt){
   p.shapes.iseStoneCourse=stoneProfile([[-.5,.469,.446,.049],[-.36,.5,.479,.053],
     [.22,.487,.5,.058],[.5,.454,.45,.092]]);
@@ -66,13 +50,11 @@ export function dressIseForestLanterns(p,groundAt){
     [6.94,.13,.736,.022],[ROOF.top,.125,.736,.021]]);
   p.shapes.iseStoneShaft=stoneProfile([[POST.bottom,POST.rx,POST.rz,.083],
     [2.58,.50,.455,.075],[4.94,.432,.408,.068],[POST.top,.48,.45,.072]]);
-  const lettering=inscription();
-
   for(const q of ISE_FOREST_LANTERNS){
     const {grade,foot}=iseLanternFoundation(q,groundAt);
-    function part(shape,u,y,v,sx,sy,sz,color,turn=0,mat=p.stone,pitch=0){
+    function part(shape,u,y,v,sx,sy,sz,color,turn=0,mat=p.stone){
       const [x,z]=iseLanternPoint(q,u,v);
-      p.part(shape,x,grade+y,z,sx,sy,sz,color,q.yaw+turn,pitch,0,mat);
+      p.part(shape,x,grade+y,z,sx,sy,sz,color,q.yaw+turn,0,0,mat);
     }
     function slab(bottom,top,rx,rz,color){
       part('iseStoneCourse',0,(bottom+top)/2,0,2*rx,top-bottom,2*rz,color);
@@ -105,7 +87,6 @@ export function dressIseForestLanterns(p,groundAt){
     slab(2.05,2.27,.746,.752,weathered);
     slab(2.27,PLINTH.top,.636,.618,pale);
     part('iseStoneShaft',0,0,0,1,1,1,ash);
-    part('plane',0,3.80,-.438,.446,1.52,1,'#fff',Math.PI,lettering,-.02);
 
     slab(CHAMBER.bottom,5.31,CHAMBER.rx,CHAMBER.rz,pale);
     slab(5.31,5.444,.633,.611,ash);

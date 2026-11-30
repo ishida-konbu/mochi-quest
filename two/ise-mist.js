@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
 import { TREES, terrainContactHeight, wrapDelta } from './terrain.js';
 
-const { smoothstep, lerp }=THREE.MathUtils;
+const { clamp, smoothstep, lerp }=THREE.MathUtils;
 const airCentre=[460,644];
 export const ISE_FOREST_SUN=new THREE.Vector3(.53,.70,-.48).normalize();
-const canopyY=38, textureSide=192;
+const canopyY=38, crownRange=96, textureSide=192;
 const textureBox=[314,501,328,222];
 const clearings=[
   [375,614,5.1,.72],[397,634,3.5,.58],[406,646,7.5,.78],
@@ -52,16 +52,54 @@ function canopyPoint(x,y,z) {
   const height=(canopyY-y)/ISE_FOREST_SUN.y;
   return [x+height*ISE_FOREST_SUN.x,z+height*ISE_FOREST_SUN.z];
 }
+function forestCanopy() {
+  return TREES.filter(t=>t.h>=12 && t.x>310 && t.x<660 && t.z>500 && t.z<757);
+}
+function crownSurvey(trees) {
+  return trees.map(t=>[...canopyPoint(t.x,t.ground+t.h*.87,t.z),t.ground+t.h]);
+}
+function crownHeight(x,z,crowns) {
+  let total=0,weight=0;
+  for(const [u,v,top] of crowns){
+    if(Math.abs(x-u)>40 || Math.abs(z-v)>40)continue;
+    const blend=1-smoothstep(Math.hypot(x-u,z-v),9,40);
+    total+=blend*top;
+    weight+=blend;
+  }
+  return total/Math.max(weight,.16);
+}
 function noise(x,z,seed) {
   const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;
   const n=i+j*4093+seed;
   return lerp(lerp(mistRandom(n),mistRandom(n+1),u*u*(3-2*u)),
     lerp(mistRandom(n+4093),mistRandom(n+4094),u*u*(3-2*u)),v*v*(3-2*v));
 }
+function airNoise(x,z) {
+  return .65*noise(x*.051,z*.051,731)+.35*noise(x*.136,z*.136,205);
+}
+function canopyDrift(x,z) {
+  const [left,top,width,depth]=textureBox;
+  const east=smoothstep(x,left+width-18,left+width);
+  const south=smoothstep(z,top+depth-18,top+depth);
+  let air=airNoise(x,z);
+  if(east>0)air=lerp(air,airNoise(x-width,z),east);
+  if(south>0){
+    let across=airNoise(x,z-depth);
+    if(east>0)across=lerp(across,airNoise(x-width,z-depth),east);
+    air=lerp(air,across,south);
+  }
+  return air;
+}
+function airSample(x,z,scale,u=0,v=0) {
+  const [left,top,width,depth]=textureBox;
+  const dx=(x-left)/width*scale+u,dz=(z-top)/depth*scale+v;
+  return canopyDrift(left+(dx-Math.floor(dx))*width,top+(dz-Math.floor(dz))*depth);
+}
 
 function createCanopyTexture() {
   const [left,top,width,depth]=textureBox;
-  const canopy=TREES.filter(t=>t.h>=12 && t.x>310 && t.x<660 && t.z>500 && t.z<757)
+  const forest=forestCanopy(),crowns=crownSurvey(forest);
+  const canopy=forest
     .map(t=>[...canopyPoint(t.x,t.ground+t.h*.66,t.z),t.h*(t.kind==='cedar'?.145:.21)]);
   const gaps=clearings.map(([x,z,width,strength])=>[...canopyPoint(x,terrainContactHeight(x,z),z),width,strength]);
   const bytes=new Uint8Array(textureSide*textureSide*4);
@@ -80,12 +118,12 @@ function createCanopyTexture() {
     const flecks=.68*noise(x*.24,z*.24,8473)+.32*noise(x*.65,z*.65,5127);
     const hole=smoothstep(flecks,.24,.73);
     const light=(.020+.95*opening)*(.64+.36*hole)+.077*(1-ceiling)*hole;
-    const drift=.65*noise(x*.051,z*.051,731)+.35*noise(x*.136,z*.136,205);
+    const drift=canopyDrift(x,z);
     const index=(j*textureSide+i)*4;
     bytes[index]=Math.round(255*Math.min(1,light));
     bytes[index+1]=Math.round(255*drift);
     bytes[index+2]=Math.round(255*ceiling);
-    bytes[index+3]=255;
+    bytes[index+3]=Math.round(255*Math.min(1,crownHeight(x,z,crowns)/crownRange));
   }
   const map=new THREE.DataTexture(bytes,textureSide,textureSide);
   map.minFilter=map.magFilter=THREE.LinearFilter;
@@ -95,9 +133,13 @@ function createCanopyTexture() {
 let canopy;
 
 export function iseAtmosphereUniforms() {
+  const crowns=crownSurvey(forestCanopy());
+  const beams=shafts.map(([x,z,r])=>new THREE.Vector4(x,terrainContactHeight(x,z),z,r));
   return {iseAir:{value:new THREE.Vector4()},iseEye:{value:new THREE.Vector3()},
     iseBasis:{value:new THREE.Matrix3()},iseCanopy:{value:null},iseSun:{value:ISE_FOREST_SUN},
-    iseShafts:{value:shafts.map(([x,z,r])=>new THREE.Vector4(x,terrainContactHeight(x,z),z,r))},
+    iseShafts:{value:beams},
+    iseShaftCrown:{value:beams.map(({x,y,z})=>crownHeight(...canopyPoint(x,y,z),crowns))},
+    iseShaftFlow:{value:shafts.map(()=>new THREE.Vector3())},
     iseShaftPower:{value:shafts.map(q=>q[3])}};
 }
 export function updateIseAtmosphere(uniforms,camera,time,submerged) {
@@ -108,9 +150,21 @@ export function updateIseAtmosphere(uniforms,camera,time,submerged) {
   if(!active){uniforms.iseAir.value.x=0;return;}
   canopy??=createCanopyTexture();
   uniforms.iseCanopy.value=canopy;
-  uniforms.iseAir.value.set(1,.44+.56*iseMistDensity(time),time*.14,time*.061);
+  const windX=time*.14,windZ=time*.061;
+  uniforms.iseAir.value.set(1,.44+.56*iseMistDensity(time),windX,windZ);
   uniforms.iseEye.value.set(x+dx,eye.y,z+dz);
   uniforms.iseBasis.value.setFromMatrix4(camera.matrixWorld);
+  // The shader samples these same drifting folds inside each beam. Use their density and
+  // gradient part-way up each beam so its brightest part bends around denser passing air.
+  for(let i=0;i<shafts.length;i++){
+    const beam=uniforms.iseShafts.value[i],height=15;
+    const x=beam.x+height*(ISE_FOREST_SUN.x/ISE_FOREST_SUN.y+.72)-windX;
+    const z=beam.z+height*(ISE_FOREST_SUN.z/ISE_FOREST_SUN.y-.34)-windZ;
+    const density=.68*airSample(x,z,1.56)+.32*airSample(x,z,6.3,.23,.53);
+    const dx=airSample(x+3,z,1.56)-airSample(x-3,z,1.56);
+    const dz=airSample(x,z+3,1.56)-airSample(x,z-3,1.56);
+    uniforms.iseShaftFlow.value[i].set(clamp(dx*3.8,-1,1),clamp(dz*3.8,-1,1),clamp((density-.5)*3.5,-1,1));
+  }
 }
 
 const groveTerms=groves.map(([x,z,w,d,strength])=>
@@ -120,6 +174,8 @@ export const iseAtmosphereGLSL=`
   uniform vec4 iseAir;
   uniform vec3 iseEye, iseSun;
   uniform vec4 iseShafts[${shafts.length}];
+  uniform float iseShaftCrown[${shafts.length}];
+  uniform vec3 iseShaftFlow[${shafts.length}];
   uniform float iseShaftPower[${shafts.length}];
   uniform mat3 iseBasis;
   uniform sampler2D iseCanopy;
@@ -131,27 +187,45 @@ export const iseAtmosphereGLSL=`
   }
   float iseShaftLight(vec3 ray,float travel,vec2 bounds,vec2 span) {
     vec3 across=ray-iseSun*dot(ray,iseSun);
-    float slope=max(.012,dot(across,across)), shine=0.;
+    float slope=max(.00001,dot(across,across)), shine=0.;
     for(int i=0;i<${shafts.length};i++){
       vec4 beam=iseShafts[i];
       vec3 origin=iseEye-beam.xyz;
       vec3 beside=origin-iseSun*dot(origin,iseSun);
       float t=-dot(beside,across)/slope;
-      if(t<.5 || t>travel+9.)continue;
+      float h0=iseEye.y+clamp(t,2.,travel)*ray.y-beam.y;
+      float drift=smoothstep(2.,12.,h0)*(1.-smoothstep(29.,54.,h0));
+      vec3 wind=iseShaftFlow[i];
+      vec3 move=vec3(wind.x,0.,wind.y)*drift*(.29+.27*iseAir.y);
+      beside-=move-iseSun*dot(move,iseSun);
+      t=-dot(beside,across)/slope;
       vec3 gap=beside+t*across;
-      float widthSq=beam.w*beam.w;
       float gapSq=dot(gap,gap);
-      if(gapSq>widthSq)continue;
-      float radius=sqrt((widthSq-gapSq)/slope);
-      float path=max(0.,min(travel,t+radius)-max(2.,t-radius));
-      vec3 p=iseEye+clamp(t,2.,travel)*ray;
+      float width=beam.w*(1.+.13*wind.z*drift);
+      float widthSq=width*width, haloSq=widthSq*5.76;
+      if(gapSq>=haloSq)continue;
+      float haloRadius=sqrt((haloSq-gapSq)/slope);
+      vec2 halo=vec2(max(2.,t-haloRadius),min(travel,t+haloRadius));
+      float haloPath=halo.y-halo.x;
+      if(haloPath<=0.)continue;
+      vec3 p=iseEye+.5*(halo.x+halo.y)*ray;
       float height=p.y-beam.y;
-      float plume=smoothstep(-1.,3.5,height)*(1.-smoothstep(15.,37.,height));
-      float edge=pow(1.-smoothstep(0.,1.,gapSq/widthSq),1.44);
       vec2 flow=(p.xz+vec2(height*.72,-height*.34)-bounds-iseAir.zw)/span;
       float fog=texture2D(iseCanopy,fract(flow*1.56)).g;
       float flecks=texture2D(iseCanopy,fract(flow*6.3+vec2(.23,.53))).g;
-      shine+=path*edge*plume*iseShaftPower[i]*(.10+.29*fog+.23*flecks);
+      float crown=iseShaftCrown[i];
+      float fringe=smoothstep(21.,40.,height)*(1.-smoothstep(crown-17.-7.*fog,crown+2.+4.*flecks,p.y));
+      fringe*=pow(1.-smoothstep(0.,1.,gapSq/haloSq),2.25);
+      float core=0.;
+      if(gapSq<widthSq){
+        float radius=sqrt((widthSq-gapSq)/slope);
+        vec2 chord=vec2(max(2.,t-radius),min(travel,t+radius));
+        float path=max(0.,chord.y-chord.x);
+        float h=iseEye.y+.5*(chord.x+chord.y)*ray.y-beam.y;
+        float plume=smoothstep(-1.,3.5,h)*(1.-smoothstep(15.,37.,h));
+        core=path*pow(1.-smoothstep(0.,1.,gapSq/widthSq),1.44)*plume;
+      }
+      shine+=(core+.34*haloPath*fringe)*iseShaftPower[i]*(.10+.29*fog+.23*flecks)*(1.+.25*wind.z);
     }
     return shine*(.69+.31*iseAir.y);
   }
@@ -171,6 +245,9 @@ export const iseAtmosphereGLSL=`
       float shelter=canopyShade*(1.-smoothstep(19.,41.,end.y));
       ink*=1.-.37*shelter*(1.-smoothstep(.04,.39,aperture))*light;
     }
+    // A sky pixel still traverses the local atmosphere before reaching the distant sky.
+    if(ray.y>.001)travel=min(travel,(${crownRange.toFixed(1)}-iseEye.y)/ray.y);
+    if(travel<2.)return ink;
     float haze=0., sunlight=0., previous=0.;
     float facing=.45+.55*pow(max(0.,dot(ray,iseSun)),2.);
     for(int i=0;i<12;i++) {
@@ -184,19 +261,26 @@ export const iseAtmosphereGLSL=`
       float h=p.y-mix(5.5,12.,smoothstep(479.,519.,p.x));
       float layer=(1.-smoothstep(13.,39.,h))*(.36+.64*exp2(-max(0.,h)*.073));
       layer*=smoothstep(-6.,.1,h)*smoothstep(2.,9.,t);
-      if(layer<.003)continue;
+      if(layer<.003 && light<=.03)continue;
       vec2 wind=vec2(iseAir.z,iseAir.w);
       vec2 flow=(p.xz-bounds-wind+vec2(h*.56,-h*.31))/span;
       float folds=texture2D(iseCanopy,fract(flow*1.56)).g;
-      float density=cover*layer*lengthStep*(.0028+.0059*iseAir.y)*(.53+.93*folds);
-      haze+=density;
+      float hazeStep=cover*lengthStep*(.0028+.0059*iseAir.y)*(.53+.93*folds);
       if(light>.03){
         vec2 canopyPoint=p.xz+iseSun.xz*((${canopyY}.-p.y)/iseSun.y);
         vec2 survey=(canopyPoint-bounds)/span;
         vec2 margin=smoothstep(vec2(0.),vec2(.08),survey)*(1.-smoothstep(vec2(.92),vec2(1.),survey));
-        float aperture=texture2D(iseCanopy,survey).r*margin.x*margin.y;
-        sunlight+=density*aperture*sqrt(aperture)*(.64+.63*folds);
+        vec4 canopy=texture2D(iseCanopy,survey);
+        float aperture=canopy.r*margin.x*margin.y;
+        float top=canopy.a*${crownRange.toFixed(1)};
+        // A thinner veil surrounds the real crown line and breaks into its projected leaves.
+        float veil=smoothstep(21.,37.,h)*(1.-smoothstep(top-18.-5.*folds,top+3.+5.*folds,p.y));
+        veil*=margin.x*margin.y*smoothstep(2.,11.,t)*(.43+.57*folds);
+        haze+=hazeStep*veil*.32*light;
+        float scattered=veil*aperture*(.28+.72*(1.-canopy.b));
+        sunlight+=hazeStep*(layer*aperture*sqrt(aperture)+scattered*.56)*(.64+.63*folds);
       }
+      haze+=hazeStep*layer;
     }
     float transmission=exp(-haze);
     float narrow=light>.03?iseShaftLight(ray,travel,bounds,span):0.;

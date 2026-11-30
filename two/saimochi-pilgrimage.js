@@ -3,7 +3,7 @@ import { MARKET_HIGHWAYS } from './market-highways.js';
 import { cartPosition, measureRoute } from './trade-routes.js';
 import { carriageGroundHeight, carriagePose } from './traveller-positions.js';
 import { ISE_BRIDGE_TORII } from './ise-bridge-torii-layout.js';
-import { ISE_PRAYER } from './ise-landscape.js';
+import { ISE_PRAYER, onIseBridge } from './ise-landscape.js';
 import { ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
 import { DAY_MINUTES, INITIAL_WORLD_MINUTE, SECONDS_PER_MINUTE } from './world-clock.js';
 import { inGoshoEstate } from './gosho-layout.js';
@@ -215,7 +215,8 @@ export function saimochiCarriagePose(worldMinute) {
 }
 
 function onFoot(x,z,yaw,phase,pace=0,dip=0,hands=0){
-  return {x,z,y:max(carriageGroundHeight(x,z)-.08,groundHeight(x,z,terrainHeight(x,z)+1.15)),yaw,phase,pace,dip,hands};
+  const feet=onIseBridge(x,z)?groundHeight(x,z):max(carriageGroundHeight(x,z)-.08,groundHeight(x,z,terrainHeight(x,z)+1.15));
+  return {x,z,y:feet,yaw,phase,pace,dip,hands};
 }
 function walking(route,progress,label,back=false,startYaw){
   const distance=clamp(back?1-progress:progress)*route.length;

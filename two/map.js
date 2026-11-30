@@ -36,7 +36,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=gosho-garden-2', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=tokowaka-bridge-1', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });
@@ -380,7 +380,13 @@ function* mapPaperSteps() {
   g.strokeStyle='#87765b';g.lineWidth=1.1;g.setLineDash([2,1.5]);
   g.strokeRect(-oldCourtWidth/2,-oldCourtDepth/2,oldCourtWidth,oldCourtDepth);
   g.restore();
-  roof(ISE_BRIDGE.x,ISE_BRIDGE.z,ISE_BRIDGE.width,ISE_BRIDGE.length,ISE_BRIDGE.yaw,'#a88255');
+  const bridgeWest=toX(ISE_BRIDGE.x-ISE_BRIDGE.length/2), bridgeNorth=toX(ISE_BRIDGE.z-ISE_BRIDGE.width/2);
+  const bridgeSpan=ISE_BRIDGE.length*adj, bridgeWidth=ISE_BRIDGE.width*adj;
+  g.fillStyle='#ddc79d';
+  g.fillRect(bridgeWest,bridgeNorth,bridgeSpan,bridgeWidth);
+  g.fillStyle='#997e5a';
+  for(const edge of [bridgeNorth,bridgeNorth+bridgeWidth-.55])
+    g.fillRect(bridgeWest,edge,bridgeSpan,.55);
   for(const hall of ISE_HALLS){
     const {x,z}=iseShrinePoint(hall.x,hall.z);
     roof(x,z,hall.roofWidth,hall.roofDepth,ISE_SHRINE.yaw,'#796948');

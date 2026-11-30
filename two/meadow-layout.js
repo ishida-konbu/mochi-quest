@@ -38,7 +38,7 @@ const flora = {
 
 const spreading=new Set([0,1,2,4,5,6,12,13,17,19]);
 
-function tileKey(x,z) { return floor((x + BOUND) / MEADOW_TILE) * MEADOW_TILES + floor((z + BOUND) / MEADOW_TILE); }
+export function meadowTileKey(x,z) { return floor((x + BOUND) / MEADOW_TILE) * MEADOW_TILES + floor((z + BOUND) / MEADOW_TILE); }
 
 // A crown can shelter seedlings on either side of a streaming tile boundary.
 const shadeCells=new Map();
@@ -148,7 +148,7 @@ export function visitMeadowTile(i,j,clearings,visit) {
   const rng=seeded((i+1)*44017 ^ (j+8)*52973), x0=i*MEADOW_TILE-BOUND,z0=j*MEADOW_TILE-BOUND;
   // Discard deep sea before surveying the individual roots.
   if(shoreDistance(x0+MEADOW_TILE/2,z0+MEADOW_TILE/2) < -MEADOW_TILE) return 0;
-  const masks=clearings.get(tileKey(x0+1,z0+1))||[];
+  const masks=clearings.get(meadowTileKey(x0+1,z0+1))||[];
   // Blend the open paper near processions continuously into surrounding fields.
   const nw=scrollCoverage(x0,z0),ne=scrollCoverage(x0+MEADOW_TILE,z0);
   const sw=scrollCoverage(x0,z0+MEADOW_TILE),se=scrollCoverage(x0+MEADOW_TILE,z0+MEADOW_TILE);

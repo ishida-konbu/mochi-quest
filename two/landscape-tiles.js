@@ -1,4 +1,5 @@
 import { isTimberFelled } from './living-build-trees.js';
+import { iseSwardCover } from './ise-sward-layout.js';
 import * as THREE from './vendor/three.module.min.js';
 import { MOUNTAIN_STREAMS, mountainStreamWaterAt } from './mountain-streams.js';
 import { DISTRICTS, TERRAIN_TILES, TERRAIN_SUBDIVISIONS } from './geography.js';
@@ -71,6 +72,7 @@ function horizonIndex(grid){
 export function createTerrainTiles(scene, mat) {
   const colors = ['#f2f0dc','#e3edce','#ebe8d7','#e6e2cc','#ede5ca','#e1e6d6',
     '#f4f6fc','#e8ca9e','#dfd7b9','#f3e0bd','#e4d5b5','#efd5ce','#a9c1b3','#e1d8bb','#dbd6bb','#d8d7bf','#e1d1b4','#c8d2af'].map(css);
+  const swardLight=css('#a9bc81'),swardShade=css('#889667'),sward=new THREE.Color();
   const soil = css('#efeadc'), stone = css('#d5d4c6'), hillPaper = css('#ebe9da'), c = new THREE.Color(), season = {};
   const bins = new Map();
   for (const tree of TREES) {
@@ -121,7 +123,8 @@ export function createTerrainTiles(scene, mat) {
       if(rise>0)ridgeTile=true;
       c.multiplyScalar(.96+.042*cos(x*.076+sin(z*.044))+.039*sin(z*.115+sin(x*.093)));
       c.lerp(hillPaper,ridge*.90);
-      const canopy=canopyAt(x,z);
+      const canopy=canopyAt(x,z),swardCover=iseSwardCover(x,z);
+      if(swardCover>0)c.lerp(sward.copy(swardLight).lerp(swardShade,canopy*.63),swardCover*.76);
       const lakeBank=max(0,1-abs(lakeRadius(x,z)-1)*FOREST_LAKE.rz/4.8,
         1-abs(isletRadius(x,z)-1)*LAKE_ISLET.rz/2.1);
       surface.push(canopy,max(lakeBank,max(0,1-abs(river-.2)/7.3),max(0,min(1,(7.6-coast)/8.2))),-.8);
