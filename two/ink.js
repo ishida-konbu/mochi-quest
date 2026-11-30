@@ -153,7 +153,6 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
       ...peachHazeUniforms(),
       painted: { value: target.texture },
       paperFibre: { value: paper },
-      daylight: { value: 1 },
       depthMap: { value: target.depthTexture },
       pixel: { value: new THREE.Vector2() },
       lens: { value: new THREE.Vector2() },
@@ -175,7 +174,7 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
       varying vec2 paperUV;
       uniform sampler2D painted,depthMap,paperFibre;
       uniform vec2 pixel,lens,clip;
-      uniform float focus,joineryFaceDistance,scroll,inkFogDensity,daylight,detailScale;
+      uniform float focus,joineryFaceDistance,scroll,inkFogDensity,detailScale;
       ${peachHazeShader}
       ${submergedLightGLSL}
       float meters(vec2 uv) {
@@ -273,32 +272,24 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
         }
         c=valleyMist(c,viewPoint(uv,1.),z);
         c=underwaterLight(c,viewPoint(uv,1.),z);
-        // Separate the drawing from the underlying wash. Reserved highlights
-        // take the paper tone; only deep pools and contours carry dense ink.
-        float paperLight = dot(c,vec3(.2126,.7152,.0722));
-        float lean = smoothstep(.012,.31,paperLight) * (1.-smoothstep(.66,1.24,paperLight));
-        float wash = paperLight + (.075 + .192*daylight) * lean;
-        vec3 stock = mix(vec3(.99,1.,1.02),vec3(1.045,1.015,.934),daylight);
-        float chroma = max(max(c.r,c.g),c.b) - min(min(c.r,c.g),c.b);
-        // A pale distant wash gives way to the actual dye, glaze and lacquer at hand.
-        float dye = smoothstep(.11,.54,chroma / (.038 + max(max(c.r,c.g),c.b)));
-        float closeDye = 1.-smoothstep(12.,78.,sceneryDepth);
-        vec3 drawing = wash*stock + (c-vec3(paperLight))*(.16+.21*dye+.55*dye*closeDye);
-        vec3 glaze = c * (1. + .22*(wash-paperLight)/max(.018,paperLight));
-        drawing=mix(drawing,glaze,.54*dye*closeDye);
-        // A diluted wash exposes the sheet between distant trees and stones.
-        // Keep the interior inks in night scenes and the colours of nearby clues.
-        float reserve=smoothstep(13.,90.,sceneryDepth)*daylight*smoothstep(.09,.48,paperLight);
-        drawing=mix(drawing,vec3(.90,.86,.76),.19*reserve);
-        float fibre = texture2D(paperFibre,uv/(224.*pixel)).a;
-        float fogPath = inkFogDensity*z;
-        float stroke = max(ridge*(.86+.20*drag),brush*.72) * (1.-smoothstep(36.,168.,sceneryDepth));
-        // Dry hairs skip a few raised fibres on light turns. A pressed line
-        // remains full and tapers into those breaks as its direction changes.
-        float skip=smoothstep(.021,.052,fibre)*(.20-.10*drag);
-        float pressure=(.80+.08*scroll)*stroke*(1.-skip)*inkVisibility*exp(-fogPath*fogPath);
-        drawing *= vec3(1.)-vec3(.94,.97,1.)*pressure;
-        c = drawing*(1.-.53*fibre);
+        // The sky and distant mist already carry the climate colour. Lay the
+        // handscroll wash on surfaces, thinning the paint through the same air
+        // as the scene fog. Keep the original pigment in fire and blossoms.
+        if (z < clip.y*.995) {
+          float fogPath=inkFogDensity*z;
+          float transmission=exp(-fogPath*fogPath);
+          float l=dot(c,vec3(.2126,.7152,.0722));
+          float chroma=max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b);
+          vec3 wash=mix(l*vec3(1.025,1.,.958),c,.68+.27*smoothstep(.05,.43,chroma));
+          wash+=vec3(.076,.066,.049)*smoothstep(.055,.32,l)*(1.-smoothstep(.55,.95,l));
+          c=mix(c,wash,scroll*transmission);
+
+          float fibre=texture2D(paperFibre,uv/(224.*pixel)).a;
+          float stroke=max(ridge*(.86+.20*drag),brush*.72)*(1.-smoothstep(36.,168.,sceneryDepth));
+          float skip=smoothstep(.021,.052,fibre)*(.20-.10*drag);
+          float pressure=mix(.24,.64,scroll)*stroke*(1.-skip)*inkVisibility;
+          c*=1.-transmission*(pressure+.18*fibre);
+        }
         // A gentle photographic shoulder preserves warm highlights in bright silk
         // and water, while leaving ordinary paper and ink at their original values.
         const float knee=.70;
@@ -345,8 +336,6 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
         const eye=camera.position;
         material.uniforms.submergedEye.value.set(eye.x,eye.y-water.line,eye.z,time);
       }
-      const light = scene.fog?.color;
-      material.uniforms.daylight.value = light ? THREE.MathUtils.smoothstep(light.g, .085, .46) : 1;
       material.uniforms.scroll.value = scroll;
       material.uniforms.inkFogDensity.value = scene.fog?.density || 0;
       material.uniforms.focus.value = focusDistance;
