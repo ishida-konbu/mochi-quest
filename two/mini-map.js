@@ -12,6 +12,11 @@ export function normalizeMiniMap(saved) {
   };
 }
 
+// The compact view is a presentation override, not a saved preference.
+export function miniMapDisplaySettings(settings, compact) {
+  return compact ? { ...settings, size: 'medium', zoom: .25 } : settings;
+}
+
 export function waypointRotation(player, target, previous = 0) {
   if (!target) return 0;
   const east = wrapWorld(target.x - player.x);
@@ -21,8 +26,10 @@ export function waypointRotation(player, target, previous = 0) {
   return -Math.atan2(east, -south);
 }
 
-export function createMiniMap(panel, saved, onChange, player, redraw) {
+export function createMiniMap(panel, saved, onChange, player, redraw, touchLayout) {
   const settings = normalizeMiniMap(saved);
+  const compact = () => touchLayout?.matches === true;
+  const display = () => miniMapDisplaySettings(settings, compact());
   const stage = panel.closest('#stage');
   const canvas = panel.querySelector('canvas');
   const open = panel.querySelector('#mini-button');
@@ -63,7 +70,7 @@ export function createMiniMap(panel, saved, onChange, player, redraw) {
     gesture = {
       id: event.pointerId, startX: event.clientX, startY: event.clientY,
       x: center?.x ?? player.x, z: center?.z ?? player.z,
-      metresPerPixel: miniMapWorldWidth / (settings.zoom * displayWidth),
+      metresPerPixel: miniMapWorldWidth / (display().zoom * displayWidth),
       rotation,
       threshold: event.pointerType === 'touch' ? 8 : 5, dragged: false,
     };
@@ -109,14 +116,17 @@ export function createMiniMap(panel, saved, onChange, player, redraw) {
   });
 
   function updateControls() {
-    stage.dataset.miniSize = settings.size;
-    size.value = settings.size;
-    smaller.disabled = settings.zoom === zoomLevels[0];
-    larger.disabled = settings.zoom === zoomLevels.at(-1);
-    scale.value = settings.zoom + '×';
+    const view = display();
+    stage.dataset.miniSize = view.size;
+    size.value = view.size;
+    size.disabled = compact();
+    smaller.disabled = compact() || view.zoom === zoomLevels[0];
+    larger.disabled = compact() || view.zoom === zoomLevels.at(-1);
+    scale.value = view.zoom + '×';
   }
 
   function zoomBy(step) {
+    if (compact()) return;
     const next = zoomLevels[zoomLevels.indexOf(settings.zoom) + step];
     if (!next) return;
     settings.zoom = next;
@@ -130,6 +140,7 @@ export function createMiniMap(panel, saved, onChange, player, redraw) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Escape'].includes(event.key)) event.stopPropagation();
   });
   size.addEventListener('change', () => {
+    if (compact()) return;
     settings.size = size.value;
     updateControls();
     onChange();
@@ -137,6 +148,10 @@ export function createMiniMap(panel, saved, onChange, player, redraw) {
   smaller.addEventListener('click', () => zoomBy(-1));
   larger.addEventListener('click', () => zoomBy(1));
   updateControls();
+  touchLayout?.addEventListener('change', () => {
+    updateControls();
+    requestDraw();
+  });
   recenter.hidden = true;
 
   return {
@@ -156,7 +171,7 @@ export function createMiniMap(panel, saved, onChange, player, redraw) {
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       // A small disc reduces its ink marks along with the available paper.
-      return { zoom: settings.zoom, pixelRatio: width / Math.max(132, displayWidth), rotation, navigationTarget,
+      return { zoom: display().zoom, pixelRatio: width / Math.max(132, displayWidth), rotation, navigationTarget,
         ...(center && { centerX: center.x, centerZ: center.z }) };
     },
   };

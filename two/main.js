@@ -55,6 +55,7 @@ import { inariWeatherAt } from './inari-weather.js';
 import { createAudio, normalizeVolumes } from '../sound.js';
 import { createAudioSettings } from './audio-settings.js';
 import { createMiniMap } from './mini-map.js';
+import { bindPlayerHudToggle } from './mobile-hud.js';
 import { atlasDestinations } from './atlas-destinations.js';
 import { localVisible } from './p5-people.js';
 import { guideBearing, mapPoint, restoreMapGoal, savedMapGoal } from './wayfinding.js';
@@ -138,13 +139,16 @@ function showSaveWarning(text) {
   $('save-notice').textContent = text && '未保存 · 旅の記録';
   $('save-notice').hidden = !text;
   $('save-notice').title = text;
+  $('player-hud-toggle').setAttribute('aria-label', text ? '旅の記録（未保存の注意あり）' : '旅の記録');
 }
 showSaveWarning(saveWarning);
 const state = game.state,
   p = state.player;
 syncBuildTerrain(state.livingWorld);
+const touchLayout = matchMedia('(pointer: coarse)');
+bindPlayerHudToggle($('player-hud-toggle'));
 const miniMap = createMiniMap($('mini-chart'), savedSettings.minimap, persistSettings, p,
-  () => redrawMiniMap(pinnedStorySite()));
+  () => redrawMiniMap(pinnedStorySite()), touchLayout);
 state.inariWeather = inariWeatherAt(p.x, p.z, state.time, state.flightSeed);
 const audio = createAudio(createSoundscape);
 let audible = savedSettings.sound !== false;

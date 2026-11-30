@@ -21,7 +21,7 @@
       });
     </script>
     <link rel="icon" href="../assets/ui/seal.svg" />
-    <link rel="stylesheet" href="./game.css?v=action-skip-1" />
+    <link rel="stylesheet" href="./game.css?v=mobile-hud-1" />
     <link rel="stylesheet" href="./life-book.css" />
     <link rel="stylesheet" href="./life-bag.css" />
     <link rel="stylesheet" href="./life-kitchen.css" />
@@ -207,7 +207,7 @@
           "./journey-transfer.js": "./journey-transfer.js?v=living-world-1",
           "./legend-flight.js": "./legend-flight.js?v=ryu-emaki-1",
           "./map.js": "./map.js?v=arrival-recovery-1",
-          "./mini-map.js": "./mini-map.js?v=mochiyori-actions-1",
+          "./mini-map.js": "./mini-map.js?v=mobile-hud-1",
           "./meadow-herbs.js": "./meadow-herbs.js?v=emaki-landscape-1",
           "./meadow-layout.js": "./meadow-layout.js?v=living-world-1",
           "./meadow.js": "./meadow.js?v=homestead-1",
@@ -377,7 +377,7 @@
     <template id="game-preloads">
       <link rel="modulepreload" href="./vendor/three.core.min.js" />
       <link rel="modulepreload" href="./vendor/three.module.min.js" />
-      <link rel="modulepreload" href="./main.js?v=kyoto-frames-1" />
+      <link rel="modulepreload" href="./main.js?v=mobile-hud-1" />
       <link rel="preload" as="fetch" crossorigin href="./assets/actors/nikkori/nikkori.glb?v=onsen-float" />
     </template>
     <script>
@@ -458,7 +458,11 @@
           ><button id="leap" aria-label="ジャンプ"><i data-glyph="jump"></i></button>
         </div>
       </div>
-      <section class="hud-player" aria-label="旅の記録">
+      <button id="player-hud-toggle" type="button" class="circle" aria-label="旅の記録" title="旅の記録を開く"
+        aria-expanded="false" aria-controls="player-hud">
+        <i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 16c0-5 2.8-10 7-10s7 5 7 10c0 2.2-3 3.5-7 3.5S5 18.2 5 16Z"/><path d="M9 13.5h.1m5.8 0h.1m-5 2.5q2 2 4 0"/></svg></i>
+      </button>
+      <section id="player-hud" class="hud-player" aria-label="旅の記録">
         <div class="hud-top">
           <canvas id="face" width="112" height="100" aria-label="お餅の表情"></canvas>
           <div class="bars">
@@ -676,7 +680,7 @@
         };
         // Give the already-downloading loader a paint opportunity before evaluating the game.
         Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), new Promise(resolve => setTimeout(resolve, 120))])
-          .then(() => import('./main.js?v=kyoto-frames-1'))
+          .then(() => import('./main.js?v=mobile-hud-1'))
           .catch(error => {
             console.error('Mochi Quest 2', error);
             status.textContent = error.name === 'WebGLUnavailableError'
