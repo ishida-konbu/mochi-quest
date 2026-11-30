@@ -31,7 +31,8 @@ let recipes;
 export function procession() {
   if (recipes) return recipes;
   const random = seeded(0xd8479);
-  const streets = REGIONS.map(r => ROADS.flatMap(road =>
+  const villageStreets=ROADS.filter(road=>road.id!=='ise-approach');
+  const streets = REGIONS.map(r => villageStreets.flatMap(road =>
     road.points.filter((point,i) => i%2===0 && (point[0]-r.x)**2+(point[1]-r.z)**2 < 90**2)
       .map(point => ({ point, width:road.width }))));
   const spots = [], nextDye = new Map();

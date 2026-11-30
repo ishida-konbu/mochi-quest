@@ -1,6 +1,5 @@
 import { ISE_ARRIVAL, ISE_SHRINE } from './ise-shrine-layout.js';
 import { WATER_Y } from './geography.js';
-import { todaijiPoint } from './todaiji-geography.js';
 
 const {abs,cos,sin,hypot,min,max,exp}=Math;
 function smooth(a,b,x) {
@@ -27,8 +26,9 @@ export const ISE_BRIDGE = {x:iseRiverX(657),z:657, width:5.3, length:22, yaw:Mat
 export const ISE_DECK = iseRiverLevel(ISE_BRIDGE.z)+1.93;
 export const onIseBridge = (x,z) => abs(x-ISE_BRIDGE.x)<=ISE_BRIDGE.length/2+.08 && abs(z-ISE_BRIDGE.z)<ISE_BRIDGE.width/2;
 const bridgeEnd = ISE_BRIDGE.x+ISE_BRIDGE.length/2;
-export const ISE_ROAD = {id:'ise-approach',destination:'伊勢神宮',origin:'東大寺街道',width:4.6,knots:[
-  todaijiPoint(230,544),[171,596],[209,609],[253,626],[300,638],[347,648],[401,657],
+export const ISE_ROAD = {id:'ise-approach',destination:'伊勢神宮',origin:'初日の出の浦',width:4.6,knots:[
+  [290,182],[287,212],[280,250],[280,289],[285,327],[288,365],[288,405],
+  [289,447],[292,483],[303,517],[316,548],[338,580],[360,607],[380,632],[401,657],
   [ISE_BRIDGE.x-23,657],[ISE_BRIDGE.x-11,657],[bridgeEnd,657],
   [492,657],[505,653],[ISE_ARRIVAL.x,ISE_ARRIVAL.z],
 ]};
@@ -41,12 +41,6 @@ export function iseDistrictAt(x,z) {
   return x>345 && z>505 && z<758 && iseShore(x,z)>2;
 }
 function approachGrade(x,z,ground) {
-  if(x>273 && x<360){
-    const along=z-(638+.22*(x-300));
-    const strength=smooth(273,291,x)*(1-smooth(335,360,x))*(1-smooth(3,14,abs(along)));
-    const level=11.5+1.65*(1-smooth(280,310,x))+2*smooth(323,360,x);
-    return ground+(level-ground)*strength;
-  }
   if(x>bridgeEnd && x<515){
     const along=z-(657-.52*max(0,x-493));
     const level=ISE_DECK+(12-ISE_DECK)*smooth(bridgeEnd,513,x);

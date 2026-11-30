@@ -1,5 +1,5 @@
 // The illustrated menagerie ranges through the same ten districts as the procession.
-import { BOUND, ORIGINAL_REGIONS as REGIONS, groundHeight, waterDepth, solidHeightAt, terrainHeight, WATER_Y, seeded, wrapCoord, wrapDelta } from './terrain.js';
+import { BOUND, ORIGINAL_REGIONS as REGIONS, groundHeight, nearIseApproach, waterDepth, solidHeightAt, terrainHeight, WATER_Y, seeded, wrapCoord, wrapDelta } from './terrain.js';
 
 import { dragonRings, dragonHipRing } from './dragon-anatomy.js';
 import { SCROLL_FAUNA } from './scroll-fauna.js';
@@ -35,6 +35,7 @@ export function wildlifeHomes(fixed) {
         const a=random()*2*Math.PI, r=17+random()*37;
         x=region.x+Math.sin(a)*r; z=region.z+Math.cos(a)*r;
         if (isFlying(type)) break;
+        if (nearIseApproach(x,z,.25)) continue;
         // Ground animals ranged outside the dye shop and its yard. Keep that
         // opening at the spring so the historical habitat draw stays stable.
         if((x-274)**2+(z+127)**2<10**2)continue;

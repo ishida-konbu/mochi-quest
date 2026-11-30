@@ -965,7 +965,7 @@ ROADS.push(lakesideApproach);
 roadCells.clear();
 ROADS.forEach(indexRoad);
 [GATES[4].x,GATES[4].z]=snowPoint(GATES[4].x,GATES[4].z);
-const extensions = [...CONNECTING_ROADS, {...road(ISE_ROAD.width,ISE_ROAD.knots),id:ISE_ROAD.id}, ...KYO_ROADS.map(([width,knots,paved])=>({...road(width,knots),paved})), {width:3.7,points:INARI_ROUTE}];
+const extensions = [...CONNECTING_ROADS, ...KYO_ROADS.map(([width,knots,paved])=>({...road(width,knots),paved})), {width:3.7,points:INARI_ROUTE}];
 for (const avenue of extensions) { ROADS.push(avenue); indexRoad(avenue); }
 for (const args of KYO_BUILDINGS) house(...args);
 export const TREES = trees.filter(t => !portReserved(t.x,t.z) && !reservedScenery(t.x,t.z) && (isBamboo(t) || keep.has(t)) &&
@@ -1360,6 +1360,16 @@ for (const tree of TREES) {
   const site = roadsideSites.get(tree.seed);
   if (site) [tree.x, tree.z] = site;
 }
+// Start the new road after the seeded planting survey. Clear the trunks
+// nearest its verge without changing the old trees' timber identities.
+const iseApproach={...ISE_ROAD,...road(ISE_ROAD.width,ISE_ROAD.knots)};
+ROADS.push(iseApproach);
+indexRoad(iseApproach);
+export function nearIseApproach(x,z,extra=0){
+  const radius=iseApproach.width/2+extra;
+  if(x<270-radius || x>512+radius || z<182-radius || z>660+radius)return false;
+  return iseApproach.points.some(([u,v])=>(x-u)**2+(z-v)**2<radius**2);
+}
 // Place the established woodland by the same survey used for the shores,
 // then seed a separate, much taller grove on the new eastern headland.
 function inReplantedSouth(x,z) {
@@ -1375,26 +1385,30 @@ const rotatedTrees=TODAIJI_TREES.map(([timberX,timberZ,h,kind,seed,form,woodland
   return {x,z,timberX,timberZ,h,kind:TODAIJI_TREE_KINDS[kind],seed,form:form??undefined,
     woodland:woodland?'temple-pass':undefined,yawOffset:todaijiYaw(0,timberX,timberZ)};
 });
-for(const tree of rotatedTrees){
-  if(tree.form===undefined || !nearRoad(tree.x,tree.z,2.7))continue;
-  // Re-seat only trunks on the verge of the new fork or tapered road join.
+function clearRoadTree(tree){
   const {x,z}=tree;
+  // Re-seat only trunks on the verge of the approach or tapered road join.
   let clear=false;
   for(let r=2;!clear && r<=14;r++){
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6;
       const u=x+r*cos(a),v=z+r*sin(a);
       if(nearRoad(u,v,2.7) || shoreDistance(u,v)<10 || inHutYard(u,v) || reservedScenery(u,v) ||
-        rotatedTrees.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2))continue;
+        rotatedTrees.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2) ||
+        TREES.some(t=>t!==tree && (t.x-u)**2+(t.z-v)**2<2.5**2))continue;
+      tree.timberX??=x;tree.timberZ??=z;
       tree.x=u;tree.z=v;clear=true;break;
     }
   }
 }
+for(const tree of TREES)if(nearIseApproach(tree.x,tree.z,2.7))clearRoadTree(tree);
+for(const tree of rotatedTrees)
+  if(nearIseApproach(tree.x,tree.z,2.7) || tree.form!==undefined && nearRoad(tree.x,tree.z,2.7))clearRoadTree(tree);
 TREES.splice(TREES.findIndex(t=>t.form!==undefined),0,...rotatedTrees.filter(t=>t.form===undefined));
 TREES.push(...rotatedTrees.filter(t=>t.form!==undefined));
 for(let i=ROCKS.length-1;i>=0;i--){
-  const {x,z}=ROCKS[i];
-  if(inReplantedSouth(x,z))ROCKS.splice(i,1);
+  const {x,z,rx,rz}=ROCKS[i];
+  if(inReplantedSouth(x,z) || nearIseApproach(x,z,max(rx,rz)+1.1))ROCKS.splice(i,1);
 }
 for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
   const [x,z]=todaijiPoint(u,v);

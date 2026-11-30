@@ -32,7 +32,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=todaiji-ise-1', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=todaiji-ise-2', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });

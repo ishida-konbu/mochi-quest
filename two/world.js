@@ -1742,7 +1742,7 @@ function roadsideInscriptions(p) {
     }
   }
   const ise=ROADS.find(r=>r.id===ISE_ROAD.id);
-  sign({...ise,destination:ISE_ROAD.destination,origin:ISE_ROAD.origin},5);
+  sign(ise,5);
   for (const road of CONNECTING_ROADS) {
     sign(road,6);
     if(road.id==='capital-road'){

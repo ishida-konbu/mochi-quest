@@ -1502,7 +1502,7 @@ dialog[data-folio] .sheet > header .circle {width:34px;height:34px;}
 .study-controls [aria-pressed='true'] {color:#793f2c;border-color:#975642;}
 dialog[data-folio] .sheet > header {position:sticky;top:0;z-index:1;background:#f3ead7 url('../assets/ui/paper.png');}
 .supply-register {display:flow-root;margin-top:20px;border-top:1px solid #a99a7b;}
-.supply-map {position:relative;background:#e3dcc3 url('./assets/world/journey-map.webp?v=todaiji-ise-1') center / 100% 100%;float:left;width:clamp(90px,20vw,148px);aspect-ratio:1;margin:0 16px 8px 0;border:1px solid #a59979;}
+.supply-map {position:relative;background:#e3dcc3 url('./assets/world/journey-map.webp?v=todaiji-ise-2') center / 100% 100%;float:left;width:clamp(90px,20vw,148px);aspect-ratio:1;margin:0 16px 8px 0;border:1px solid #a59979;}
 .supply-pin {width:10px;height:10px;background:#934431;border:2px solid #fcf1da;position:absolute;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1px #763724;}
 .supply-select {display:flex;align-items:center;flex-wrap:wrap;gap:6px;font:600 13px var(--min);}
 .supply-picker {border:1px solid #ae9c7c;padding:5px;font:600 14px var(--min);color:#3e392f;background:#faf4e2;}

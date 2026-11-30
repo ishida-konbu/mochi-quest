@@ -11,7 +11,7 @@ import { validFarming } from './p5-farming.js';
 import { validTrade } from './p5-trade.js';
 import {createMakingState,validMakingState} from './p5-build-account.js';
 import {migrateRoofOrnaments} from './p55-roof-socket-migration.js';
-import { relocateTodaijiPosition, terrainContactHeight } from './terrain.js';
+import { nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
 import { todaijiYaw } from './todaiji-geography.js';
 import { resurveyRelocatedBuilds } from './living-build.js';
 export const JOURNEY_VERSION = 16;
@@ -37,11 +37,16 @@ export function validLivingWorld(world) {
 function relocateSurvey(world) {
   const structures=new Map(world.structures.map(s=>[s.id,s]));
   const moved=new Set();
+  const roadGroups=new Set(world.structures.filter(s=>nearIseApproach(s.x,s.z,8) ||
+    s.lotPose && nearIseApproach(s.lotPose.x,s.lotPose.z,20)).map(s=>s.campId??s.id));
   world.structures=world.structures.map(s=>{
     const origin=structures.get(s.campId) ?? s;
     if(![origin.x,origin.z,s.x,s.z,s.yaw].every(Number.isFinite) || Math.abs(s.yaw)>2*Math.PI)return s;
     const [x,z]=relocateTodaijiPosition(origin.x,origin.z);
-    if(x===origin.x && z===origin.z)return s;
+    if(x===origin.x && z===origin.z){
+      if(roadGroups.has(s.campId??s.id))moved.add(s.id);
+      return s;
+    }
     const angle=todaijiYaw(0,origin.x,origin.z),c=Math.cos(angle),k=Math.sin(angle);
     function move(p){
       if(![p.x,p.z,p.yaw].every(Number.isFinite))return p;
@@ -57,7 +62,27 @@ function relocateSurvey(world) {
     const [x,z]=relocateTodaijiPosition(p.x,p.z);
     return x===p.x && z===p.z ? p : {...p,x,z,y:terrainContactHeight(x,z)};
   });
+  for(const [i,plot] of world.plots.entries()){
+    if([plot.x,plot.y,plot.z].every(Number.isFinite) && nearIseApproach(plot.x,plot.z,2))
+      world.plots[i]=relocateRoadsidePlot(world,plot);
+  }
   return moved;
+}
+
+function relocateRoadsidePlot(world,plot) {
+  for(const distance of [3,4.5,6,9,12,18]){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      const x=Math.round((plot.x+distance*Math.cos(a))*2)/2;
+      const z=Math.round((plot.z+distance*Math.sin(a))*2)/2;
+      if(nearIseApproach(x,z,2) || world.plots.some(p=>p!==plot && Math.hypot(p.x-x,p.z-z)<3.45))continue;
+      const y=terrainContactHeight(x,z);
+      if(y-waterSurfaceAt(x,z,0,y)<.48 || staticVolumeAt(x,z,y+.04,.46,1.65))continue;
+      const candidate={...plot,x,y,z};
+      if(validFarming({...world,plots:[candidate]}))return candidate;
+    }
+  }
+  return plot;
 }
 
 export function readLivingWorld(version, record, state) {

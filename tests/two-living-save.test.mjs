@@ -6,7 +6,7 @@ import { SAVE_KEY, LEGACY_KEY, BACKUP_KEY, PREVIOUS_KEY, SETTINGS_KEY, decodeJou
 import { BASIC_RECIPE, craftRecipe } from '../two/living-craft.js';
 import { JOURNEY_VERSION } from '../two/living-save.js';
 import { timberTree } from '../two/living-build.js';
-import { relocateTodaijiPosition } from '../two/terrain.js';
+import { nearIseApproach, relocateTodaijiPosition } from '../two/terrain.js';
 import { todaijiYaw } from '../two/todaiji-geography.js';
 
 function mockStore(initial) {
@@ -125,19 +125,24 @@ test('v15 travellers, homesteads and stumps move with the Todaiji peninsula once
   assert.deepEqual(loaded.save(),next);
 });
 
-test('a campsite on the neck survives when the new approach occupies its former parcel', () => {
+test('a dawn campsite and its yuzu plot reopen beside the new Ise road', () => {
   const old=createGame().save();
   old.version=15;
-  const former={id:'build-1',kind:'camp',x:265,y:21.742791941129795,z:550,yaw:.6,
-    terrain:'slope',regionId:'todaiji',foundationWood:2};
-  Object.assign(old.livingWorld,{structures:[former],nextStructureId:2});
+  const former={id:'build-1',kind:'camp',x:292,y:4.212563012384065,z:215,yaw:0,
+    terrain:'plain',regionId:'dawn',foundationWood:0};
+  const yuzu={id:'p5.plot.1',crop:'yuzu',x:285,y:4.105367878834251,z:218,region:'dawn',campId:former.id,
+    irrigated:false,planted:480,lastMinute:480,waterUntil:1920,growth:0,harvests:0};
+  Object.assign(old.livingWorld,{structures:[former],nextStructureId:2,plots:[yuzu],nextPlotId:2});
+  assert.ok(nearIseApproach(yuzu.x,yuzu.z,2));
   const game=createGame(old);
   assert.ok(game.restored);
-  const [camp]=game.state.livingWorld.structures;
+  const {structures:[camp],plots:[plot]}=game.state.livingWorld;
   assert.equal(camp.id,former.id);
   assert.equal(camp.regionId,former.regionId);
-  const [x,z]=relocateTodaijiPosition(former.x,former.z);
-  assert.ok(Math.hypot(camp.x-x,camp.z-z)<18);
+  assert.ok(Math.hypot(camp.x-former.x,camp.z-former.z)<18);
+  assert.ok(Math.hypot(plot.x-yuzu.x,plot.z-yuzu.z)<18);
+  assert.equal(nearIseApproach(plot.x,plot.z,2),false);
+  assert.deepEqual({...plot,x:yuzu.x,y:yuzu.y,z:yuzu.z},yuzu);
   assert.ok(createGame(game.save()).restored);
 });
 
