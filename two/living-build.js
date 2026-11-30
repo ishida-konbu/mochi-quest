@@ -1,3 +1,4 @@
+import { onIseSacredGround } from './ise-landscape.js';
 import {isShopFloor,shopPosition,counter} from './p55-shop-counter.js';
 import {REGIONAL_MODULES as regional} from './p5-build-catalog.js';
 import {packagePlan} from './p5-build-plan.js';
@@ -443,6 +444,7 @@ const timberGoods={pine:'pineWood','red-pine':'pineWood','black-pine':'pineWood'
 export function fellTree(world,id) {
   const tree=timberTree(id);
   if(!tree || world.felledTrees.includes(id))return fail('この木はすでに伐り終えています。');
+  if(onIseSacredGround(tree.x,tree.z))return fail('神域の木は伐れません。');
   const good=world.timberChoice&&timberGoods[tree.kind];
   if(good?(world.materials[good]??0)+6>P5_RESOURCES[good].limit:!Number.isSafeInteger(world.wood+6))return fail('これ以上の木材は記録できません。');
   world.felledTrees=[...world.felledTrees,id];world.treeReadyAt={...world.treeReadyAt,[id]:Math.ceil(world.worldMinute)+DAY_MINUTES};

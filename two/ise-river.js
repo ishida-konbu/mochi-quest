@@ -1,6 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
+import { WORLD_BOUND, TERRAIN_TILES, TERRAIN_SUBDIVISIONS } from './geography.js';
+import { createGravelSurface } from './ise-gravel.js';
 import { sculpture } from './pilgrimage-pigment.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_RIVER, iseRiverHalfWidth, iseRiverLevel, iseRiverX } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_RIVER, iseRiverHalfWidth, iseRiverLevel, iseRiverX } from './ise-landscape.js';
 
 function waterRibbon(clock) {
   const vertices=[],uv=[],indices=[];
@@ -36,17 +38,33 @@ function waterRibbon(clock) {
         float edge=smoothstep(.34,.50,abs(u-.5));
         float shallow=1.-smoothstep(218.,253.,z);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.84,.75),.43*glint+.16*edge);
-        diffuseColor.a=(.33+.21*glint-.09*edge)*shallow;
+        diffuseColor.a=(.28+.23*glint-.06*edge)*shallow;
       `);
   };
   const water=new THREE.Mesh(g,m);
-  water.name='伊勢神宮の清流';water.renderOrder=4;
+  water.name=ISE_NAME+'の清流';water.renderOrder=4;
   return water;
 }
 
-export function createIseRiver(groundAt) {
+export function createIseRiver(groundAt,washedStones) {
   const group=new THREE.Group(),clock={value:0};
-  group.add(waterRibbon(clock));
+  // Follow exactly the same triangles as the surveyed river bed so the wash
+  // cannot lift above the bank on a sharp bend or cut through its shallow bars.
+  const step=2*WORLD_BOUND/(TERRAIN_TILES*TERRAIN_SUBDIVISIONS);
+  const startX=425, startZ=Math.floor(ISE_RIVER.head/step)*step;
+  const columns=Math.ceil((522-startX)/step);
+  const rows=1+Math.ceil((ISE_RIVER.mouth-startZ)/step);
+  const bed=createGravelSurface(rows,columns,(i,t)=>{
+    const u=startX+t*columns*step,v=startZ+i*step;
+    const shore=iseRiverHalfWidth(v)+4.3+.47*Math.sin(v*.21)+.23*Math.cos(v*.59);
+    const across=Math.abs(u-iseRiverX(v))/shore;
+    const edge=1-THREE.MathUtils.smoothstep(across,.67,1);
+    const lower=THREE.MathUtils.smoothstep(v,ISE_RIVER.head,ISE_RIVER.head+13);
+    const upper=1-THREE.MathUtils.smoothstep(v,ISE_RIVER.mouth-18,ISE_RIVER.mouth);
+    return [u,groundAt(u,v)+.035,v,edge*lower*upper];
+  },{color:'#cec4ac',wash:washedStones});
+  bed.name='清流の玉砂利';
+  group.add(bed,waterRibbon(clock));
   const bridge=sculpture();
   const {x,z,width,length}=ISE_BRIDGE,deck=ISE_DECK;
   const cedar=['#97714c','#a88155','#987851','#b28d60','#92704e'];
@@ -71,10 +89,11 @@ export function createIseRiver(groundAt) {
     bridge.box('#aaa99a',x+side*(length/2-.24),deck-.58,z,.76,1.15,width+.28);
   }
   const crossing=new THREE.Mesh(bridge.finish(),new THREE.MeshLambertMaterial({vertexColors:true}));
-  crossing.name='神宮の木橋';crossing.castShadow=crossing.receiveShadow=true;group.add(crossing);
+  crossing.name=ISE_NAME+'の木橋';crossing.castShadow=crossing.receiveShadow=true;group.add(crossing);
 
   // Soft rounded gravel stays visible through the blue-green surface.
-  const stones=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),550);
+  const stones=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),1170);
+  stones.name='川床と岸の玉石';
   const pebble=new THREE.Object3D(),tint=new THREE.Color();
   let state=0x49534547;
   const random=()=>{
@@ -82,13 +101,14 @@ export function createIseRiver(groundAt) {
     return state/0x100000000;
   };
   for(let i=0;i<stones.count;i++){
-    const v=532+random()*225,u=iseRiverX(v)+(random()-.5)*2.45*iseRiverHalfWidth(v);
-    const size=.11+random()**2*.59;
-    pebble.position.set(u,groundAt(u,v)+.025,v);
+    const v=532+random()*225;
+    const u=iseRiverX(v)+(random()-.5)*(2*iseRiverHalfWidth(v)+6.5);
+    const size=.038+random()**2*(i%8===0?.34:.15);
+    pebble.position.set(u,groundAt(u,v)+.047,v);
     pebble.rotation.y=random()*Math.PI;
     pebble.scale.set(size,.38*size,.75*size);pebble.updateMatrix();
     stones.setMatrixAt(i,pebble.matrix);
-    stones.setColorAt(i,tint.set(['#ada380','#8f9480','#b2aea0','#797b6d','#a98e73'][i%5]));
+    stones.setColorAt(i,tint.set(['#c7c0ab','#9b9f91','#d9d2bd','#929283','#b5aa96'][i%5]));
   }
   stones.receiveShadow=true;group.add(stones);
   return {group,clock};

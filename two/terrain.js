@@ -28,7 +28,8 @@ import { portTerrain,portShore,portSolids,portReserved,SEAPORTS,portPoint } from
 import { OLD_TODAIJI, inOldTodaijiSurvey, originalTodaijiPoint, todaijiPoint, todaijiYaw } from './todaiji-geography.js';
 import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plantings.js';
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_ROAD, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -69,7 +70,7 @@ export const REGIONS = [
     const [x,z]=portPoint(p,-5,7);
     return {...p,x,z};
   }),
-  {id:'ise',name:'伊勢神宮',...ISE_ARRIVAL},
+  {id:'ise',name:ISE_NAME,...ISE_ARRIVAL},
 ];
 const earlierRegions=REGIONS.slice(0,-1).map(r=>r.id==='todaiji'?{...r,...OLD_TODAIJI}:r);
 function nearestRegion(x, z, regions, halfSpan) {
@@ -1367,7 +1368,7 @@ ROADS.push(iseApproach);
 indexRoad(iseApproach);
 export function nearIseApproach(x,z,extra=0){
   const radius=iseApproach.width/2+extra;
-  if(x<270-radius || x>512+radius || z<182-radius || z>660+radius)return false;
+  if(x<270-radius || x>816+radius || z<182-radius || z>870+radius)return false;
   return iseApproach.points.some(([u,v])=>(x-u)**2+(z-v)**2<radius**2);
 }
 // Place the established woodland by the same survey used for the shores,
@@ -1414,16 +1415,31 @@ for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
   const [x,z]=todaijiPoint(u,v);
   if(!nearRoad(x,z,rx+1.1))ROCKS.push({x,z,rx,rz,h,yaw:todaijiYaw(yaw,u,v),stratum,tint});
 }
-const isePlanting=seeded(0x495345),cedarFamily=TREE_FAMILIES.findIndex(f=>f[0]==='cedar');
 const giantCedars=[];
-for(let i=0;i<1550 && giantCedars.length<126;i++){
-  const x=336+isePlanting()*327,z=519+isePlanting()*223;
-  const h=50+10*isePlanting(),ground=terrainHeight(x,z);
-  if(iseShore(x,z)<17 || ground<4 || nearRoad(x,z,9) ||
-    hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)<39 ||
-    abs(x-iseRiverX(z))<iseRiverHalfWidth(z)+6 ||
-    giantCedars.some(t=>(x-t.x)**2+(z-t.z)**2<14**2))continue;
-  giantCedars.push({x,z,h,kind:'cedar',form:cedarFamily*TREE_FORMS_PER_FAMILY+i%4,seed:8200000+i,ground});
+function cedarSite(x,z) {
+  return iseShore(x,z)>14 && terrainHeight(x,z)>4 &&
+    !nearIseApproach(x,z,13) && hypot(x-ISE_SHRINE.x,z-ISE_SHRINE.z)>43 &&
+    (z<515 || z>780 || abs(x-iseRiverX(z))>iseRiverHalfWidth(z)+10) &&
+    giantCedars.every(t=>(x-t.x)**2+(z-t.z)**2>=18**2);
+}
+for(const [timberX,timberZ,height,formerForm,seed] of ISE_CEDAR_SURVEY){
+  const spread=smooth(485,651,timberX);
+  const a=timberX+300*spread,b=timberZ+200*spread;
+  let site=cedarSite(a,b)?[a,b]:null;
+  for(let r=6;!site && r<=174;r+=6){
+    for(let i=0;i<24;i++){
+      const angle=i*Math.PI/12+seed%37;
+      const x=a+r*cos(angle),z=b+r*sin(angle);
+      if(cedarSite(x,z)){site=[x,z];break;}
+    }
+  }
+  if(site){
+    const [x,z]=site;
+    // The short multi-stem forms bow their lowest limbs below the bare bole
+    // when doubled. Use the two open forms, choosing the taller bole at its foot.
+    const form=formerForm%2===0 && height>=54 ? 10 : 8;
+    giantCedars.push({x,z,timberX,timberZ,h:2*height,kind:'cedar',form,seed,ground:terrainContactHeight(x,z)});
+  }
 }
 TREES.push(...giantCedars);
 const forestFootings=new WeakMap();
@@ -1974,7 +1990,7 @@ export function overheadHeight(x, z, feet, radius = 0, roofsOnly = false) {
 }
 const palaceBed = terrainHeight(RYUGU.x,RYUGU.z);
 export function staticVolumeAt(x,z,feet,radius=.24,body=1.42,baseOnly=false) {
-  if (terrainContactHeight(x,z) > feet+.001 || palaceSolid(x,z,feet,palaceBed,body,radius)) return true;
+  if (inIseSanctum(x,z,radius) || terrainContactHeight(x,z) > feet+.001 || palaceSolid(x,z,feet,palaceBed,body,radius)) return true;
   const bridge=bridgeAt(x,z);
   if (bridge) {
     const deck=bridgeHeight(bridge,z);
@@ -1992,7 +2008,7 @@ export function staticVolumeAt(x,z,feet,radius=.24,body=1.42,baseOnly=false) {
   return false;
 }
 export function canOccupy(x,z,feet,radius=.24,bodyHeight=1.42) {
-  return highest(x,z,radius,feet,false,bodyHeight) <= feet+.34 &&
+  return !inIseSanctum(x,z,radius) && highest(x,z,radius,feet,false,bodyHeight) <= feet+.34 &&
     overheadHeight(x,z,feet,radius) >= feet+bodyHeight;
 }
 export function canLand(x, z, feet) {

@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { ISE_NAME } from './ise-landscape.js';
 import { sculpture } from './pilgrimage-pigment.js';
 import { brushWash, surfaceGrain } from './scroll-sculpt.js';
 import { ISE_SHRINE, ISE_COURT, ISE_STEPS, ISE_TORII, ISE_HALLS, ISE_FENCES,
@@ -252,7 +253,7 @@ function hall(b,h) {
 export function createIseShrine(groundAt) {
   const root=new T.Group();
   const {x,z,yaw}=ISE_SHRINE, y=groundAt(x,z);
-  root.name='伊勢神宮';
+  root.name=ISE_NAME;
   root.position.set(x,y,z);
   root.rotation.y=yaw;
   const wood=sculpture(), earth=sculpture();

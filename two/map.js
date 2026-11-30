@@ -32,7 +32,7 @@ let paper, paperRequest;
 export function loadMapPaper() {
   if (!paperRequest) {
     const image = new Image();
-    image.src = new URL('./assets/world/journey-map.webp?v=todaiji-ise-2', import.meta.url).href;
+    image.src = new URL('./assets/world/journey-map.webp?v=tokowaka-1', import.meta.url).href;
     paperRequest = image.decode()
       .then(() => image, recoverMapPaper)
       .then(result => { paper = result; });
@@ -270,7 +270,7 @@ function* mapPaperSteps() {
     'M.26,-.86 Q.29,-1.12 .48,-1.24 Q.46,-1.00 .26,-.86 Z');
   for(const t of TREES){
     if(t.seed%6!==0) continue;
-    const u=toX(t.x),v=toX(t.z),h=t.h*adj*.64;
+    const u=toX(t.x),v=toX(t.z),h=Math.min(t.h,60)*adj*.64;
     if(t.kind==='moso' && isNishiyamaTree(t)){
       const size=Math.max(3.1,h);
       g.save();g.translate(u,v);g.scale(t.seed%12 ? size : -size,size);

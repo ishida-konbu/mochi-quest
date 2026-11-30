@@ -88,28 +88,35 @@ function fairwayDistance(along,timing) {
   const t=(along-timing.entry)/(timing.exit-timing.entry);
   return along+timing.extra*t*t*(3-2*t);
 }
-function eastPassage(southernSoundings) {
+const southernEast=[[355,1169],[158,1196],[-68,1132]],southernWest=[[-99,1181],[158,1255],[390,1221]];
+function eastPassage(southernSoundings,eastShelf=[[724,756],[604,1035]]) {
   return harbourLeg('clockwise-east',tsuruga,[
     portPoint(tsuruga,-69,49),portPoint(tsuruga,-84,52),[465,-1503],[590,-1518],[721,-1480],[926,-1309],[1010,-1070],
-    [962,-681],[933,-127],[800,380],[724,756],[604,1035],...southernSoundings,[-342,875],
+    [962,-681],[933,-127],[800,380],...eastShelf,...southernSoundings,[-342,875],
     [-798,649],[-1040,267],[-1113,-63],[-1090,-299],[-1052,-394],[-978,-449],[-814,-475],
     [-627,-510],[-489,-544],[-377,-535],[-293,-548],portPoint(sakai,64,78),portPoint(sakai,61,62),
   ],sakai);
 }
 const formerEastbound=eastPassage([[181,1054]]);
-const eastbound=roundCape(eastPassage([[355,1169],[158,1196],[-68,1132]]),formerEastbound,[724,756],[-798,649]);
+const todaijiEastbound=roundCape(eastPassage(southernEast),formerEastbound,[724,756],[-798,649]);
+const eastbound=roundCape(eastPassage(southernEast,[
+  [973,503],[1114,613],[1174,732],[1184,848],[1104,1016],[944,1106],[700,1115],
+]),formerEastbound,[933,-127],[-1040,267]);
 const sakaiChannel=[[-56,52],[-54.4,62],[-48,81],[-40,101],[-36,115]].map(([u,v])=>portPoint(sakai,u,v));
-function westPassage(southernSoundings) {
+function westPassage(southernSoundings,eastShelf=[[648,1084],[788,779]]) {
   return harbourLeg('counterclockwise-south',sakai,[
     ...sakaiChannel,[-432,-611],[-591,-585],
     [-811,-522],[-999,-444],[-1135,-302],[-1151,-59],[-1080,305],[-842,702],
-    [-360,933],...southernSoundings,[648,1084],[788,779],[856,392],[1004,-112],
+    [-360,933],...southernSoundings,...eastShelf,[856,392],[1004,-112],
     [1072,-697],[1081,-1066],[960,-1354],[709,-1542],[510,-1562],[339,-1574],
     [187,-1567],[91,-1567],[68,-1563],[51,-1553],[42,-1540],[41,-1527],[49,-1514],[66,-1504],[88,-1501],[128,-1500],[187,-1504],[245,-1510],portPoint(tsuruga,67,58),
   ],tsuruga);
 }
 const formerWestbound=westPassage([[185,1113]]);
-const westbound=roundCape(westPassage([[-99,1181],[158,1255],[390,1221]]),formerWestbound,[-842,702],[788,779]);
+const todaijiWestbound=roundCape(westPassage(southernWest),formerWestbound,[-842,702],[788,779]);
+const westbound=roundCape(westPassage(southernWest,[
+  [705,1192],[980,1184],[1168,1082],[1262,897],[1261,750],[1193,601],[1048,474],
+]),formerWestbound,[-591,-585],[960,-1354]);
 const northwest=harbourLeg('clockwise-north',sakai,[
   ...sakaiChannel,[-421,-631],[-583,-626],[-739,-669],
   [-857,-743],[-896,-898],[-869,-1050],[-825,-1197],[-683,-1306],[-478,-1396],
@@ -244,7 +251,7 @@ function localContact(p,x,z,feet,radius=0,bound=WORLD_BOUND,bodyHeight=1.33) {
 // Reconstruct a saved deck in its original timetable and world size before
 // transferring the passenger's local position, storey and bearing to its successor.
 const oldBound=416*Math.SQRT2*2;
-let legacyRoutes,legacyFleet,previousOceanShips,previousSouthernFleet;
+let legacyRoutes,legacyFleet,previousOceanShips,previousSouthernFleet,previousTokowakaFleet;
 function resumeVoyageTraveller(player,time,ships,lanes,bound=WORLD_BOUND) {
   if(player.mode==='kusa' || player.diveDepth)return player;
   const feet=player.y-player.h;
@@ -258,16 +265,19 @@ function resumeVoyageTraveller(player,time,ships,lanes,bound=WORLD_BOUND) {
   }
   return player;
 }
+function historicalFairways(clockwise,counterclockwise) {
+  const previousLegs=new Map([[eastbound,clockwise],[westbound,counterclockwise]]);
+  return FLEET.filter(ship=>ship.route).map(ship=>({
+    ...ship,route:{...ship.route,legs:ship.route.legs.map(leg=>previousLegs.get(leg)??leg)},
+  }));
+}
 export function restoreSouthernVoyageTraveller(player,time) {
-  if(!previousSouthernFleet){
-    // The atlas and current voyages round the moved cape. Saves from the
-    // earlier survey stored world coordinates aboard the unshifted fairways.
-    const previousLegs=new Map([[eastbound,formerEastbound],[westbound,formerWestbound]]);
-    previousSouthernFleet=FLEET.filter(ship=>ship.route).map(ship=>({
-      ...ship,route:{...ship.route,legs:ship.route.legs.map(leg=>previousLegs.get(leg)??leg)},
-    }));
-  }
+  previousSouthernFleet??=historicalFairways(formerEastbound,formerWestbound);
   return resumeVoyageTraveller(player,time,previousSouthernFleet);
+}
+export function restoreTokowakaVoyageTraveller(player,time) {
+  previousTokowakaFleet??=historicalFairways(todaijiEastbound,todaijiWestbound);
+  return resumeVoyageTraveller(player,time,previousTokowakaFleet);
 }
 export function restoreHarbourTraveller(player,time,edition){
   const movedPort=edition<9;

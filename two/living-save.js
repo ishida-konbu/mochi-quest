@@ -14,7 +14,7 @@ import {migrateRoofOrnaments} from './p55-roof-socket-migration.js';
 import { nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
 import { todaijiYaw } from './todaiji-geography.js';
 import { resurveyRelocatedBuilds } from './living-build.js';
-export const JOURNEY_VERSION = 16;
+export const JOURNEY_VERSION = 17;
 function regionalState(){
   return {...createRegionalLedger(),...createMakingState(),timberChoice:false,...createLessonsState(),nextPlotId:1,plots:[],seeds:{},seedGifts:{}};
 }
@@ -95,7 +95,7 @@ export function readLivingWorld(version, record, state) {
     record={...regionalState(),...structuredClone(record),schemaVersion:3};
     version=15;
   }
-  if(version!==15 && version!==JOURNEY_VERSION)return null;
+  if(version<15 || version>JOURNEY_VERSION)return null;
   record=migrateRoofOrnaments(record);
   if(!Array.isArray(record?.structures) || record.structures.length>MAX_STRUCTURES || !record.structures.every(s=>s && typeof s==='object') ||
      !Array.isArray(record?.plots) || record.plots.length>48 || !record.plots.every(p=>p && typeof p==='object'))return null;

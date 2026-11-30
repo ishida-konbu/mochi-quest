@@ -1,3 +1,4 @@
+import { onIseSacredGround } from './ise-landscape.js';
 import {frameBounds} from './p55-free-frame.js';
 import {REGIONAL_MODULES} from './p5-build-catalog.js';
 import {measureRegional,bathApronAt} from './p5-build-survey.js';
@@ -65,12 +66,13 @@ export const nearestTimberTree=(world,p,range=Infinity)=>closestTimberTrees(worl
 // Measure to the particular bole facing the traveller, including an individual
 // culm on the edge of a wide bamboo stand. The 12 m bins avoid scanning the island.
 export function reachableTimberTree(world,p,collisions){
+  if(onIseSacredGround(p.x,p.z))return null;
   if(p.activity)return null;
   const palm=p.y+.64+(p.mount?.48:0);
   let best=null;
   for(const source of nearbyTrees(p,6)){
     const id=timberId(source);
-    if(world.felledTrees.includes(id))continue;
+    if(world.felledTrees.includes(id) || onIseSacredGround(source.x,source.z))continue;
     const t=timberTree(id),cut=timberCut(t);
     for(const stem of cut.culms??[cut]){
       const dx=p.x-stem.x,dz=p.z-stem.z,r=Math.hypot(dx,dz);
@@ -134,7 +136,7 @@ export function routeBlocked(state,p,r,contains=(q,range)=>buildDistance(q,p)<ra
   return false;
 }
 function protectedPlot(p,r,region,restoring){
-  return storyLandParcels.some(s=>buildDistance(p,s)<10+r) ||
+  return onIseSacredGround(p.x,p.z,r) || storyLandParcels.some(s=>buildDistance(p,s)<10+r) ||
     (!restoring && STORY_SITES.some(s=>buildDistance(p,s)<5+r)) || WAYSIDE_SITES.some(s=>buildDistance(p,s)<8+r) ||
     LIVING_SITES.some(s=>buildDistance(p,s)<4+r) || buildDistance(region,p)<12+r ||
     (region.id==='shrine' && buildDistance(region,p)<35+r) ||
@@ -152,6 +154,7 @@ export function clearRaisedTread(world,site,t,state){
 }
 function packageGroundSurvey(world,p,state,shape){
   const region=REGIONS[regionAt(p.x,p.z)],r=shape.radius;
+  if(onIseSacredGround(p.x,p.z,r))return failure('神域では建てられません。');
   if(['peach','ryugu'].includes(region.id) && !localVisible(world,region.id,region.id))
     return failure('この土地ではまだ普請の許しを得ていません。');
   if(!CAMP_REGIONS.includes(region.id))
@@ -269,6 +272,7 @@ export function groundSurvey(world,kind,p,state,legacyFoundation,packageShape) {
     ...(legacyFoundation?{legacyFoundation:true}:{})};
 }
 export function surveySite(world,kind,pose,{excludeId,state,sourceRecord,snapChest=true,reservedRoots=[],carriedCamp}={}) {
+  if(onIseSacredGround(pose?.x,pose?.z))return failure('神域では建てられません。');
   if(!Object.hasOwn(BUILD_MODULES,kind) || !pose || ![pose.x,pose.z,pose.yaw??0].every(Number.isFinite))return failure('地面を選んでください。');
   if(REGIONAL_MODULES[kind])return measureRegional(world,REGIONAL_MODULES[kind],pose,{state,clearRaisedTread},groundSurvey,BUILD_MODULES);
   const source=sourceRecord ?? (excludeId && world.structures.find(s=>s.id===excludeId));

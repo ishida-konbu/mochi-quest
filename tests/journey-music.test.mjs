@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { JOURNEY_MUSIC, journeyMusicCue, regionMusicCue } from '../two/journey-music.js';
+import { JOURNEY_MUSIC, journeyMusicCue } from '../two/journey-music.js';
 import { GATE_V, PALACE_BED, PALACE_LEVELS, palacePoint } from '../two/ryugu-layout.js';
 import { REGIONS } from '../two/terrain.js';
 
 test('each destination, the palace interior, the boat and the bicycle have a named local track', () => {
-  const cues = [...new Set(REGIONS.map(({id})=>regionMusicCue(id))), 'palace', 'boat', 'bike'];
+  const cues = [...REGIONS.map(({id})=>id), 'palace', 'boat', 'bike'];
   assert.deepEqual(Object.keys(JOURNEY_MUSIC).sort(), cues.sort());
-  assert.equal(journeyMusicCue({regionId:'ise',player:{x:533,z:637,y:12}}),'todaiji');
+  assert.equal(journeyMusicCue({regionId:'ise',player:{x:533,z:637,y:12}}),'ise');
+  assert.equal(JOURNEY_MUSIC.ise.title,'Earth Breathing');
   const tracks = Object.values(JOURNEY_MUSIC);
   assert.equal(new Set(tracks.map(track => track.file)).size, tracks.length);
   for (const { title, artist, file } of tracks) {

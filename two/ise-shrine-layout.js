@@ -1,6 +1,6 @@
 // The raised court shares a survey with the approach, scenery and contacts.
 // Local +Z points out through the entrance toward the river crossing.
-export const ISE_SHRINE = {x:533, z:637, yaw:-Math.PI/3};
+export const ISE_SHRINE = {x:833, z:837, yaw:-Math.PI/3};
 const c=Math.cos(ISE_SHRINE.yaw), s=Math.sin(ISE_SHRINE.yaw);
 export function iseShrinePoint(u,v) {
   return {x:ISE_SHRINE.x+u*c+v*s,z:ISE_SHRINE.z-u*s+v*c};
@@ -37,16 +37,17 @@ export function iseHallSteps(hall) {
 
 function fence(rx, back, front, gate, height, slatted) {
   const depth=front-back, z=(front+back)/2;
+  const frontBoards=gate ? [-1,1].map(side=>({x:side*(rx+gate/2)/2,length:rx-gate/2}))
+    : [{x:0,length:2*rx}];
   return [
     {x:0,z:back,length:2*rx,turn:0,height,slatted},
-    ...[-1,1].flatMap(side=>[
-      {x:side*rx,z,length:depth,turn:Math.PI/2,height,slatted},
-      {x:side*(rx+gate/2)/2,z:front,length:rx-gate/2,turn:0,height,slatted},
-    ]),
+    ...[-1,1].map(side=>({x:side*rx,z,length:depth,turn:Math.PI/2,height,slatted})),
+    ...frontBoards.map(boards=>({...boards,z:front,turn:0,height,slatted})),
   ];
 }
 export const ISE_FENCES = [
-  ...fence(17.05,-14.98,10.94,6.28,1.62,false),
+  // The inner torii stands over the uninterrupted boards across the stair.
+  ...fence(17.05,-14.98,ISE_TORII[1].z,0,1.62,false),
   ...fence(12.85,-13.55,5.92,4.85,1.36,true),
 ];
 
@@ -70,7 +71,7 @@ export function iseShrineSolids(put,groundAt) {
     local(0,q.z,q.opening+1.78,.28,y+.755*q.height-.095,'ceiling',false,0);
     local(0,q.z,q.opening+2.4,.55,y+q.height-.39,'ceiling',false,0);
   }
-  for (const q of ISE_FENCES) local(q.x,q.z,q.length,.26,ISE_COURT.top+q.height,
+  for (const q of ISE_FENCES) local(q.x,q.z,q.length,.35,ISE_COURT.top+q.height+.043,
     'wall',false,ISE_COURT.top,q.turn);
 
   for (const hall of ISE_HALLS) {

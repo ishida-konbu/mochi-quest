@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { atlasDestinations } from '../two/atlas-destinations.js';
 import { createGame } from '../two/game.js';
-import { ISE_BRIDGE, ISE_RIVER, iseRiverLevel, iseRiverX } from '../two/ise-landscape.js';
+import { fellTree } from '../two/living-build.js';
+import { surveySite } from '../two/living-build-land.js';
+import { timberId } from '../two/living-build-trees.js';
+import { ISE_BRIDGE, ISE_RIVER, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
 import { ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
 import { DAIBUTSU, daibutsuPoint } from '../two/pilgrimage-layout.js';
 import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
@@ -28,7 +31,7 @@ test('the original cape and the Great Buddha hall share the rotated survey',()=>
 test('the eighteenth atlas entry leads to a dry shrine and a bridge over a swimmable channel',()=>{
   const game=createGame();
   const place=atlasDestinations(game.state).find(r=>r.id==='ise');
-  assert.equal(place.name,'伊勢神宮');
+  assert.equal(place.name,'常若の餅宮');
   assert.equal(place.glyph,'十八');
   assert.equal(REGIONS[regionAt(place.x,place.z)].id,'ise');
   const roads=ROADS.filter(road=>road.id==='ise-approach');
@@ -55,8 +58,8 @@ test('the eighteenth atlas entry leads to a dry shrine and a bridge over a swimm
       assert.ok(feet>waterSurfaceAt(step.x,step.z,0,feet),'wet approach at '+[nx,nz]);
     }
   }
-  const giants=TREES.filter(tree=>tree.kind==='cedar' && tree.h>=50 && REGIONS[regionAt(tree.x,tree.z)].id==='ise');
-  assert.ok(giants.length>=100 && giants.every(tree=>tree.h<=60));
+  const giants=TREES.filter(tree=>tree.kind==='cedar' && tree.h>=100 && REGIONS[regionAt(tree.x,tree.z)].id==='ise');
+  assert.ok(giants.length>=100 && giants.every(tree=>tree.h<=120));
   const {x,z,length}=ISE_BRIDGE;
   for(let u=x-length/2+.4;u<x+length/2;u+=.5){
     const deck=groundHeight(u,z);
@@ -69,10 +72,55 @@ test('the eighteenth atlas entry leads to a dry shrine and a bridge over a swimm
     assert.equal(waterSurfaceAt(u,v),iseRiverLevel(v));
     assert.ok(canDiveAt(u,v,iseRiverLevel(v)-.4));
   }
-  const {x:entryX,z:entryZ}=iseShrinePoint(0,8);
+  const {x:entryX,z:entryZ}=iseShrinePoint(0,11.05);
   const forecourt=groundHeight(entryX,entryZ,13);
   assert.ok(forecourt>terrainHeight(ISE_SHRINE.x,ISE_SHRINE.z)+.7);
   Object.assign(game.state.player,{x:place.x,z:place.z,y:groundHeight(place.x,place.z),h:0,grounded:true});
   game.step(1/60);
   assert.ok(game.state.visited.includes('ise'));
+});
+
+test('the board fence protects the precinct at any altitude in every mochi form',()=>{
+  const gate=iseShrinePoint(0,15.3), inner=iseShrinePoint(0,1);
+  const dx=inner.x-gate.x,dz=inner.z-gate.z,span=Math.hypot(dx,dz);
+  const direction={x:dx/span,z:dz/span};
+  for(const [mode,height] of [['normal',0],['kusa',0],['kagami',70]]) {
+    const game=createGame(),p=game.state.player;
+    game.state.kagamiUnlocked=true;
+    Object.assign(p,{...gate,y:groundHeight(gate.x,gate.z,13)+height,h:height,grounded:height===0,mode,mp:100});
+    if(mode==='kagami')assert.equal(game.teleport(inner.x,inner.z),false);
+    for(let i=0;i<180;i++)game.step(1/60,{...direction,jump:mode==='kagami'});
+    assert.equal(inIseSanctum(p.x,p.z),false,mode);
+    assert.ok(Math.hypot(p.x-inner.x,p.z-inner.z)>9,mode);
+  }
+  assert.equal(canOccupy(inner.x,inner.z,terrainHeight(inner.x,inner.z)+100),false);
+});
+
+test('the far bank limits transformations, timber harvesting and building',()=>{
+  const game=createGame(),p=game.state.player,here=iseShrinePoint(0,26);
+  Object.assign(p,{...here,y:groundHeight(here.x,here.z),mp:99,grounded:true});
+  for(const mode of ['habutae','kinako','dango']){
+    assert.equal(game.act(mode),false);
+    assert.equal(p.mp,99);
+  }
+  assert.equal(game.act('kusa'),true);
+  p.mode='habutae';
+  game.step(1/60);
+  assert.equal(p.mode,'normal');
+  const cedar=TREES.find(t=>t.h>100 && onIseSacredGround(t.x,t.z));
+  assert.equal(fellTree(game.state.livingWorld,timberId(cedar)).ok,false);
+  assert.equal(surveySite(game.state.livingWorld,'camp',{...here,yaw:0}).ok,false);
+});
+
+test('a version 16 save from the old shrine court resumes at the new public entrance',()=>{
+  const game=createGame(),save=game.save();
+  save.version=16;
+  Object.assign(save.player,{x:533,z:637,y:12,mode:'dango'});
+  const reopened=createGame(save);
+  assert.equal(reopened.restored,true);
+  const p=reopened.state.player;
+  assert.equal(inIseSanctum(p.x,p.z),false);
+  assert.equal(onIseSacredGround(p.x,p.z),true);
+  assert.equal(p.mode,'normal');
+  assert.deepEqual([p.x,p.z],[811.349364905389,849.5]);
 });

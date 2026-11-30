@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../two/game.js';
 import { terrainHeight,groundHeight,ROCKS,wrapDelta,CONNECTING_ROADS,constrainMove,WATER_Y } from '../two/terrain.js';
 import { SEAPORTS,portPoint,localPoint,DECK_Y,HOLD_Y,FIXED_BERTH,QUAY_CENTER,QUAY_LENGTH } from '../two/seaport-layout.js';
-import { createVoyage,FLEET,SEAWAYS,CROSSINGS,crossingTimes,vesselPose,hullWidth,oceanPeriod } from '../two/ocean-voyage.js';
+import { createVoyage,FLEET,SEAWAYS,CROSSINGS,crossingTimes,vesselPose,hullWidth,oceanPeriod,restoreTokowakaVoyageTraveller } from '../two/ocean-voyage.js';
 
 function walk(game,x,z){
   const p=game.state.player;
@@ -291,5 +291,23 @@ test('passengers on the former Todaiji fairways resume at the same spot aboard b
     assert.ok(Math.abs(Math.sin(player.heading-pose.yaw-.25))<1e-5);
     const reopened=createGame(game.save()).state.player;
     assert.ok(Math.hypot(reopened.x-player.x,reopened.z-player.z)<1e-5);
+  }
+});
+
+test('passengers on the original Ise coastline reach the same deck position after the eastern cape grows',()=>{
+  // Both deck soundings are from the b41fa09 sailing timetable.
+  const previous=[
+    {ship:4,time:369.6,x:716.9061407242331,y:3.6284461053830968,z:781.7659985599663,heading:-.024387956848510695},
+    {ship:5,time:799.6,x:783.1751291030233,y:3.5231754377863385,z:791.914434804983,heading:3.110103243179295},
+  ];
+  for(const {ship,time,...position} of previous){
+    const player={...position,h:0,mode:'normal',diveDepth:0};
+    const moved=restoreTokowakaVoyageTraveller(player,time);
+    const voyage=createVoyage(time),pose=voyage.poses[ship];
+    const hit=voyage.sample(moved.x,moved.z,moved.y);
+    assert.equal(hit.pose.ship.id,pose.ship.id);
+    assert.ok(Math.hypot(hit.u-.77,hit.v-5.21)<1e-6);
+    assert.ok(Math.abs(moved.y-pose.y-DECK_Y)<1e-6);
+    assert.ok(Math.abs(Math.sin(moved.heading-pose.yaw-.27))<1e-6);
   }
 });

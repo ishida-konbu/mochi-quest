@@ -10,7 +10,7 @@ import { MOUNTAIN_STREAMS } from './mountain-streams.js';
 import { POUNDING } from './festival.js';
 import { createTempleBell } from './kiyomizu-bell.js';
 import { palaceInteriorAt } from './ryugu-layout.js';
-import { journeyMusicCue, regionMusicCue } from './journey-music.js';
+import { journeyMusicCue } from './journey-music.js';
 import { createJourneyPlayer } from './journey-player.js';
 import { isGroundedDango } from './dango-roll.js';
 
@@ -109,7 +109,7 @@ export function upcomingMusicCue(state, cue, ports) {
   const seconds = Math.min(3, 45 / speed);
   const x = wrapCoord(p.x + p.vx * seconds), z = wrapCoord(p.z + p.vz * seconds);
   const region = onMountOtowa(x, z) ? 'kyo' : REGIONS[regionAt(x, z)].id;
-  let next = regionMusicCue(region);
+  let next = region;
   if (region === 'ryugu') {
     next = palaceInteriorAt(x, z, p.y) ? 'palace' : p.diveDepth > 0 ? 'ryugu' : 'coast';
   }
@@ -131,7 +131,7 @@ export function createSoundscape(ctx, master, channels = {}) {
   const outdoorEffects = outdoorFilter(effects);
   const templeBell = createTempleBell(ctx, outdoorEffects);
   const layers = Object.keys(loops).map(name => ({ name, source: null, amp: null, level: 0, lastHeard: 0 }));
-  const scores = REGIONS.filter(({id})=>regionMusicCue(id)===id).map(({id}) => ({ name: 'score-'+id, id, source:null, amp:null, level:0, lastHeard:0 }));
+  const scores = REGIONS.filter(({id})=>id!=='ise').map(({id}) => ({ name: 'score-'+id, id, source:null, amp:null, level:0, lastHeard:0 }));
   const samples = new Map();
   const pending = new Set(), retries = new Map(), oneShots = new Set();
   const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .7), ctx.sampleRate);

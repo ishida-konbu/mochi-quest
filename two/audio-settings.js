@@ -1,4 +1,4 @@
-import { JOURNEY_MUSIC, regionMusicCue } from './journey-music.js';
+import { JOURNEY_MUSIC } from './journey-music.js';
 import { REGIONS } from './terrain.js';
 
 function fillSoundtrack(table,visited) {
@@ -11,7 +11,7 @@ function fillSoundtrack(table,visited) {
   if(visited('ryugu'))areas.push(['palace','竜宮城の御殿']);
   areas.push(['boat', '船に乗っている間'], ['bike', '電動自転車に乗っている間']);
   for (const [id, label] of areas) {
-    const track = JOURNEY_MUSIC[regionMusicCue(id)];
+    const track = JOURNEY_MUSIC[id];
     const row = table.insertRow();
     const area = document.createElement('th');
     area.scope = 'row';

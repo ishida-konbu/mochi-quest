@@ -1,3 +1,5 @@
+import { ISE_ARRIVAL } from './ise-shrine-layout.js';
+import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateFormerIse } from './ise-landscape.js';
 import {houseDoorPassage,doorwayStep} from './house-door-passage.js';
 import {missingEquipment} from './p5-equipment.js';
 import {syncBuildTerrain} from './living-build.js';
@@ -27,7 +29,7 @@ import { BELL_FIRST, BELL_INTERVAL, noticeBellDistance, templeBellHour } from '.
 import { KIYOMIZU, onMountOtowa, kiyomizuClearing } from './kiyomizu-layout.js';
 import { createPickupContacts } from './pickup-contacts.js';
 import { createAmbientContacts } from './ambient-contacts.js';
-import { createVoyage,restoreHarbourTraveller,restoreSouthernVoyageTraveller } from './ocean-voyage.js';
+import { createVoyage,restoreHarbourTraveller,restoreSouthernVoyageTraveller,restoreTokowakaVoyageTraveller } from './ocean-voyage.js';
 import { fromHokora } from './lake-hokora-layout.js';
 import { lakeRadius, isletRadius, snowPoint } from './snow-country.js';
 import { relocateLegacyPosition, relocateSixthEdition } from './geography.js';
@@ -964,12 +966,21 @@ function openGame(snapshot) {
     player.h = player.y-floor;
     player.grounded = player.h <= .001 && player.vy <= 0;
   }
+  function enforceIseMode() {
+    if(!iseReservedModes.has(player.mode) || !onIseSacredGround(player.x,player.z))return;
+    changeMode('normal');
+    player.vy=Math.min(0,player.vy);
+    message('神域では、ふつうのお餅に戻って歩きましょう。');
+  }
   function act(action, facing) {
     if (action === 'jump') { heldJump = true; return jump(); }
     if (action === 'throw') return throwNotice(facing);
     if (action === 'dismount') return dismount();
     if (action === 'interact') return interact(facing);
     if (!Object.hasOwn(MODE_COST, action) || player.activity) return false;
+    if (iseReservedModes.has(action) && onIseSacredGround(player.x,player.z)) {
+      message('神域では、この姿に変身できません。');return false;
+    }
     if ((player.mount || player.skiff) && !canUseModeOnMount(action)) {
       message('乗ったまま変身できるのは草餅だよ。'); return false;
     }
@@ -1360,8 +1371,10 @@ function openGame(snapshot) {
     const phasing = player.mode === 'kusa';
     const tall=bodyHeight(), radius=bodyRadius();
     const stride=doorwayStep(houseDoorPassage(state.livingWorld,player),player.vx*dt,player.vz*dt);
-    const {x,z}=phasing ? {x:player.x+player.vx*dt,z:player.z+player.vz*dt}
+    const target=phasing ? {x:player.x+player.vx*dt,z:player.z+player.vz*dt}
       : crowdMove(player.x,player.z,stride.dx,stride.dz,player.diveDepth?1.25:tall,radius);
+    const {x,z}=clipIseSanctum(player.x,player.z,
+      player.x+wrapDelta(target.x-player.x),player.z+wrapDelta(target.z-player.z),radius);
     // In the sea, the waterline is the resting swimming height. A diver holds
     // the chosen depth until the next stroke or a rising seabed lifts them.
     const wasDiving=player.diveDepth>0;
@@ -1532,6 +1545,7 @@ function openGame(snapshot) {
     if (!state.kagamiUnlocked || player.mode !== 'kagami' || player.activity || player.mount || passengerBoat ||
         !Number.isFinite(x) || !Number.isFinite(z)) return false;
     x = wrapCoord(x); z = wrapCoord(z);
+    if(inIseSanctum(x,z)){message('餅宮の内側には入れません。');return false;}
     // If a pin lands on a wall, use the nearest open footing around the pin.
     let destination = canLand(x,z) ? {x,z} : null;
     for (let radius = .55; !destination && radius <= 16; radius += .55) {
@@ -1594,8 +1608,10 @@ function openGame(snapshot) {
       if (player.activityTime <= 0) finishActivity();
     }
     bumped=null;
+    enforceIseMode();
     updateNPCs(dt);
     if (!passengerBoat) updateMotion(dt,input);
+    enforceIseMode();
     if(turtle.mounted)moveTurtle(dt);
     updateShots(dt);
     checkContact();
@@ -1729,6 +1745,25 @@ function openGame(snapshot) {
       const [x,z]=relocateTodaijiPosition(t.x,t.z),[homeX,homeZ]=relocateTodaijiPosition(t.homeX,t.homeZ);
       t={...t,x,z,homeX,homeZ};
     }
+    if(data.version===16){
+      visitor=restoreTokowakaVoyageTraveller(visitor,data.time);
+      const [x,z]=relocateFormerIse(visitor.x,visitor.z);
+      if(x!==visitor.x || z!==visitor.z){
+        visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
+      }
+      const [tx,tz]=relocateFormerIse(t.x,t.z),[homeX,homeZ]=relocateFormerIse(t.homeX,t.homeZ);
+      t={...t,x:tx,z:tz,homeX,homeZ};
+    }
+    if(inIseSanctum(visitor.x,visitor.z,.35)){
+      const {x,z}=ISE_ARRIVAL;
+      visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
+    }
+    if(inIseSanctum(t.x,t.z,.95) || inIseSanctum(t.homeX,t.homeZ,.95)){
+      const {x,z}=ISE_ARRIVAL;
+      t={...t,x,z,homeX:x,homeZ:z};
+    }
+    if(iseReservedModes.has(visitor.mode) && onIseSacredGround(visitor.x,visitor.z))
+      visitor={...visitor,mode:'normal',vy:Math.min(0,visitor.vy)};
     p=visitor;
     for (const key of Object.keys(player)) {
       if (!['idleTime','buffs','landing','impact','airStretch','night','kyoClockOffset','inWater','diveDepth','skiff'].includes(key)) player[key]=p[key];

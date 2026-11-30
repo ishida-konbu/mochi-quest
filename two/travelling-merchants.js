@@ -69,7 +69,7 @@ export function traveller(parent,noble){
   },'旅装と手回り品').material=scrollPigment();
   return root;
 }
-function carriageBody() {
+export function carriageBody(closed=true) {
   const root=new THREE.Group();
   const oxZ=OX_HITCH;
   // The yoke and strap follow the ox; the rear shaft sockets belong to the wagon.
@@ -118,10 +118,12 @@ function carriageBody() {
     b.stroke(strap.map(onOx),.0225*OX_SCALE,'#976c54');
   },'御簾の牛車');
   wagon.material=scrollPigment();
-  const noble=traveller(root,true);
-  noble.position.set(.13,1.38,-.45);noble.scale.setScalar(.71);noble.rotation.y=.66;
-  const back=illustratedMesh(root,2,'curtain');
-  back.position.set(0,2.211,-1.619);back.scale.set(1.65,1.03,.38);back.rotation.y=Math.PI;
+  if(closed){
+    const noble=traveller(root,true);
+    noble.position.set(.13,1.38,-.45);noble.scale.setScalar(.71);noble.rotation.y=.66;
+    const back=illustratedMesh(root,2,'curtain');
+    back.position.set(0,2.211,-1.619);back.scale.set(1.65,1.03,.38);back.rotation.y=Math.PI;
+  }
   for(const side of [-1,1]) {
     paint(root,b=>{
       b.add(hoop,ink,[0,0,0],[.98,.98,.98],[0,PI/2,0]);
