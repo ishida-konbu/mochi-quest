@@ -1,4 +1,4 @@
-import { ROADS, groundHeight, terrainHeight } from './terrain.js';
+import { ROADS, groundHeight, terrainHeight, terrainContactHeight } from './terrain.js';
 import { MARKET_HIGHWAYS } from './market-highways.js';
 import { cartPosition, measureRoute } from './trade-routes.js';
 import { carriageGroundHeight, carriagePose } from './traveller-positions.js';
@@ -70,6 +70,13 @@ for(const station of stations){
   station.route=bridgeWalk(parkPoint(station.along),station.lane,
     [local(station.lane*4,27.8),station.pad]);
   station.routeYaw=bearing(station.route.points.at(-2),station.pad);
+}
+// A serving set is level, but each support meets the sloping ground at its own footprint.
+export function saimochiServingFloor(id) {
+  const station=stations.find(s=>s.id===id);
+  const [x,z]=station.pad, base=onFoot(x,z,station.routeYaw,'station').y;
+  const c=cos(station.routeYaw),s=sin(station.routeYaw);
+  return (u,v)=>terrainContactHeight(x+u*c+v*s,z-u*s+v*c)-base;
 }
 const stand=(id,role,along,lateral,side,prayer,rest,carrier)=>({
   id,role,along,lateral,side,prayer:prayer&&local(...prayer),rest:rest&&local(...rest),carrier,

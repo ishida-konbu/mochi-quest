@@ -200,7 +200,7 @@ test('resting at a built camp settles a distant staffed region once and preserve
 });
 
 
-test('a v18 yuzu plot under the new forest lantern reopens on nearby clear ground', () => {
+test('an older yuzu plot keeps its original place after the forest lanterns move into the grove', () => {
   const snapshot=createGame().save();
   snapshot.version=18;
   // The campsite and field were placed through the 433f965 build and farm surveys.
@@ -211,13 +211,11 @@ test('a v18 yuzu plot under the new forest lantern reopens on nearby clear groun
   Object.assign(snapshot.livingWorld,{structures:[camp],nextStructureId:2,plots:[former],nextPlotId:2});
   const game=createGame(snapshot);
   assert.ok(game.restored);
-  const {structures,plots:[moved]}=game.state.livingWorld;
+  const {structures,plots:[restored]}=game.state.livingWorld;
   assert.deepEqual(structures,[camp]);
-  assert.deepEqual({...moved,x:former.x,y:former.y,z:former.z},former);
-  const shift=Math.hypot(moved.x-former.x,moved.z-former.z);
-  assert.ok(shift>0 && shift<=3);
-  assert.ok(farmGroundClear(moved.x,moved.z,moved.y,moved.crop));
+  assert.deepEqual(restored,former);
+  assert.ok(farmGroundClear(restored.x,restored.z,restored.y,restored.crop));
   const roundTrip=createGame(game.save());
   assert.ok(roundTrip.restored);
-  assert.deepEqual(roundTrip.state.livingWorld.plots,[moved]);
+  assert.deepEqual(roundTrip.state.livingWorld.plots,[former]);
 });

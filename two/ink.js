@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { peachHazeShader, peachHazeUniforms, updatePeachHaze } from './peach-haze.js';
 import { DEFAULT_SCENERY_QUALITY, SCENERY_PROFILES } from './scenery-quality.js';
 import { submergedLightGLSL } from './underwater-light.js';
+import { iseAtmosphereGLSL, iseAtmosphereUniforms, updateIseAtmosphere } from './ise-mist.js';
 
 // Only route models nominate their own impending draws. Prime their existing
 // materials under the same framebuffer and lights as the exploration pass.
@@ -151,6 +152,7 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
     depthWrite: false,
     uniforms: {
       ...peachHazeUniforms(),
+      ...iseAtmosphereUniforms(),
       painted: { value: target.texture },
       paperFibre: { value: paper },
       daylight: { value: 1 },
@@ -178,6 +180,7 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
       uniform float focus,joineryFaceDistance,scroll,inkFogDensity,daylight,detailScale;
       ${peachHazeShader}
       ${submergedLightGLSL}
+      ${iseAtmosphereGLSL}
       float meters(vec2 uv) {
         float d = texture2D(depthMap,uv).r;
         return clip.x*clip.y / (clip.y-d*(clip.y-clip.x));
@@ -298,7 +301,7 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
         float skip=smoothstep(.021,.052,fibre)*(.20-.10*drag);
         float pressure=(.80+.08*scroll)*stroke*(1.-skip)*inkVisibility*exp(-fogPath*fogPath);
         drawing *= vec3(1.)-vec3(.94,.97,1.)*pressure;
-        c = drawing*(1.-.53*fibre);
+        c = iseFog(drawing,viewPoint(uv,1.),z,daylight)*(1.-.53*fibre);
         // A gentle photographic shoulder preserves warm highlights in bright silk
         // and water, while leaving ordinary paper and ink at their original values.
         const float knee=.70;
@@ -338,6 +341,7 @@ export function createInkPass(renderer, camera, quality = DEFAULT_SCENERY_QUALIT
       camera.updateWorldMatrix(true,false);
       updatePeachHaze(material.uniforms,camera,scene.fog,time);
       const water=scene.userData.submergedLight;
+      updateIseAtmosphere(material.uniforms,camera,time,water?.amount>.12);
       material.uniforms.submergedWater.value.set(water?.amount || 0,water?.sun || 0,water?.marine || 0);
       if(water?.amount) {
         material.uniforms.submergedFog.value.copy(scene.fog.color);

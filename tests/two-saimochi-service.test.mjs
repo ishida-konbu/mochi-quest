@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../two/game.js';
-import { ISE_FOREST_LANTERNS } from '../two/ise-landscape.js';
+import { ISE_LANTERN_ENTRANCE, ISE_FOREST_LANTERNS, iseLanternPoint } from '../two/ise-forest-lantern-layout.js';
 import { saimochiPose, SAIMOCHI_TIMES } from '../two/saimochi-pilgrimage.js';
 import { canOccupy, groundHeight } from '../two/terrain.js';
 import { DAY_MINUTES, SECONDS_PER_MINUTE } from '../two/world-clock.js';
@@ -56,13 +56,23 @@ test('a full bag leaves the small red bean gift available, and a received gift p
   assert.equal(next.state.livingWorld.inventory.azuki,80);
 });
 
-test('old travellers saved under the new entrance lanterns reopen on the clear road',()=>{
+test('old travellers under the new plinths reopen on the road and former lamp sites stay clear',()=>{
   const snapshot=createGame().save();
-  for(const {x,z} of ISE_FOREST_LANTERNS){
+  for(const q of ISE_FOREST_LANTERNS){
+    for(const [u,v] of [[0,0],[1.3,1.36],[-1.3,-1.36]]){
+      const [x,z]=iseLanternPoint(q,u,v);
+      Object.assign(snapshot.player,{x,z,y:groundHeight(x,z)});
+      const game=createGame(snapshot),p=game.state.player;
+      assert.ok(game.restored && p.grounded);
+      assert.deepEqual([p.x,p.z],[ISE_LANTERN_ENTRANCE.x,ISE_LANTERN_ENTRANCE.z]);
+      assert.ok(canOccupy(p.x,p.z,p.y+.02,.48,1.65));
+    }
+  }
+  for(const side of [-1,1]){
+    const x=299.921875+side*4.20*Math.cos(.356),z=508.7578125-side*4.20*Math.sin(.356);
     Object.assign(snapshot.player,{x,z,y:groundHeight(x,z)});
-    const game=createGame(snapshot),p=game.state.player;
-    assert.ok(game.restored && p.grounded);
-    assert.ok(Math.hypot(p.x-x,p.z-z)>4.1);
-    assert.ok(canOccupy(p.x,p.z,p.y+.02,.48,1.65));
+    const game=createGame(snapshot);
+    assert.ok(game.restored);
+    assert.deepEqual([game.state.player.x,game.state.player.z],[x,z]);
   }
 });

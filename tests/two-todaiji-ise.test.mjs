@@ -5,12 +5,14 @@ import { createGame } from '../two/game.js';
 import { fellTree } from '../two/living-build.js';
 import { surveySite } from '../two/living-build-land.js';
 import { timberId } from '../two/living-build-trees.js';
-import { ISE_BRIDGE, ISE_FOREST_LANTERNS, ISE_RENEWAL, ISE_RIVER, onIseRenewalPlot, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
+import { ISE_BRIDGE, ISE_RENEWAL, ISE_RIVER, onIseRenewalPlot, iseRiverLevel, iseRiverX, inIseSanctum, onIseSacredGround } from '../two/ise-landscape.js';
+import { ISE_FOREST_LANTERNS, ISE_LANTERN_ENTRANCE, ISE_LANTERN_FINIAL, ISE_LANTERN_MASONRY,
+  iseLanternFoundation, iseLanternPoint } from '../two/ise-forest-lantern-layout.js';
 import { forestGeometry } from '../two/forest-mesh.js';
 import { ISE_BRIDGE_TORII, iseBridgeToriiPoint } from '../two/ise-bridge-torii-layout.js';
 import { ISE_COURT, ISE_SHRINE, iseShrinePoint } from '../two/ise-shrine-layout.js';
 import { DAIBUTSU, daibutsuPoint } from '../two/pilgrimage-layout.js';
-import { canDiveAt, canOccupy, constrainMove, groundHeight, regionAt, REGIONS, ROADS, TREES, overheadHeight, staticVolumeAt, terrainContactHeight, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
+import { canDiveAt, canOccupy, constrainMove, groundHeight, nearRoad, regionAt, REGIONS, ROADS, TREES, overheadHeight, staticVolumeAt, terrainContactHeight, terrainHeight, waterSurfaceAt } from '../two/terrain.js';
 import { originalTodaijiPoint, todaijiPoint } from '../two/todaiji-geography.js';
 
 test('the original cape and the Great Buddha hall share the rotated survey',()=>{
@@ -173,17 +175,29 @@ test('the tall cedars clear visible soil under their lower branches on the slope
   }
 });
 
-test('two large stone lanterns flank the road before the forest entrance without blocking it',()=>{
+test('monumental stone lanterns flank the last turn into the cedar grove and preserve passage',()=>{
   assert.equal(ISE_FOREST_LANTERNS.length,2);
-  const [a,b]=ISE_FOREST_LANTERNS;
-  const x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+  const {x,z}=ISE_LANTERN_ENTRANCE,{rx,rz}=ISE_LANTERN_MASONRY;
   assert.ok(ROADS.find(r=>r.id==='ise-approach').points.some(p=>Math.hypot(x-p[0],z-p[1])<.05));
-  assert.equal(REGIONS[regionAt(x,z)].id,'dawn');
-  assert.equal(REGIONS[regionAt(303,517)].id,'ise');
-  assert.equal(canOccupy(x,z,groundHeight(x,z)+.04,1.5,3.4),true);
-  for(const q of [a,b]){
-    assert.ok(q.scale>=1.6);
-    assert.equal(staticVolumeAt(q.x,q.z,terrainContactHeight(q.x,q.z)+.05),true);
+  assert.equal(REGIONS[regionAt(x,z)].id,'ise');
+  assert.ok(TREES.some(t=>t.kind==='cedar' && t.h>=50 && Math.hypot(t.x-x,t.z-z)<19));
+  for(const u of [-.8,0,.8])for(const v of [-6,-2,0,2,6]){
+    const [x,z]=iseLanternPoint(ISE_LANTERN_ENTRANCE,u,v);
+    assert.equal(canOccupy(x,z,groundHeight(x,z)+.04,1.5,3.4),true);
+  }
+  assert.ok(ISE_LANTERN_FINIAL.top>=7.5);
+  for(const q of ISE_FOREST_LANTERNS){
+    const {grade,foot}=iseLanternFoundation(q,terrainContactHeight);
+    assert.ok(staticVolumeAt(q.x,q.z,grade+ISE_LANTERN_FINIAL.top-.08,.08,.1));
+    for(const u of [-rx+.1,rx-.1])for(const v of [-rz+.1,rz-.1]){
+      const [uWorld,vWorld]=iseLanternPoint(q,u,v), y=terrainContactHeight(uWorld,vWorld);
+      assert.ok(y>foot);
+      assert.ok(staticVolumeAt(uWorld,vWorld,y+.05,.08));
+    }
+    for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
+      const p=iseLanternPoint(q,rx*(i/4-1),rz*(j/4-1));
+      assert.ok(nearRoad(...p,3.5),'the entire foundation fits the old building setback');
+    }
   }
 });
 

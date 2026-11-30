@@ -3,14 +3,15 @@ import { batchActorParts as paint } from './actors.js';
 import { carriageBody } from './travelling-merchants.js';
 import { harnessBeast } from './otsu-travellers.js';
 import { scrollPigment } from './kyo-scrollwork.js';
-import { paintedSilk, townPortrait } from './emaki-costume.js';
-import { workingHabit, townHand } from './heian-dress.js';
+import { townPortrait } from './emaki-costume.js';
+import { townHand } from './heian-dress.js';
 import { dressedRiceFace } from './mochi-model.js';
 import { OX_SCALE } from './scroll-fauna.js';
 import { OX_HITCH, carriageGroundHeight, carriagePose } from './traveller-positions.js';
 import { groundHeight, terrainHeight, wrapDelta } from './terrain.js';
 import { SAIMOCHI_SEAT, SAIMOCHI_TIMES, saimochiCarriagePose, saimochiPose } from './saimochi-pilgrimage.js';
-import { SAIMOCHI_SCALE, paintSaimochiCabin, paintSaimochiHair, paintFoldingFan, saimochiRobes } from './saimochi-regalia.js';
+import { SAIMOCHI_SCALE, paintSaimochiHair, paintFoldingFan, saimochiRobes, saimochiSilk, saimochiSleeve } from './saimochi-regalia.js';
+import { paintSaimochiBrowband, paintSaimochiCabin, paintSaimochiWheel, paintSaimochiYoke } from './saimochi-carriage.js';
 import { saimochiAttendant, saimochiChest } from './saimochi-retinue-art.js';
 
 const { abs, atan, cos, hypot, max, min, sin }=Math;
@@ -22,22 +23,22 @@ export function saimochiFigure(){
   const root=group(null,'斎餅');
   const hips=group(root,'装束の腰',0,.31,0);
   const torso=group(hips,'装束',0,-.31,0);
-  const {sleeves}=workingHabit(0);
-  const cloth=paintedSilk(),coat=new THREE.Mesh(saimochiRobes(),cloth);coat.castShadow=coat.receiveShadow=true;torso.add(coat);
+  const cloth=saimochiSilk(),coat=new THREE.Mesh(saimochiRobes(),cloth);
+  coat.name='唐衣と五衣、裳';coat.castShadow=coat.receiveShadow=true;torso.add(coat);
   const neck=group(torso,'首',0,1.16,0),crown=group(neck,'長い黒髪と金の髪飾り',0,-1.16,0);
   const face=dressedRiceFace(0,0,townPortrait(0));
   face.scale.set(.423,.352,.347);face.position.set(0,.768,-.011);crown.add(face);
   paint(crown,paintSaimochiHair,'額の金飾りと長い髪').material=scrollPigment();
   let fan;
   const arms=[],feet=[];
-  for(const [i,side] of [-1,1].entries()){
+  for(const side of [-1,1]){
     const arm=group(torso,'斎餅の袂',side*.266,.854,-.027);
-    const sleeve=new THREE.Mesh(sleeves[i],cloth);
+    const sleeve=new THREE.Mesh(saimochiSleeve(side),cloth);
     sleeve.position.copy(arm.position).negate();sleeve.castShadow=sleeve.receiveShadow=true;arm.add(sleeve);
     const hand=paint(arm,b=>townHand(b,0,side),'袖口の手');
     hand.position.copy(sleeve.position);arms.push(arm);
     if(side===1){
-      fan=paint(arm,paintFoldingFan,'檜扇',[.235,-.065,.376]);
+      fan=paint(arm,paintFoldingFan,'彩色した檜扇',[.249,-.097,.414]);
       fan.material=scrollPigment();
     }
     const shoe=paint(root,b=>{
@@ -94,7 +95,12 @@ export function createSaimochiPilgrimage(scene,stagePaint){
     const cart=carriageBody(false,paintSaimochiCabin);
     cart.name='斎餅の牛車';
     const wheels=cart.children.filter(part=>part.name==='車輪');
+    for(const wheel of wheels){
+      paint(wheel,b=>paintSaimochiWheel(b,Math.sign(wheel.position.x)),'朱漆と真鍮の金具').material=scrollPigment();
+    }
     const ox=harnessBeast(cart,'ox',OX_SCALE,OX_HITCH),steps=rearSteps(cart);
+    paint(ox.root,paintSaimochiYoke,'金糸の胸繋と房').material=scrollPigment();
+    paint(ox.root.getObjectByName('head'),paintSaimochiBrowband,'額革の金具').material=scrollPigment();
     const pilgrim=saimochiFigure();
     const attendants=Array.from({length:8},(_,i)=>saimochiAttendant(i));
     const chests=['refreshments','beans'].map(id=>saimochiChest(id,steamClock));
@@ -156,8 +162,7 @@ export function createSaimochiPilgrimage(scene,stagePaint){
       place(chest.root,pose);
       const open=THREE.MathUtils.smoothstep(q.phase,SAIMOCHI_TIMES.unload+2.4,SAIMOCHI_TIMES.prayer)
         *(1-THREE.MathUtils.smoothstep(q.phase,SAIMOCHI_TIMES.load,SAIMOCHI_TIMES.walkBack-2.4));
-      chest.lid.rotation.x=-1.27*open;
-      chest.display.visible=pose.serving;
+      chest.unpack(open,pose.serving);
     }
   };
 }

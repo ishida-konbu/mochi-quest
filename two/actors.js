@@ -33,7 +33,7 @@ import { seatedFeet } from './bath-gestures.js';
 import { makeRiceModel, poseRice, placeRiceGrip, reachRiceGrip, gripChayaServing, gripRinsingLadle } from './mochi-model.js';
 import { createDangoBrush } from './dango-brush.js';
 import { isGroundedDango } from './dango-roll.js';
-import { paintIsuzuMochi } from './isuzu-mochi-art.js';
+import { hojichaCup, isuzuMochi } from './isuzu-mochi-art.js';
 
 const PI = Math.PI,
   TAU = PI * 2;
@@ -1886,13 +1886,8 @@ export function createActors(scene, renderer, stageRoutePaint) {
       b.ball(0,.051,0,.135,.01,.135,'#879542');
       b.loop(0,-.15,0,.073,.073,.011,'#697769');
     })),
-    hojicha: model('held-roasted-tea', parent=>batch(parent,b=>{
-      b.rod([0,-.15,0],[0,.052,0],.088,'#a79981',.151);
-      b.loop(0,.055,0,.151,.151,.009,'#e0c7a6');
-      b.ball(0,.048,0,.135,.010,.135,'#9d5b32');
-      b.loop(0,-.15,0,.073,.073,.011,'#715648');
-    })),
-    isuzu: model('held-isuzu-mochi',parent=>batch(parent,b=>paintIsuzuMochi(b,0,-.045,0,.94))),
+    hojicha: model('held-roasted-tea', parent=>parent.add(hojichaCup())),
+    isuzu: model('held-isuzu-mochi',parent=>parent.add(isuzuMochi(0,-.045,0,.94))),
     mitarashi: model('held-mitarashi',parent=>batch(parent,b=>{
       b.rod([-.17,-.19,0],[.14,.16,0],.011,'#bd975f');
       for(let i=0;i<3;i++){

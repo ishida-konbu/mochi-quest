@@ -1,6 +1,7 @@
 import { ISE_ARRIVAL } from './ise-shrine-layout.js';
 import { saimochiPose } from './saimochi-pilgrimage.js';
-import { ISE_FOREST_LANTERNS, clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
+import { clipIseSanctum, inIseSanctum, iseReservedModes, onIseSacredGround, relocateExpandedIse } from './ise-landscape.js';
+import { ISE_LANTERN_ENTRANCE, nearIseLanternFooting } from './ise-forest-lantern-layout.js';
 import {houseDoorPassage,doorwayStep} from './house-door-passage.js';
 import {missingEquipment} from './p5-equipment.js';
 import {syncBuildTerrain} from './living-build.js';
@@ -1789,9 +1790,9 @@ function openGame(snapshot) {
       const {x,z}=ISE_ARRIVAL;
       visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
     }
-    if(ISE_FOREST_LANTERNS.some(q=>Math.hypot(visitor.x-q.x,visitor.z-q.z)<1.8) &&
+    if(nearIseLanternFooting(visitor.x,visitor.z,.62) &&
        staticVolumeAt(visitor.x,visitor.z,visitor.y,.62,1.65)){
-      const [left,right]=ISE_FOREST_LANTERNS,x=(left.x+right.x)/2,z=(left.z+right.z)/2;
+      const {x,z}=ISE_LANTERN_ENTRANCE;
       visitor={...visitor,x,z,y:groundHeight(x,z),h:0,grounded:true,vx:0,vy:0,vz:0,speed:0,diveDepth:0};
       if(visitor.mount==='turtle')t={...t,x,z};
     }

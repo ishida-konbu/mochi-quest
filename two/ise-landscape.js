@@ -1,5 +1,6 @@
 import { ISE_ARRIVAL, ISE_COURT, ISE_SHRINE, iseShrinePoint } from './ise-shrine-layout.js';
 import { WATER_Y } from './geography.js';
+export { ISE_FOREST_LANTERNS } from './ise-forest-lantern-layout.js';
 
 const {abs,cos,sin,hypot,min,max,exp}=Math;
 function smooth(a,b,x) {
@@ -48,13 +49,6 @@ export const ISE_ROAD = {id:'ise-approach',destination:ISE_NAME,origin:'初日�
   [ISE_BRIDGE.x-23,657],[ISE_BRIDGE.x-11,657],[bridgeEnd,657],
   [492,657],[ISE_CARRIAGE_STOP.x,ISE_CARRIAGE_STOP.z],[505,653],[ISE_ARRIVAL.x,ISE_ARRIVAL.z],
 ]};
-
-// Both pedestals fit inside the verge already reserved from construction.
-const lanternYaw=.356;
-export const ISE_FOREST_LANTERNS=[-1,1].map(side=>({
-  x:299.921875+side*4.20*cos(lanternYaw),z:508.7578125-side*4.20*sin(lanternYaw),
-  yaw:lanternYaw,scale:1.65,
-}));
 
 export function iseWaterAt(x,z) {
   if(z<=ISE_RIVER.head || z>=ISE_RIVER.mouth || x<431 || x>520)return -Infinity;

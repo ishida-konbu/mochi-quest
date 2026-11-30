@@ -183,8 +183,8 @@ export function createLampCollection(p){
     put('candleStand',x,y,z,scale,scale,scale,'#fff');
     add(x,y+scale*1.018,z,0,.52*scale,y,1.12*scale);
   }
-  function covered(x,y,z,cover,floor,ground=true){
-    add(x,y,z,1,cover*2.55,floor,ground?2.4:1.95,cover,ground);
+  function covered(x,y,z,cover,floor,ground=true,pool=ground?2.4:1.95){
+    add(x,y,z,1,cover*2.55,floor,pool,cover,ground);
   }
   function andon(x,y,z,yaw,scale){
     put('andonFrame',x,y,z,scale,scale,scale,'#fff',yaw);

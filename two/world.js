@@ -31,9 +31,9 @@ import { createKyo, kyoPavingMaterial } from './kyo.js';
 import { createIseShrine } from './ise-shrine.js';
 import { createIseRiver } from './ise-river.js';
 import { createIseRenewal } from './ise-renewal.js';
-import { createIseMist } from './ise-mist.js';
+import { dressIseForestLanterns } from './ise-forest-lantern.js';
 import { createSaimochiPilgrimage } from './saimochi-art.js';
-import { ISE_FOREST_LANTERNS, ISE_ROAD, onIseBridge } from './ise-landscape.js';
+import { ISE_ROAD, onIseBridge } from './ise-landscape.js';
 import { todaijiPose } from './todaiji-geography.js';
 import { ISE_SHRINE } from './ise-shrine-layout.js';
 import { dressPilgrimage, pilgrimageLife } from './pilgrimage.js';
@@ -1946,7 +1946,7 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   const water = makeWater(scene, art, atmosphere.panorama, atmosphere.winterWash);
   const painter = new Painter(landGroup, paper, art);
   painter.lamps=createLampCollection(painter);
-  for(const q of ISE_FOREST_LANTERNS)painter.lamps.stoneLantern(q.x,terrainContactHeight(q.x,q.z),q.z,q.yaw,q.scale);
+  dressIseForestLanterns(painter,terrainContactHeight);
   yield;
   for (const [i, g] of GATES.entries()) gate(painter, g, i);
   for (const b of BRIDGES) bridge(painter, b);
@@ -1984,12 +1984,10 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
   yield;
   yield* dressPilgrimage(painter);
   const iseShrine=createIseShrine(terrainContactHeight);
-  const iseApproach=ROADS.find(road=>road.id===ISE_ROAD.id);
   const iseRiver=createIseRiver(terrainContactHeight);
   iseRiver.group.add(createIseRenewal(terrainContactHeight));
-  const iseMist=createIseMist(iseApproach,terrainContactHeight);
   const updateSaimochi=createSaimochiPilgrimage(scene,stageRoutePaint);
-  scene.add(iseShrine,iseRiver.group,iseMist.group);
+  scene.add(iseShrine,iseRiver.group);
   dressRyugu(painter);
   yield;
   const updateWaterfalls=createMountainWaterfalls(scene,stageRoutePaint);
@@ -2121,14 +2119,12 @@ export function* prepareWorld(scene, initialCamera, initialQuality = DEFAULT_SCE
         updateCourt(time,player);
         updateShrines(time,player,camera,inariWeather,profile);
         const iseX=wrapDelta(ISE_SHRINE.x-camera.position.x),iseZ=wrapDelta(ISE_SHRINE.z-camera.position.z);
-        iseShrine.visible=iseRiver.group.visible=iseMist.group.visible=iseX*iseX+iseZ*iseZ<700**2;
+        iseShrine.visible=iseRiver.group.visible=iseX*iseX+iseZ*iseZ<700**2;
         if(iseShrine.visible){
           iseShrine.position.x=camera.position.x+iseX;
           iseShrine.position.z=camera.position.z+iseZ;
           iseRiver.group.position.set(iseShrine.position.x-ISE_SHRINE.x,0,iseShrine.position.z-ISE_SHRINE.z);
-          iseMist.group.position.copy(iseRiver.group.position);
           iseRiver.clock.value=time;
-          iseMist.update(time,camera);
         }
         updateSaimochi(voyageTime,player);
         updateTrade(time,player,camera,voyageTime);

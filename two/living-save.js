@@ -12,7 +12,8 @@ import { validTrade } from './p5-trade.js';
 import {createMakingState,validMakingState} from './p5-build-account.js';
 import {migrateRoofOrnaments} from './p55-roof-socket-migration.js';
 import { REGIONS, landholdingRegionAt, nearIseApproach, relocateTodaijiPosition, staticVolumeAt, terrainContactHeight, waterSurfaceAt } from './terrain.js';
-import { expandedIseShore, ISE_FOREST_LANTERNS, ISE_ROAD } from './ise-landscape.js';
+import { expandedIseShore, ISE_ROAD } from './ise-landscape.js';
+import { ISE_FOREST_LANTERNS, ISE_LANTERN_MASONRY } from './ise-forest-lantern-layout.js';
 import { todaijiYaw } from './todaiji-geography.js';
 import { resurveyRelocatedBuilds, withBuildTerrain } from './living-build.js';
 import { touches } from './p5-build-survey.js';
@@ -98,7 +99,8 @@ function relocateRoadsidePlot(world,plot,distances=[3,4.5,6,9,12,18],fits=()=>tr
 
 function forestLanternOverlaps(plot) {
   const bed={x:plot.x,z:plot.z,yaw:0};
-  return ISE_FOREST_LANTERNS.some(lamp=>touches(bed,2.4,2.4,lamp,.64*lamp.scale,.60*lamp.scale,0));
+  const {rx,rz}=ISE_LANTERN_MASONRY;
+  return ISE_FOREST_LANTERNS.some(lamp=>touches(bed,2.4,2.4,lamp,2*rx,2*rz,0));
 }
 function recoverForestPlots(world) {
   if(!world.plots.some(forestLanternOverlaps))return;

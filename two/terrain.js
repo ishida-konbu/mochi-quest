@@ -30,7 +30,8 @@ import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plan
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
 import { iseBridgeToriiSolids } from './ise-bridge-torii-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_DECK, ISE_FOREST_LANTERNS, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_DECK, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_FOREST_LANTERNS, iseForestLanternSolids, nearIseLanternFooting } from './ise-forest-lantern-layout.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
 import { springGroundSurvey } from './spring-ground-survey.js';
@@ -1429,11 +1430,11 @@ TREES.push(...rotatedTrees.filter(t=>t.form!==undefined));
 for(let i=ROCKS.length-1;i>=0;i--){
   const {x,z,rx,rz}=ROCKS[i];
   if(inReplantedSouth(x,z) || nearIseApproach(x,z,max(rx,rz)+1.1) ||
-    onIseRenewalPlot(x,z,max(rx,rz)) || nearIseLantern(x,z,max(rx,rz)+1.35))ROCKS.splice(i,1);
+    onIseRenewalPlot(x,z,max(rx,rz)) || nearIseLanternFooting(x,z,max(rx,rz)))ROCKS.splice(i,1);
 }
 for(const [u,v,rx,rz,h,yaw,stratum,tint] of TODAIJI_ROCKS){
   const [x,z]=todaijiPoint(u,v);
-  if(!nearRoad(x,z,rx+1.1) && !onIseRenewalPlot(x,z,max(rx,rz)) && !nearIseLantern(x,z,max(rx,rz)+1.35))
+  if(!nearRoad(x,z,rx+1.1) && !onIseRenewalPlot(x,z,max(rx,rz)) && !nearIseLanternFooting(x,z,max(rx,rz)))
     ROCKS.push({x,z,rx,rz,h,yaw:todaijiYaw(yaw,u,v),stratum,tint});
 }
 const giantCedars=[];
@@ -1683,10 +1684,7 @@ gateSolids(terrainHeight,putSolid);
 pilgrimageSolids(terrainHeight,putSolid);
 iseShrineSolids(putSolid,terrainHeight);
 iseBridgeToriiSolids(putSolid,terrainContactHeight);
-for(const {x,z,yaw,scale} of ISE_FOREST_LANTERNS){
-  const base=terrainContactHeight(x,z);
-  putSolid(x,z,.32*scale,.30*scale,yaw,base+2.58*scale,'wall',false,0,base-.12);
-}
+iseForestLanternSolids(putSolid,terrainContactHeight);
 for(const side of [-1,1])putSolid(ISE_BRIDGE.x,ISE_BRIDGE.z+side*(ISE_BRIDGE.width/2-.11),
   .11,ISE_BRIDGE.length/2,ISE_BRIDGE.yaw,ISE_DECK+1.13,'wall',false,0,ISE_DECK-.08);
 kiyomizuSolids(terrainHeight,putSolid);

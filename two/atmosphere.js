@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { HDRLoader } from './vendor/HDRLoader.js';
 import { lightAtMinute } from './world-clock.js';
 import { seasonAt } from './terrain.js';
+import { ISE_FOREST_SUN, iseForestShade } from './ise-mist.js';
 
 const asset = (name) => new URL('./assets/world/' + name, import.meta.url).href;
 const color = (value) => new THREE.Color(value);
@@ -35,6 +36,7 @@ function climateAtTime(player,out) {
 }
 export function applyClimateLights(hemisphere, sun, bounce, player) {
   const { snow, autumn, moon, dawn, sunWest } = climateAtTime(player,lighting);
+  const forest=iseForestShade(player.x,player.z,player.y);
   sun.color
     .copy(palette.sun)
     .lerp(palette.snow, snow)
@@ -45,19 +47,24 @@ export function applyClimateLights(hemisphere, sun, bounce, player) {
   sun.intensity = (2.35 - 1.78 * snow - 0.22 * autumn) * (1 - .638 * moon - .149 * dawn);
   sun.shadow.intensity = 1 - .67 * snow;
   sun.shadow.radius = 1 + 2.4 * snow;
-  sun.position.set(player.x + 35 + (30 - 130 * sunWest) * dawn - 20 * moon, player.y + 38 - 19 * dawn, player.z - 51 + 29 * dawn);
+  const forestSun=.8*forest*(1-moon);
+  const sunOffset=72;
+  const blend=THREE.MathUtils.lerp;
+  sun.position.set(player.x+blend(35+(30-130*sunWest)*dawn-20*moon,ISE_FOREST_SUN.x*sunOffset,forestSun),
+    player.y+blend(38-19*dawn,ISE_FOREST_SUN.y*sunOffset,forestSun),
+    player.z+blend(-51+29*dawn,ISE_FOREST_SUN.z*sunOffset,forestSun));
   hemisphere.color.copy(palette.sky).lerp(palette.cloudLight, snow).lerp(palette.twilight, dawn).lerp(palette.blue, moon);
   hemisphere.groundColor
     .copy(palette.earth)
     .lerp(palette.snowBounce, snow)
     .lerp(palette.darkEarth, moon);
-  hemisphere.intensity = 1.02 + 0.45 * snow - 0.5 * moon;
+  hemisphere.intensity = (1.02 + 0.45 * snow - 0.5 * moon)*(1-.31*forest);
   bounce.color
     .copy(palette.fill)
     .lerp(palette.snowBounce, snow)
     .lerp(palette.ice, moon)
     .lerp(palette.ember, 0.28 * dawn);
-  bounce.intensity = (.65 - .38 * snow) * (1 - .523 * moon);
+  bounce.intensity = (.65 - .38 * snow) * (1 - .523 * moon)*(1-.48*forest);
 }
 
 // The sky is painted in directions rather than positions so its horizon is
@@ -242,7 +249,8 @@ export function createAtmosphere(scene) {
       // Clear salt air leaves the fishing sail and ink-coloured reefs legible
       // from the pagoda. Snow is still visible on the inland approach.
       scene.fog.density = THREE.MathUtils.lerp(THREE.MathUtils.lerp(openAir,valleyAir,peachAir),.0048,s.snow) - .0008*s.dawn;
-      scene.environmentIntensity = (.67 - .33 * s.snow) * (1 - .761 * s.moon);
+      scene.environmentIntensity = (.67 - .33 * s.snow) * (1 - .761 * s.moon)*
+        (1-.26*iseForestShade(player.x,player.z,player.y));
       return valleyView;
     },
   };
