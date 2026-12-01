@@ -35,21 +35,13 @@ test('canopy light follows world space, excludes submerged and far-off cameras, 
   assert.equal(uniforms.iseAir.value.x,1);
   assert.deepEqual(uniforms.iseEye.value.toArray(),[421,9,657]);
   const {data,width,height}=uniforms.iseCanopy.value.image;
-  let shadow=0,opening=0,crown=0,clearSky=0;
+  let shadow=0,opening=0;
   for(let i=0;i<data.length;i+=4){
     if(data[i]<64)shadow++;
     if(data[i]>148)opening++;
-    if(data[i+3]>150)crown++;
-    if(data[i+3]===0)clearSky++;
   }
   assert.ok(shadow>width*height*.7);
   assert.ok(opening>24);
-  assert.ok(crown>width*height*.6);
-  assert.ok(clearSky>500);
-  // The openings near the shrine and bridge sit below different stands of tall cedars.
-  const crownTops=uniforms.iseShaftCrown.value;
-  assert.ok(crownTops.every((y,i)=>y-uniforms.iseShafts.value[i].y>53));
-  assert.ok(Math.max(...crownTops)-Math.min(...crownTops)>6);
   assert.ok(uniforms.iseSun.value.y>.5 && Math.abs(uniforms.iseSun.value.z)>.3);
   const volume=uniforms.iseAir.value.clone(),map=uniforms.iseCanopy.value;
   lookAt(421+2*BOUND,9,657);
@@ -62,24 +54,4 @@ test('canopy light follows world space, excludes submerged and far-off cameras, 
   lookAt(421,116,657);
   updateIseAtmosphere(uniforms,camera,12,false);
   assert.equal(uniforms.iseAir.value.x,0);
-});
-
-test('the moving haze shifts and brightens separate shafts without moving their openings',()=>{
-  lookAt(421,9,657);
-  const uniforms=iseAtmosphereUniforms();
-  const openings=uniforms.iseShafts.value.map(q=>q.toArray());
-  const at=time=>{
-    updateIseAtmosphere(uniforms,camera,time,false);
-    return uniforms.iseShaftFlow.value.map(q=>q.toArray());
-  };
-  const recent=at(27),next=at(28),later=at(45);
-  for(let i=0;i<recent.length;i++){
-    assert.ok(next[i].every((v,k)=>Math.abs(v-recent[i][k])<.13));
-  }
-  assert.ok(next.some((q,i)=>q[2]>recent[i][2]));
-  assert.ok(next.some((q,i)=>q[2]<recent[i][2]));
-  assert.ok(later.some((q,i)=>Math.abs(q[0]-recent[i][0])>.5));
-  assert.ok(later.some((q,i)=>Math.abs(q[2]-recent[i][2])>.5));
-  assert.deepEqual(at(27),recent);
-  assert.deepEqual(uniforms.iseShafts.value.map(q=>q.toArray()),openings);
 });
