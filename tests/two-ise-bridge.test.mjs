@@ -35,6 +35,15 @@ test('the crown shares its heights with real timber, the walk surface, and carri
     assert.ok(canOccupy(atX,z,y+.01));
   }
   for(const sign of [-1,1]){
+    // Every principal post ends in a flat hinoki surface above the handrail.
+    for(let i=0;i<8;i++){
+      const postX=x+(i/7-.5)*(length-.27);
+      const top=iseBridgeDeckHeight(postX)+1.24;
+      ray.ray.origin.set(postX+.04,top+1,z+sign*railOffset);
+      const [hit]=ray.intersectObject(bridge,true);
+      close(hit.point.y,top,.001);
+      close(hit.face.normal.y,1);
+    }
     const end=x+sign*half;
     assert.ok(Math.abs(terrainContactHeight(end+sign*.10,z)-ISE_DECK)<.035);
     const from=x+sign*(half+.10);

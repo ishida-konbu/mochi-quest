@@ -3,7 +3,6 @@ import { ISE_BRIDGE, ISE_BRIDGE_TIMBER, ISE_DECK, ISE_NAME, iseBridgeDeckHeight 
 import { sculpture } from './pilgrimage-pigment.js';
 
 const paleHinoki=['#dfc79d','#e0cba6','#d8bf95','#e4cfaa','#dcc29a','#e5cea2'];
-const caps=['#5c6050','#565747','#696958','#51594b'];
 const woodGrainSize=192;
 
 function hinokiGrain() {
@@ -73,7 +72,7 @@ export function createIseBridge(groundAt) {
   root.name=ISE_NAME+'の木橋';
   root.position.set(x,ISE_DECK,z);
   const {timber,finish}=timberBatch(deckAt);
-  const metal=sculpture(), stone=sculpture();
+  const stone=sculpture();
 
   // The top of each plank follows the walking profile. Adjoining pale
   // boards meet at hairline joints without opening the floor to the river.
@@ -89,10 +88,6 @@ export function createIseBridge(groundAt) {
     if(edge)timber('#cfb289',0,-.217,v,length,.16,.32,{followDeck:true,run:'length',steps:44});
   }
 
-  const finial=new T.LatheGeometry([
-    [.0,0],[.108,0],[.121,.024],[.120,.049],[.099,.066],[.089,.100],[.093,.128],
-    [.123,.162],[.126,.193],[.116,.223],[.084,.255],[.048,.281],[.028,.315],[0,.343],
-  ].map(([u,v])=>new T.Vector2(u,v)),18);
   for(const side of [-1,1]){
     const v=side*railOffset;
     timber('#d0b184',0,.205,v,length,.17,.22,{followDeck:true,run:'length',steps:44});
@@ -103,7 +98,6 @@ export function createIseBridge(groundAt) {
       const u=(i/7-.5)*(length-.27), y=deckAt(u);
       timber('#d7bb90',u,y+.6,v,.26,1.28,.26);
       timber('#bb9b73',u,y+.105,v,.285,.16,.282);
-      metal.add(finial,caps[i%4],u,y+1.224,v);
     }
     for(let i=0;i<7;i++)for(let j=1;j<=4;j++){
       const u=((i+j/5)/7-.5)*(length-.27),y=deckAt(u);
@@ -137,10 +131,9 @@ export function createIseBridge(groundAt) {
   }
 
   const wood=new T.Mesh(finish(),new T.MeshStandardMaterial({vertexColors:true,map:hinokiGrain(),roughness:.91}));
-  const giboshi=new T.Mesh(metal.finish(),new T.MeshStandardMaterial({vertexColors:true,metalness:.33,roughness:.58}));
   const sill=new T.Mesh(stone.finish(),new T.MeshLambertMaterial({vertexColors:true}));
-  wood.name='檜の橋板・高欄と欅の橋脚';giboshi.name='高欄の擬宝珠';sill.name='橋台の石積み';
-  for(const mesh of [wood,giboshi,sill]){
+  wood.name='檜の橋板・高欄と欅の橋脚';sill.name='橋台の石積み';
+  for(const mesh of [wood,sill]){
     mesh.castShadow=mesh.receiveShadow=true;
     root.add(mesh);
   }
