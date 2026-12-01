@@ -34,7 +34,7 @@ import { TODAIJI_ROCKS, TODAIJI_TREES, TODAIJI_TREE_KINDS } from './todaiji-plan
 import { ISE_SHRINE, ISE_ARRIVAL, iseShrineSolids } from './ise-shrine-layout.js';
 import { iseBridgeToriiSolids } from './ise-bridge-torii-layout.js';
 import { ISE_CEDAR_SURVEY } from './ise-cedars.js';
-import { ISE_BRIDGE, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseBridgeDeckHeight, iseBridgeSolids, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseSceneDistrictAt, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
+import { ISE_BRIDGE, ISE_BRIDGE_TIMBER, ISE_NAME, ISE_ROAD, inIseSanctum, onIseBridge, onIseRenewalPlot, iseApproachDistrictAt, iseBridgeDeckHeight, iseBridgeSolids, iseDistrictAt, iseRiverHalfWidth, iseRiverX, iseSceneDistrictAt, iseShore, iseTerrain, iseWaterAt } from './ise-landscape.js';
 import { ISE_FOREST_LANTERNS, iseForestLanternSolids, nearIseLanternFooting } from './ise-forest-lantern-layout.js';
 import { DISTRICTS, districtPoint, WORLD_BOUND, WATER_Y, TERRAIN_TILES, TERRAIN_SUBDIVISIONS, wrapWorld } from './geography.js';
 import { snowBathLip } from './main-bath-outlines.js';
@@ -541,6 +541,7 @@ export function bridgeAt(x, z) {
   if(onIseBridge(x,z))return ISE_BRIDGE;
   return BRIDGES.find((b) => abs(x - b.x) < b.halfWidth && abs(z - b.z) <= b.length / 2 + 0.12);
 }
+const bridgeThickness=bridge=>bridge===ISE_BRIDGE ? ISE_BRIDGE_TIMBER.thickness : .235;
 
 function road(width, knots) {
   const points = [];
@@ -2076,7 +2077,7 @@ function lowerFace(item,top,x,z,pad) {
 export function overheadHeight(x, z, feet, radius = 0, roofsOnly = false) {
   const bridge = bridgeAt(x,z);
   const deck = bridge ? bridgeHeight(bridge,z,x) : -Infinity;
-  let ceiling = feet < deck - .34 ? deck - .235 : Infinity;
+  let ceiling = feet < deck - .34 ? deck - bridgeThickness(bridge) : Infinity;
   for (const item of cells.get(cell(x,z)) || []) {
     if (roofsOnly && item.kind !== 'roof' && item.kind !== 'awning' &&
         item.kind !== 'pagodaEave' && item.kind !== 'ceiling') continue;
@@ -2100,7 +2101,7 @@ export function staticVolumeAt(x,z,feet,radius=.24,body=1.42,baseOnly=false) {
   const bridge=bridgeAt(x,z);
   if (bridge) {
     const deck=bridgeHeight(bridge,z,x);
-    if (deck > feet+.001 && deck-.235 < feet+body) return true;
+    if (deck > feet+.001 && deck-bridgeThickness(bridge) < feet+body) return true;
   }
   for (const item of cells.get(cell(x,z)) || []) {
     if ((baseOnly && item.owned) || item.bottom >= feet+body) continue;

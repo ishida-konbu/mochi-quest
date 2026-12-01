@@ -42,27 +42,40 @@ export const iseRiverLevel = z => WATER_Y + 9.7*(1-smooth(520,773,z));
 export const ISE_BRIDGE = {x:iseRiverX(657),z:657, width:5.3, length:22, yaw:Math.PI/2 };
 export const ISE_DECK = iseRiverLevel(ISE_BRIDGE.z)+1.93;
 export const ISE_BRIDGE_TIMBER = {
-  thickness:.235, rise:.30, railOffset:ISE_BRIDGE.width/2-.17,
-  railHeight:1.16, railHalfWidth:.14, bents:[-7.65,-2.80,2.80,7.65],
-  pileOffsets:[-1.87,1.87], pileSize:.39,
+  thickness:.24, rise:.30, planks:52, plankGap:.018,
+  railOffset:ISE_BRIDGE.width/2-.13, railHeight:1.09, railDepth:.14, railHalfWidth:.105, railOverhang:.15,
+  postCount:9, postSize:.16, postBottom:-.11, postTop:1.05,
+  capSize:.23, capDepth:.08, capTop:1.15,
+  bents:[-7.10,-2.36,2.36,7.10], pileSize:.31,
+  sill:{inset:.24, length:.76, height:1.15, overhang:.14, top:-.005},
 };
+export const iseBridgePostOffset = i => ISE_BRIDGE.length*(i/(ISE_BRIDGE_TIMBER.postCount-1)-.5);
 export function iseBridgeDeckHeight(x) {
   const t=max(0,1-abs(x-ISE_BRIDGE.x)/(ISE_BRIDGE.length/2));
   // Level at each landing, with a shallow, continuous crown at midspan.
   return ISE_DECK+ISE_BRIDGE_TIMBER.rise*sin(t*Math.PI/2)**2;
 }
 export function iseBridgeSolids(putSolid,groundAt) {
-  const {x,z,length}=ISE_BRIDGE;
-  const {thickness,railOffset,railHeight,railHalfWidth,bents,pileOffsets,pileSize}=ISE_BRIDGE_TIMBER;
+  const {x,z,width,length}=ISE_BRIDGE;
+  const {rise,railOffset,railHeight,railHalfWidth,railOverhang,postCount,postBottom,capSize,capTop,bents,pileSize,sill}=ISE_BRIDGE_TIMBER;
   for(const side of [-1,1]){
-    const rail=putSolid(x,z+side*railOffset,length/2,railHalfWidth,0,
-      ISE_DECK+ISE_BRIDGE_TIMBER.rise+railHeight,'wall',false,0,ISE_DECK-.065);
+    const v=z+side*railOffset;
+    const rail=putSolid(x,v,length/2+railOverhang,railHalfWidth,0,
+      ISE_DECK+rise+railHeight,'wall',false,0,ISE_DECK-.08);
     rail.roofSurface=u=>iseBridgeDeckHeight(x+u)+railHeight;
-    rail.roofUnderside=u=>iseBridgeDeckHeight(x+u)-.065;
+    rail.roofUnderside=u=>iseBridgeDeckHeight(x+u)-.08;
+    for(let i=0;i<postCount;i++){
+      const u=x+iseBridgePostOffset(i),deck=iseBridgeDeckHeight(u);
+      putSolid(u,v,capSize/2,capSize/2,0,deck+capTop,'wall',false,0,deck+postBottom);
+    }
+    for(const offset of bents){
+      const u=x+offset;
+      putSolid(u,v,pileSize/2,pileSize/2,0,iseBridgeDeckHeight(u),'wall',false,0,groundAt(u,v)-.20);
+    }
+    const top=ISE_DECK+sill.top;
+    putSolid(x+side*(length/2-sill.inset),z,sill.length/2,width/2+sill.overhang,0,
+      top,'wall',false,0,top-sill.height);
   }
-  for(const u of bents)for(const v of pileOffsets)
-    putSolid(x+u,z+v,pileSize/2,pileSize/2,0,iseBridgeDeckHeight(x+u)-thickness,
-      'wall',false,0,groundAt(x+u,z+v)-.20);
 }
 export const onIseBridge = (x,z) => abs(x-ISE_BRIDGE.x)<=ISE_BRIDGE.length/2+.08 && abs(z-ISE_BRIDGE.z)<ISE_BRIDGE.width/2;
 const bridgeEnd = ISE_BRIDGE.x+ISE_BRIDGE.length/2;
