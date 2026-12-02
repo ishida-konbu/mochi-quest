@@ -1,0 +1,64 @@
+name: Asset library check
+on:
+  pull_request:
+    paths:
+      - 'tools/asset-library/**'
+      - 'tools/asset-library.mjs'
+      - 'two/kaede-hokora-mesh.js'
+      - 'tests/two-asset-library.test.mjs'
+      - '.github/workflows/asset-library-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: node --test tests/two-asset-library.test.mjs
+      - run: node tools/asset-library.mjs --stats
+      - run: node tools/asset-library.mjs --id finish:planedWood --inspect
+      - run: node --check tools/asset-library/lab.mjs
+      - run: npm test
+  acquisition-probe:
+    name: Isolated CC0 acquisition probe
+    if: github.head_ref == 'local/art-ab-asset-reuse-materials'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Acquire one 1k material into ephemeral vault
+        id: intake
+        run: |
+          vault=$(mktemp -d "$RUNNER_TEMP/mochi-pilot.XXXXXX")
+          echo "vault=$vault" >> "$GITHUB_OUTPUT"
+          node tools/asset-library/pilot.mjs hinoki_planks "$vault"
+      - name: Prepare WebP candidate and verify data pixels
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/mochi-pilot-python" --only-binary=:all: --disable-pip-version-check "Pillow==13.0.0"
+          PYTHONPATH="$RUNNER_TEMP/mochi-pilot-python" python3 tools/asset-library/prepare-pilot.py "${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks"
+      - name: Preserve only candidate maps and receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hinoki-pilot-webp-candidate
+          path: ${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks/prepared/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Smoke actual material comparison in headless Chrome
+        run: |
+          export CHROME_BIN=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          test -n "$CHROME_BIN" || { echo "Chrome/Chromium unavailable on this runner"; exit 1; }
+          node tools/asset-library/browser-smoke.mjs "${{ steps.intake.outputs.vault }}/polyhaven-hinoki_planks/prepared"
+      - name: Clean temporary source and derivative files
+        if: always() && steps.intake.outputs.vault != ''
+        env:
+          VAULT: ${{ steps.intake.outputs.vault }}
+        run: rm -rf -- "$VAULT"

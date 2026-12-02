@@ -3,6 +3,8 @@ import * as T from './vendor/three.module.min.js';
 import {regionalFinishes} from './p55-carpentry-finishes.js';
 
 const finishes = ['wood', 'bark', 'stone', 'metal', 'rope', 'paper', 'noren', 'rush', 'endGrain', 'washi', 'stumpBark', 'culmCut', 'culmSkin', 'wool', 'silk', 'linen', ...regionalFinishes];
+// Read-only view of the existing numeric finishId contract for production tools.
+export const carpentryFinishes = Object.freeze([...finishes]);
 const axes = ['x', 'y', 'z'];
 
 // Keep the original timber coordinates for UV projection, before rotating a
